@@ -59,6 +59,13 @@ KEYWORDS = {
     "section": "SECTION",
     "article": "ARTICLE",
     "aside": "ASIDE",
+    "blockquote": "BLOCKQUOTE",
+    "details": "DETAILS",
+    "summary": "SUMMARY",
+    "figure": "FIGURE",
+    "figcaption": "FIGCAPTION",
+    "canvas": "CANVAS",
+    "svg": "SVG",
     # Inline & void tags
     "bold": "BOLD",
     "italic": "ITALIC",

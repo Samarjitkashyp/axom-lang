@@ -139,6 +139,26 @@ class VoidTagNode:
 
 
 @dataclass
+class CanvasNode:
+    width: Any = None
+    height: Any = None
+    styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
+    line: int = 0
+
+
+@dataclass
+class SvgNode:
+    content: Any
+    width: Any = None
+    height: Any = None
+    view_box: Any = None
+    styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
+    line: int = 0
+
+
+@dataclass
 class ListNode:
     ordered: bool = False
     children: List[Any] = field(default_factory=list)

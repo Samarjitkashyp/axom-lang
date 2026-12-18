@@ -8,6 +8,7 @@ from axom.ast_nodes import (
     BoxNode,
     ButtonNode,
     CallExpr,
+    CanvasNode,
     CheckboxNode,
     ComponentCallNode,
     ComponentDecl,
@@ -37,6 +38,7 @@ from axom.ast_nodes import (
     RouteDecl,
     SelectNode,
     SemanticBoxNode,
+    SvgNode,
     TableCellNode,
     TableNode,
     TableRowNode,
@@ -54,6 +56,8 @@ TEXT_STYLE_TAGS = {
     "BOLD": "strong",
     "ITALIC": "em",
     "CODE": "code",
+    "SUMMARY": "summary",
+    "FIGCAPTION": "figcaption",
 }
 
 VOID_TAGS = {
@@ -69,6 +73,9 @@ SEMANTIC_CONTAINER_KINDS = (
     "SECTION",
     "ARTICLE",
     "ASIDE",
+    "BLOCKQUOTE",
+    "DETAILS",
+    "FIGURE",
 )
 
 
@@ -465,6 +472,42 @@ class Parser:
                 line=tok.line,
             )
 
+        if tok.kind == "CANVAS":
+            self._advance()
+            self._expect("LPAREN", "Expected '(' after 'canvas'")
+            width = None
+            height = None
+            if not self._check("RPAREN"):
+                width = self._parse_expression()
+                if self._match("COMMA"):
+                    height = self._parse_expression()
+            self._expect("RPAREN", "Expected ')' after canvas arguments")
+            styles, attrs = self._parse_optional_styles()
+            return CanvasNode(width=width, height=height, styles=styles, attrs=attrs, line=tok.line)
+
+        if tok.kind == "SVG":
+            self._advance()
+            self._expect("LPAREN", "Expected '(' after 'svg'")
+            content = self._parse_expression()
+            width = None
+            height = None
+            if self._match("COMMA"):
+                width = self._parse_expression()
+                if self._match("COMMA"):
+                    height = self._parse_expression()
+            self._expect("RPAREN", "Expected ')' after svg arguments")
+            styles, attrs = self._parse_optional_styles()
+            view_box = attrs.pop("viewBox", None)
+            return SvgNode(
+                content=content,
+                width=width,
+                height=height,
+                view_box=view_box,
+                styles=styles,
+                attrs=attrs,
+                line=tok.line,
+            )
+
         if tok.kind == "BUTTON":
             self._advance()
             self._expect("LPAREN", "Expected '(' after 'button'")
@@ -745,7 +788,12 @@ class Parser:
             elif self._current().kind == "IDENT" and self._peek(1).kind == "EQUAL":
                 key_tok = self._advance()
                 self._advance()  # '='
-                styles.append((str(key_tok.value), self._parse_expression()))
+                key_name = str(key_tok.value)
+                val = self._parse_expression()
+                if key_name.startswith(("aria_", "data_")):
+                    attrs[key_name.replace("_", "-")] = val
+                else:
+                    styles.append((key_name, val))
                 self._consume_optional_semicolon()
             else:
                 children.append(self._parse_ui_element())
@@ -816,8 +864,12 @@ class Parser:
             else:
                 key_tok = self._expect("IDENT", "Expected style property name")
                 self._expect("EQUAL", "Expected '=' after style property")
+                key_name = str(key_tok.value)
                 val = self._parse_expression()
-                styles.append((str(key_tok.value), val))
+                if key_name.startswith(("aria_", "data_")) or key_name == "viewBox":
+                    attrs[key_name.replace("_", "-") if key_name.startswith(("aria_", "data_")) else key_name] = val
+                else:
+                    styles.append((key_name, val))
                 self._consume_optional_semicolon()
         self._expect("RBRACE", "Expected '}' to close style block")
         return styles, attrs, level, controls, input_type, on_change, on_key_press

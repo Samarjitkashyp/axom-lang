@@ -1,0 +1,41 @@
+// AXOM LANG v0.5 - Complete HTML5 Showcase (SVG, Canvas, Blockquote, Details, Figure, ARIA/Data attrs)
+
+page CompleteHTML {
+    title = "AXOM LANG - Complete HTML5"
+
+    style {
+        maxWidth = "760px"
+        margin = "40px auto"
+    }
+
+    body {
+        heading("Complete HTML5 Features") {
+            aria_label = "Main title"
+            data_section = "hero"
+        }
+
+        blockquote {
+            paragraph("Code Hinglish mein likho, browser mein pure HTML5 chalao!")
+        }
+
+        details {
+            summary("Click karke extra details dekho")
+            paragraph("Yeh <details> aur <summary> native HTML5 elements hain.")
+        }
+
+        figure {
+            image("https://via.placeholder.com/400x160", "Sample Figure")
+            figcaption("Fig 1: AXOM LANG figure aur figcaption example")
+        }
+
+        svg("<circle cx='50' cy='50' r='40' fill='#2563eb' />", 100, 100) {
+            viewBox = "0 0 100 100"
+            aria_label = "Blue Circle"
+        }
+
+        canvas(300, 120) {
+            id = "my-canvas"
+            data_type = "drawing-board"
+        }
+    }
+}

@@ -566,6 +566,49 @@ class TestAxomLang(unittest.TestCase):
             self.assertIn('<meta name="description" content="Bundled" />', content)
             self.assertIn('<link rel="icon" href="fav.ico" />', content)
 
+    def test_phase5_svg_canvas_semantic_and_aria_data_attrs(self):
+        code = """
+        page FullHtml {
+            title = "Phase 5"
+            body {
+                blockquote {
+                    paragraph("Quote text")
+                }
+                details {
+                    summary("More info")
+                    paragraph("Hidden details")
+                }
+                figure {
+                    image("pic.png", "Pic")
+                    figcaption("Caption")
+                }
+                svg("<rect width='50' height='50' />", 100, 100) {
+                    viewBox = "0 0 100 100"
+                    aria_label = "Square"
+                    data_icon = "box"
+                }
+                canvas(320, 180) {
+                    id = "board"
+                    data_mode = "2d"
+                }
+            }
+        }
+        """
+        program = Parser(Lexer(code).tokenize()).parse()
+        bundle = WebTranspiler().transpile(program)
+        self.assertIn("<blockquote ", bundle.html)
+        self.assertIn("<details ", bundle.html)
+        self.assertIn("<summary ", bundle.html)
+        self.assertIn("<figure ", bundle.html)
+        self.assertIn("<figcaption ", bundle.html)
+        self.assertIn('<svg ', bundle.html)
+        self.assertIn('width="100"', bundle.html)
+        self.assertIn('viewBox="0 0 100 100"', bundle.html)
+        self.assertIn('aria-label="Square"', bundle.html)
+        self.assertIn('data-icon="box"', bundle.html)
+        self.assertIn("<rect width='50' height='50' /></svg>", bundle.html)
+        self.assertIn('<canvas id="board" data-mode="2d" width="320" height="180"></canvas>', bundle.html)
+
 
 if __name__ == "__main__":
     unittest.main()

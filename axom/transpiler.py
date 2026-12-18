@@ -11,6 +11,7 @@ from axom.ast_nodes import (
     BoxNode,
     ButtonNode,
     CallExpr,
+    CanvasNode,
     CheckboxNode,
     ComponentCallNode,
     ComponentDecl,
@@ -40,6 +41,7 @@ from axom.ast_nodes import (
     RouteDecl,
     SelectNode,
     SemanticBoxNode,
+    SvgNode,
     TableCellNode,
     TableNode,
     TableRowNode,
@@ -673,11 +675,47 @@ class WebTranspiler:
                 return f'{pad}<iframe {attr_str} src="{src_preview}" title="{title_preview}"></iframe>'
             raise TranspileError(f"Unsupported media tag: {node.tag}")
 
+        if isinstance(node, CanvasNode):
+            el_id = self._resolve_id(node.attrs, "canvas")
+            if node.styles:
+                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
+            attr_str = self._format_attrs(el_id, node.attrs)
+            size_attrs = []
+            if node.width is not None:
+                w_val = node.width.value if isinstance(node.width, Literal) else str(node.width)
+                size_attrs.append(f'width="{html.escape(str(w_val))}"')
+            if node.height is not None:
+                h_val = node.height.value if isinstance(node.height, Literal) else str(node.height)
+                size_attrs.append(f'height="{html.escape(str(h_val))}"')
+            extra = (" " + " ".join(size_attrs)) if size_attrs else ""
+            return f"{pad}<canvas {attr_str}{extra}></canvas>"
+
+        if isinstance(node, SvgNode):
+            el_id = self._resolve_id(node.attrs, "svg")
+            if node.styles:
+                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
+            attr_str = self._format_attrs(el_id, node.attrs)
+            svg_attrs = []
+            if node.width is not None:
+                w_val = node.width.value if isinstance(node.width, Literal) else str(node.width)
+                svg_attrs.append(f'width="{html.escape(str(w_val))}"')
+            if node.height is not None:
+                h_val = node.height.value if isinstance(node.height, Literal) else str(node.height)
+                svg_attrs.append(f'height="{html.escape(str(h_val))}"')
+            if node.view_box is not None:
+                vb_val = node.view_box.value if isinstance(node.view_box, Literal) else str(node.view_box)
+                svg_attrs.append(f'viewBox="{html.escape(str(vb_val))}"')
+            extra = (" " + " ".join(svg_attrs)) if svg_attrs else ""
+            inner = node.content.value if isinstance(node.content, Literal) else str(node.content)
+            return f"{pad}<svg {attr_str}{extra}>{inner}</svg>"
+
         if isinstance(node, UIForInNode):
             loop_id = self._next_id("loop")
             self._loop_blocks.append((loop_id, node))
             return f'{pad}<div id="{loop_id}" class="axom-loop"></div>'
 
+        if isinstance(node, SvgNode):
+            return replace(node, content=self._substitute_expr(node.content, env))
         if isinstance(node, UIIfNode):
             if_id = self._next_id("if")
             self._if_blocks.append((if_id, node))
@@ -841,6 +879,8 @@ class WebTranspiler:
                 value=self._substitute_expr(node.value, env),
                 label=self._substitute_expr(node.label, env),
             )
+        if isinstance(node, SvgNode):
+            return replace(node, content=self._substitute_expr(node.content, env))
         if isinstance(node, UIIfNode):
             return replace(
                 node,
@@ -904,6 +944,12 @@ class WebTranspiler:
         target = self._attr_value(attrs, "target")
         if target:
             parts.append(f'target="{html.escape(target)}"')
+        if attrs:
+            for key, raw_val in attrs.items():
+                if key in ("id", "class", "target"):
+                    continue
+                val = raw_val.value if isinstance(raw_val, Literal) else str(raw_val)
+                parts.append(f'{html.escape(str(key))}="{html.escape(str(val))}"')
         return " ".join(parts)
 
     def _static_preview(self, expr: Any) -> str:
