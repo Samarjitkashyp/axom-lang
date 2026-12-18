@@ -19,6 +19,7 @@ from axom.ast_nodes import (
     CodeBoxNode,
     ComponentCallNode,
     ComponentDecl,
+    CounterNode,
     ExprStmt,
     FetchStmt,
     ForInStmt,
@@ -53,6 +54,7 @@ from axom.ast_nodes import (
     PrintStmt,
     Program,
     ProgressNode,
+    QrNode,
     RadioNode,
     ReturnStmt,
     RouteDecl,
@@ -128,6 +130,7 @@ class Parser:
         self._last_mobile_styles: List[Tuple[str, Any]] = []
         self._last_extra_css: List[Tuple[str, List[Tuple[str, Any]]]] = []
         self._last_validation: Tuple[bool, Optional[int], Optional[str]] = (False, None, None)
+        self._last_show_eye: bool = False
 
     def _peek(self, offset: int = 0) -> Token:
         idx = self.pos + offset
@@ -418,7 +421,7 @@ class Parser:
                 mobile_styles.extend(self._parse_prop_block("mobile"))
             elif (
                 self._current().kind == "IDENT"
-                and self._current().value in ("zaroori", "kamSeKam", "galatSandesh", "dikhnePar")
+                and self._current().value in ("zaroori", "kamSeKam", "galatSandesh", "dikhnePar", "aankhDikhao")
                 and self._peek(1).kind == "EQUAL"
             ):
                 v_tok = self._advance()
@@ -434,6 +437,8 @@ class Parser:
                     err_msg_val = str(m_tok.value)
                 elif v_name == "dikhnePar":
                     attrs["data-axom-reveal"] = self._parse_expression()
+                elif v_name == "aankhDikhao":
+                    show_eye_flag = self._parse_bool_flag("aankhDikhao")
                 self._consume_optional_semicolon()
             else:
                 key_tok = self._expect("IDENT", "Expected style property name")
@@ -950,6 +955,28 @@ class Parser:
             styles, attrs = self._parse_optional_styles()
             return CodeBoxNode(code=code_expr, styles=styles, attrs=attrs, line=tok.line)
 
+        if tok.kind == "QR_CODE":
+            self._advance()
+            self._expect("LPAREN", "Expected '(' after 'qrBanao'")
+            data_expr = self._parse_expression()
+            size_expr: Any = "160px"
+            if self._match("COMMA"):
+                size_expr = self._parse_expression()
+            self._expect("RPAREN", "Expected ')' after qrBanao arguments")
+            styles, attrs = self._parse_optional_styles()
+            return QrNode(data=data_expr, size=size_expr, styles=styles, attrs=attrs, line=tok.line)
+
+        if tok.kind == "ANIM_COUNTER":
+            self._advance()
+            self._expect("LPAREN", "Expected '(' after 'gintiChalaao'")
+            target_expr = self._parse_expression()
+            duration_expr: Any = "1.5s"
+            if self._match("COMMA"):
+                duration_expr = self._parse_expression()
+            self._expect("RPAREN", "Expected ')' after gintiChalaao arguments")
+            styles, attrs = self._parse_optional_styles()
+            return CounterNode(target=target_expr, duration=duration_expr, styles=styles, attrs=attrs, line=tok.line)
+
         if tok.kind == "FORM":
             self._advance()
             children, styles, attrs, _, on_submit = self._parse_ui_container_block("form", allow_on_submit=True)
@@ -1180,6 +1207,7 @@ class Parser:
                 required=req_v,
                 min_len=min_v,
                 error_msg=err_v,
+                show_eye=self._last_show_eye if has_block else False,
                 styles=styles,
                 hover_styles=self._last_hover_styles if has_block else [],
                 focus_styles=self._last_focus_styles if has_block else [],
@@ -1221,6 +1249,7 @@ class Parser:
                 required=req_v,
                 min_len=min_v,
                 error_msg=err_v,
+                show_eye=self._last_show_eye if has_block else False,
                 styles=styles,
                 attrs=attrs,
                 line=tok.line,
@@ -1559,6 +1588,7 @@ class Parser:
         req_flag: bool = False
         min_len_val: Optional[int] = None
         err_msg_val: Optional[str] = None
+        show_eye_flag: bool = False
         allowed_attrs = ("ID", "CLASS", "TARGET") if allow_target else ("ID", "CLASS")
         while not self._check("RBRACE") and not self._check("EOF"):
             if self._try_parse_extra_css(extra_css):
@@ -1637,7 +1667,7 @@ class Parser:
                 self._consume_optional_semicolon()
             elif (
                 self._current().kind == "IDENT"
-                and self._current().value in ("zaroori", "kamSeKam", "galatSandesh", "dikhnePar")
+                and self._current().value in ("zaroori", "kamSeKam", "galatSandesh", "dikhnePar", "aankhDikhao")
                 and self._peek(1).kind == "EQUAL"
             ):
                 v_tok = self._advance()
@@ -1653,6 +1683,8 @@ class Parser:
                     err_msg_val = str(m_tok.value)
                 elif v_name == "dikhnePar":
                     attrs["data-axom-reveal"] = self._parse_expression()
+                elif v_name == "aankhDikhao":
+                    show_eye_flag = self._parse_bool_flag("aankhDikhao")
                 self._consume_optional_semicolon()
             else:
                 key_tok = self._expect("IDENT", "Expected style property name")
@@ -1676,6 +1708,7 @@ class Parser:
         self._last_mobile_styles = mobile_styles
         self._last_extra_css = extra_css
         self._last_validation = (req_flag, min_len_val, err_msg_val)
+        self._last_show_eye = show_eye_flag
         return styles, attrs, level, controls, input_type, on_change, on_key_press
 
     # --- Expressions (Precedence Climbing) ---

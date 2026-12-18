@@ -426,6 +426,24 @@ class CodeBoxNode:
 
 
 @dataclass
+class QrNode:
+    data: Any
+    size: Any = "160px"
+    styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
+    line: int = 0
+
+
+@dataclass
+class CounterNode:
+    target: Any
+    duration: Any = "1.5s"
+    styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
+    line: int = 0
+
+
+@dataclass
 class ListNode:
     ordered: bool = False
     children: List[Any] = field(default_factory=list)
@@ -507,6 +525,7 @@ class InputNode:
     required: bool = False
     min_len: Optional[int] = None
     error_msg: Optional[str] = None
+    show_eye: bool = False
     styles: List[Tuple[str, Any]] = field(default_factory=list)
     hover_styles: List[Tuple[str, Any]] = field(default_factory=list)
     focus_styles: List[Tuple[str, Any]] = field(default_factory=list)
@@ -548,6 +567,7 @@ class TextareaNode:
     required: bool = False
     min_len: Optional[int] = None
     error_msg: Optional[str] = None
+    show_eye: bool = False
     styles: List[Tuple[str, Any]] = field(default_factory=list)
     hover_styles: List[Tuple[str, Any]] = field(default_factory=list)
     focus_styles: List[Tuple[str, Any]] = field(default_factory=list)

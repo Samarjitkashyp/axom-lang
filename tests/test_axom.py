@@ -1618,6 +1618,47 @@ class TestAxomLang(unittest.TestCase):
         self.assertIn('class="axom-codebox"', bundle.html)
         self.assertIn('class="axom-tabs"', bundle.html)
 
+    def test_unique_v23_voice_qr_counter_eye_share_print_net(self):
+        code = """
+        pakdo bolText = ""
+        pakdo secretPass = ""
+        netJaanch()
+        panna Home {
+            sheershak = "V23"
+            vishay {
+                likhneKa(secretPass, "Password") {
+                    type = "password"
+                    aankhDikhao = sahi
+                }
+                qrBanao("https://axom.dev", "180px")
+                gintiChalaao(999, "2s")
+                dabao("Bol") {
+                    onClick {
+                        bolkarBatao("Namaste")
+                        awaazLikho(bolText)
+                        baanto("AXOM", "Hi", "https://axom.dev")
+                        chhapaaiKaro()
+                    }
+                }
+            }
+        }
+        """
+        program = Parser(Lexer(code).tokenize()).parse()
+        bundle = WebTranspiler().transpile(program)
+        self.assertIn('class="axom-pass-wrap"', bundle.html)
+        self.assertIn('class="axom-eye-btn"', bundle.html)
+        self.assertIn('class="axom-qr"', bundle.html)
+        self.assertIn('class="axom-counter"', bundle.html)
+        self.assertIn('data-target="999"', bundle.html)
+        self.assertIn('data-duration="2s"', bundle.html)
+        self.assertIn("_axomSpeak(", bundle.js)
+        self.assertIn("_axomListen(", bundle.js)
+        self.assertIn("bolText = _v", bundle.js)
+        self.assertIn("_axomShare(", bundle.js)
+        self.assertIn("_axomPrint()", bundle.js)
+        self.assertIn("_axomNetWatch()", bundle.js)
+        self.assertIn("_axomQrSvg(", bundle.js)
+
 
 if __name__ == "__main__":
     unittest.main()

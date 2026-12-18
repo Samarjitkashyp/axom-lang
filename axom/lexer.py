@@ -140,6 +140,8 @@ KEYWORDS = {
     "codeBox": "CODE_BOX",
     "likhaiBox": "CODE_BOX",
     "tooltip": "TOOLTIP",
+    "qrBanao": "QR_CODE",
+    "gintiChalaao": "ANIM_COUNTER",
     "madad": "TOOLTIP",
     # Inline & void tags
     "bold": "BOLD",

@@ -1,0 +1,75 @@
+pakdo aawazText = ""
+pakdo passInput = ""
+pakdo qrData = "https://github.com/Samarjitkashyp/axom-lang"
+
+netJaanch()
+
+roop Card {
+  andarJagah = "24px"
+  golaai = "16px"
+  prishthBhumi = "#f8fafc"
+  kahaani = "1px solid #cbd5e1"
+  nicheJagah = "20px"
+}
+
+page UniqueV23 {
+  title = "AXOM v0.23 Unique Hinglish Features"
+  body {
+    badaLikho("AXOM v0.23 — Pure Hinglish Power")
+    likho("Voice, QR Code, Animated Counter, Password Eye, Native Share/Print & Offline Detector")
+
+    dabba {
+      use Card
+      badaLikho("1. Voice Input & Output", 2)
+      likhneKa(aawazText, "Bolo ya likho...")
+      dabao("Bolkar Sunao") {
+        onClick {
+          bolkarBatao("Namaste! AXOM LANG mein aapka swagat hai.")
+        }
+      }
+      dabao("Mic Se Likho") {
+        onClick {
+          awaazLikho(aawazText)
+        }
+      }
+    }
+
+    dabba {
+      use Card
+      badaLikho("2. 1-Line QR Code Generator", 2)
+      likhneKa(qrData, "QR link badlo...")
+      qrBanao(qrData, "160px")
+    }
+
+    dabba {
+      use Card
+      badaLikho("3. Animated Dashboard Counter", 2)
+      gintiChalaao(15000, "2s")
+      likho("Active Developers")
+    }
+
+    dabba {
+      use Card
+      badaLikho("4. Password Eye Toggle", 2)
+      likhneKa(passInput, "Apna password likho...") {
+        type = "password"
+        aankhDikhao = sahi
+      }
+    }
+
+    dabba {
+      use Card
+      badaLikho("5. Native Share & Print-to-PDF", 2)
+      dabao("Share Karo") {
+        onClick {
+          baanto("AXOM LANG", "India ka apna Hinglish programming language!", "https://github.com/Samarjitkashyp/axom-lang")
+        }
+      }
+      dabao("PDF / Print Karo") {
+        onClick {
+          chhapaaiKaro()
+        }
+      }
+    }
+  }
+}

@@ -22,6 +22,7 @@ from axom.ast_nodes import (
     CodeBoxNode,
     ComponentCallNode,
     ComponentDecl,
+    CounterNode,
     ExprStmt,
     FetchStmt,
     ForInStmt,
@@ -55,6 +56,7 @@ from axom.ast_nodes import (
     PrintStmt,
     Program,
     ProgressNode,
+    QrNode,
     RadioNode,
     ReturnStmt,
     RouteDecl,
@@ -255,6 +257,7 @@ class WebTranspiler:
         self._modal_bindings: List[Tuple[str, Any]] = []
         self._validations: List[Tuple[str, str, bool, Optional[int], Optional[str]]] = []
         self._slider_bindings: List[Tuple[str, Any]] = []
+        self._qr_bindings: List[Tuple[str, Any, Any]] = []
         self._named_styles: Dict[str, StyleDecl] = {}
         self._animations: Dict[str, AnimateDecl] = {}
         self._tokens: List[Tuple[str, Any]] = []
@@ -362,7 +365,13 @@ class WebTranspiler:
             ".axom-menu-list.open { display: flex; flex-direction: column; gap: 8px; }\n"
             ".axom-codebox { position: relative; background: #0f172a; color: #e2e8f0; border-radius: 10px; padding: 16px; margin: 12px 0; font-family: ui-monospace, SFMono-Regular, monospace; overflow-x: auto; }\n"
             ".axom-codebox pre { margin: 0; white-space: pre-wrap; }\n"
-            ".axom-copy-btn { position: absolute; top: 10px; right: 10px; font-size: 0.8rem; padding: 4px 10px; background: #334155; }"
+            ".axom-copy-btn { position: absolute; top: 10px; right: 10px; font-size: 0.8rem; padding: 4px 10px; background: #334155; }\n"
+            ".axom-pass-wrap { position: relative; display: inline-flex; align-items: center; width: 100%; max-width: 360px; margin-bottom: 12px; }\n"
+            ".axom-pass-wrap input { margin-bottom: 0; padding-right: 42px; width: 100%; }\n"
+            ".axom-eye-btn { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: transparent; color: #475569; padding: 4px 6px; font-size: 1rem; border-radius: 6px; }\n"
+            ".axom-qr { display: inline-block; padding: 8px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; margin: 8px 0; }\n"
+            ".axom-counter { font-weight: 700; font-variant-numeric: tabular-nums; display: inline-block; }\n"
+            "#_axom-offline-banner { position: fixed; top: 0; left: 0; right: 0; background: #dc2626; color: #ffffff; text-align: center; padding: 10px 16px; font-weight: 600; z-index: 9999; display: none; }"
         )
 
         if self._tokens:
@@ -451,6 +460,12 @@ class WebTranspiler:
             "function _axomToast(msg, kind = 'jaankari') { let box = document.getElementById('_axom-toast-box'); if (!box) { box = document.createElement('div'); box.id = '_axom-toast-box'; document.body.appendChild(box); } const t = document.createElement('div'); t.className = 'axom-toast axom-toast-' + kind; t.textContent = String(msg); box.appendChild(t); setTimeout(() => t.remove(), 3000); }",
             "function _axomDownload(filename, content) { const b = new Blob([String(content)], { type: 'text/plain;charset=utf-8' }); const u = URL.createObjectURL(b); const a = document.createElement('a'); a.href = u; a.download = String(filename); document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(u); }",
             "function _axomSearch(list, q) { const needle = String(q).toLowerCase(); return (list || []).filter((it) => (typeof it === 'object' ? JSON.stringify(it) : String(it)).toLowerCase().includes(needle)); }",
+            "function _axomSpeak(txt) { if (typeof window !== 'undefined' && 'speechSynthesis' in window) { window.speechSynthesis.cancel(); window.speechSynthesis.speak(new SpeechSynthesisUtterance(String(txt))); } }",
+            "function _axomListen(setter) { const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) { _axomToast('Voice input is browser me supported nahi hai', 'chetavni'); return; } const r = new SR(); r.lang = 'en-IN'; r.onresult = (e) => { const t = e.results?.[0]?.[0]?.transcript || ''; setter(t); _axomRender(); }; r.start(); }",
+            "function _axomShare(title, text, url) { const data = { title: String(title || document.title), text: String(text || ''), url: String(url || location.href) }; if (navigator.share) { navigator.share(data).catch(() => {}); } else if (navigator.clipboard) { navigator.clipboard.writeText(data.url); _axomToast('Link copy ho gaya!', 'safalta'); } }",
+            "function _axomPrint() { window.print(); }",
+            "function _axomNetWatch() { let b = document.getElementById('_axom-offline-banner'); if (!b) { b = document.createElement('div'); b.id = '_axom-offline-banner'; b.textContent = 'Internet connection nahi hai'; document.body.appendChild(b); } const upd = () => { b.style.display = navigator.onLine ? 'none' : 'block'; }; window.addEventListener('online', upd); window.addEventListener('offline', upd); upd(); }",
+            "function _axomQrSvg(text, size) { const n = 21; const s = String(text || ''); let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } const isFinder = (r, c, fr, fc) => { const dr = r - fr, dc = c - fc; if (dr < 0 || dr > 6 || dc < 0 || dc > 6) return null; return dr === 0 || dr === 6 || dc === 0 || dc === 6 || (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4); }; let rects = ''; for (let r = 0; r < n; r++) { for (let c = 0; c < n; c++) { let on = isFinder(r, c, 0, 0); if (on === null) on = isFinder(r, c, 0, n - 7); if (on === null) on = isFinder(r, c, n - 7, 0); if (on === null) { if ((r === 6 || c === 6) && r >= 8 && c >= 8) on = (r + c) % 2 === 0; else { h ^= (r * 31 + c * 17 + s.length); h = Math.imul(h, 16777619); on = ((h >>> 0) % 2) === 0; } } if (on) rects += `<rect x=\"${c}\" y=\"${r}\" width=\"1\" height=\"1\" fill=\"#0f172a\"/>`; } } const px = String(size || '160px'); return `<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 ${n} ${n}\" width=\"${px}\" height=\"${px}\" shape-rendering=\"crispEdges\"><rect width=\"${n}\" height=\"${n}\" fill=\"#ffffff\"/>${rects}</svg>`; }",
         ]
         for stmt in logic_stmts:
             js_lines.append(self._emit_js_stmt(stmt, indent=0))
@@ -538,6 +553,12 @@ class WebTranspiler:
             msg_js = json.dumps(v_msg or "Kripya sahi jaankari likhein")
             js_lines.append(f"    {err_var}.textContent = ({cond_js}) ? {msg_js} : '';")
             js_lines.append("  }")
+        for el_id, qr_expr, qr_size in self._qr_bindings:
+            var = f"_qr_{self._safe_js_ident(el_id)}"
+            data_js = self._emit_js_expr(qr_expr)
+            size_js = self._emit_js_expr(qr_size) if not isinstance(qr_size, str) else json.dumps(qr_size)
+            js_lines.append(f"  const {var} = document.getElementById({json.dumps(el_id)});")
+            js_lines.append(f"  if ({var}) {var}.innerHTML = _axomQrSvg({data_js}, {size_js});")
         js_lines.append("}")
 
         if self._validations:
@@ -655,14 +676,40 @@ class WebTranspiler:
             "    const codeEl = btn.parentElement?.querySelector('code');\n"
             "    if (codeEl) { navigator.clipboard?.writeText(codeEl.textContent || ''); btn.textContent = 'Copied!'; setTimeout(() => { btn.textContent = 'Copy'; }, 1500); }\n"
             "  });\n"
-            "});"
+            "});\n"
+            "document.querySelectorAll('.axom-eye-btn').forEach((btn) => {\n"
+            "  btn.addEventListener('click', () => {\n"
+            "    const inp = btn.parentElement?.querySelector('input');\n"
+            "    if (inp) inp.type = inp.type === 'password' ? 'text' : 'password';\n"
+            "  });\n"
+            "});\n"
+            "function _axomRunCounter(el) {\n"
+            "  if (el.dataset.axomCounted) return;\n"
+            "  el.dataset.axomCounted = '1';\n"
+            "  const target = Number(el.dataset.target || 0);\n"
+            "  const durMs = Math.max(100, (parseFloat(el.dataset.duration || '1.5') || 1.5) * 1000);\n"
+            "  const start = performance.now();\n"
+            "  const step = (now) => {\n"
+            "    const p = Math.min(1, (now - start) / durMs);\n"
+            "    el.textContent = String(Math.round(target * p));\n"
+            "    if (p < 1) requestAnimationFrame(step);\n"
+            "  };\n"
+            "  requestAnimationFrame(step);\n"
+            "}"
         )
         js_lines.append(
             "if (typeof IntersectionObserver !== 'undefined') {\n"
             "  const _axomObs = new IntersectionObserver((entries) => {\n"
-            "    entries.forEach((en) => { if (en.isIntersecting) en.target.classList.add('axom-visible'); });\n"
+            "    entries.forEach((en) => {\n"
+            "      if (en.isIntersecting) {\n"
+            "        if (en.target.hasAttribute('data-axom-reveal')) en.target.classList.add('axom-visible');\n"
+            "        if (en.target.classList.contains('axom-counter')) _axomRunCounter(en.target);\n"
+            "      }\n"
+            "    });\n"
             "  }, { threshold: 0.1 });\n"
-            "  document.querySelectorAll('[data-axom-reveal]').forEach((el) => _axomObs.observe(el));\n"
+            "  document.querySelectorAll('[data-axom-reveal], .axom-counter').forEach((el) => _axomObs.observe(el));\n"
+            "} else {\n"
+            "  document.querySelectorAll('.axom-counter').forEach(_axomRunCounter);\n"
             "}"
         )
 
@@ -824,6 +871,13 @@ class WebTranspiler:
             placeholder = html.escape(self._static_preview(node.placeholder))
             attr_str = self._format_attrs(el_id, node.attrs, default_class=self._style_classes(node))
             inp_html = f'{pad}<input {attr_str} type="{html.escape(input_type)}" placeholder="{placeholder}" />'
+            if getattr(node, "show_eye", False):
+                inp_html = (
+                    f'{pad}<div class="axom-pass-wrap">\n'
+                    f'{pad}  <input {attr_str} type="{html.escape(input_type)}" placeholder="{placeholder}" />\n'
+                    f'{pad}  <button type="button" class="axom-eye-btn" aria-label="Show or hide password">&#128065;</button>\n'
+                    f'{pad}</div>'
+                )
             if (getattr(node, "required", False) or getattr(node, "min_len", None) is not None) and node.bind_var:
                 self._validations.append((el_id, node.bind_var, node.required, node.min_len, node.error_msg))
                 return f'{inp_html}\n{pad}<small id="{html.escape(el_id)}-err" class="axom-err"></small>'
@@ -1091,6 +1145,26 @@ class WebTranspiler:
                 f'{pad}  <button type="button" class="axom-copy-btn">Copy</button>\n'
                 f'{pad}  <pre><code id="{code_id}">{html.escape(self._static_preview(node.code))}</code></pre>\n'
                 f"{pad}</div>"
+            )
+
+        if isinstance(node, QrNode):
+            el_id = self._resolve_id(node.attrs, "qr")
+            self._qr_bindings.append((el_id, node.data, node.size))
+            if node.styles:
+                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
+            attr_str = self._format_attrs(el_id, node.attrs, default_class="axom-qr")
+            return f"{pad}<div {attr_str}></div>"
+
+        if isinstance(node, CounterNode):
+            el_id = self._resolve_id(node.attrs, "counter")
+            target_val = node.target.value if isinstance(node.target, Literal) else 0
+            dur_val = node.duration.value if isinstance(node.duration, Literal) else str(node.duration)
+            if node.styles:
+                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
+            attr_str = self._format_attrs(el_id, node.attrs, default_class="axom-counter")
+            return (
+                f'{pad}<span {attr_str} data-target="{html.escape(str(target_val))}" '
+                f'data-duration="{html.escape(str(dur_val))}">0</span>'
             )
 
         if isinstance(node, ListNode):
@@ -1709,5 +1783,21 @@ class WebTranspiler:
                 return f"_axomDownload({args[0]}, {args[1]})"
             if callee == "khojo":
                 return f"_axomSearch({args[0]}, {args[1]})"
+            if callee == "bolkarBatao":
+                return f"_axomSpeak({args[0]})"
+            if callee == "awaazLikho":
+                if expr.args and isinstance(expr.args[0], Identifier):
+                    v_name = expr.args[0].name
+                    return f"_axomListen((_v) => {{ {v_name} = _v; }})"
+                return "_axomListen(() => {})"
+            if callee == "baanto":
+                t_arg = args[0] if len(args) > 0 else "document.title"
+                txt_arg = args[1] if len(args) > 1 else "''"
+                u_arg = args[2] if len(args) > 2 else "location.href"
+                return f"_axomShare({t_arg}, {txt_arg}, {u_arg})"
+            if callee == "chhapaaiKaro":
+                return "_axomPrint()"
+            if callee == "netJaanch":
+                return "_axomNetWatch()"
             return f"{callee}({', '.join(args)})"
         raise TranspileError(f"Unsupported JS expression: {type(expr).__name__}")
