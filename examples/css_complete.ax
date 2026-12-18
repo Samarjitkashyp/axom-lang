@@ -1,0 +1,51 @@
+// AXOM LANG v0.10 - Complete CSS (::before, ::after, ::placeholder, :first-child, :last-child, :nth-child, custom @media)
+
+pakdo naam = ""
+
+style BadgeHeading {
+    position = "relative"
+    paddingLeft = "16px"
+    before {
+        content = "'★ '"
+        color = "#f59e0b"
+    }
+    media("(max-width: 600px)") {
+        fontSize = "1.25rem"
+    }
+}
+
+style ListRow {
+    padding = "10px"
+    firstChild {
+        fontWeight = "700"
+    }
+    lastChild {
+        borderBottom = "none"
+    }
+    nthChild("even") {
+        backgroundColor = "#f1f5f9"
+    }
+}
+
+page CompleteCssPage {
+    title = "AXOM Complete CSS"
+
+    body {
+        heading("Complete CSS Showcase", 2) {
+            use BadgeHeading
+        }
+
+        input(naam, "Apna naam likho...") {
+            placeholder {
+                color = "#94a3b8"
+                fontStyle = "italic"
+            }
+        }
+
+        box {
+            use ListRow
+            paragraph("First item")
+            paragraph("Second item")
+        }
+    }
+}

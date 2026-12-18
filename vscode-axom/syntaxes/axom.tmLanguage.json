@@ -80,7 +80,7 @@
       "patterns": [
         {
           "name": "entity.name.tag.axom",
-          "match": "\\b(title|meta|favicon|style|use|hover|focus|active|disabled|animate|tokens|googleFont|dark|tablet|desktop|mobile|tooltip|grid|modal|progress|body|heading|paragraph|button|input|image|link|box|header|footer|nav|main|section|article|aside|blockquote|details|summary|figure|figcaption|canvas|svg|bold|italic|code|divider|lineBreak|list|item|table|row|headerCell|cell|video|audio|iframe|form|label|textarea|select|checkbox|radio|onClick|onSubmit|onChange|onKeyPress)\\b"
+          "match": "\\b(title|meta|favicon|style|use|hover|focus|active|disabled|before|after|placeholder|firstChild|lastChild|nthChild|media|animate|tokens|googleFont|dark|tablet|desktop|mobile|tooltip|grid|modal|progress|body|heading|paragraph|button|input|image|link|box|header|footer|nav|main|section|article|aside|blockquote|details|summary|figure|figcaption|canvas|svg|bold|italic|code|divider|lineBreak|list|item|table|row|headerCell|cell|video|audio|iframe|form|label|textarea|select|checkbox|radio|onClick|onSubmit|onChange|onKeyPress)\\b"
         }
       ]
     },

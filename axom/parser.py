@@ -105,6 +105,7 @@ class Parser:
         self._last_tablet_styles: List[Tuple[str, Any]] = []
         self._last_desktop_styles: List[Tuple[str, Any]] = []
         self._last_mobile_styles: List[Tuple[str, Any]] = []
+        self._last_extra_css: List[Tuple[str, List[Tuple[str, Any]]]] = []
 
     def _peek(self, offset: int = 0) -> Token:
         idx = self.pos + offset
@@ -283,7 +284,10 @@ class Parser:
         tablet_styles: List[Tuple[str, Any]] = []
         desktop_styles: List[Tuple[str, Any]] = []
         mobile_styles: List[Tuple[str, Any]] = []
+        extra_css: List[Tuple[str, List[Tuple[str, Any]]]] = []
         while not self._check("RBRACE") and not self._check("EOF"):
+            if self._try_parse_extra_css(extra_css):
+                continue
             if self._match("HOVER"):
                 hover_styles.extend(self._parse_prop_block("hover"))
             elif self._match("FOCUS") or (self._current().kind == "IDENT" and self._current().value == "focus" and self._peek(1).kind == "LBRACE"):
@@ -326,8 +330,49 @@ class Parser:
             tablet_styles=tablet_styles,
             desktop_styles=desktop_styles,
             mobile_styles=mobile_styles,
+            extra_css=extra_css,
             line=kw.line,
         )
+
+    def _try_parse_extra_css(self, extra_css: List[Tuple[str, List[Tuple[str, Any]]]]) -> bool:
+        tok = self._current()
+        if tok.kind != "IDENT":
+            return False
+        name = str(tok.value)
+        simple_map = {
+            "before": "::before",
+            "after": "::after",
+            "placeholder": "::placeholder",
+            "firstChild": ":first-child",
+            "lastChild": ":last-child",
+        }
+        if name in simple_map and self._peek(1).kind == "LBRACE":
+            self._advance()
+            props = self._parse_prop_block(name)
+            extra_css.append((simple_map[name], props))
+            return True
+        if name == "nthChild" and self._peek(1).kind == "LPAREN":
+            self._advance()
+            self._advance()  # '('
+            arg_tok = self._current()
+            if arg_tok.kind in ("STRING", "NUMBER"):
+                self._advance()
+                arg_val = str(arg_tok.value)
+            else:
+                raise ParseError("Expected string or number inside nthChild(...)", arg_tok)
+            self._expect("RPAREN", "Expected ')' after nthChild argument")
+            props = self._parse_prop_block("nthChild")
+            extra_css.append((f":nth-child({arg_val})", props))
+            return True
+        if name == "media" and self._peek(1).kind == "LPAREN":
+            self._advance()
+            self._advance()  # '('
+            q_tok = self._expect("STRING", "Expected media query string inside media(...)")
+            self._expect("RPAREN", "Expected ')' after media query")
+            props = self._parse_prop_block("media")
+            extra_css.append((f"@media {q_tok.value}", props))
+            return True
+        return False
 
     def _parse_tokens_decl(self) -> TokensDecl:
         kw = self._advance()  # tokens
@@ -489,6 +534,7 @@ class Parser:
                 tablet_styles=self._last_tablet_styles,
                 desktop_styles=self._last_desktop_styles,
                 mobile_styles=self._last_mobile_styles,
+                extra_css=self._last_extra_css,
                 use_styles=self._last_use_styles,
                 attrs=attrs,
                 line=tok.line,
@@ -511,6 +557,7 @@ class Parser:
                 tablet_styles=self._last_tablet_styles,
                 desktop_styles=self._last_desktop_styles,
                 mobile_styles=self._last_mobile_styles,
+                extra_css=self._last_extra_css,
                 use_styles=self._last_use_styles,
                 attrs=attrs,
                 line=tok.line,
@@ -567,6 +614,7 @@ class Parser:
                 tablet_styles=self._last_tablet_styles,
                 desktop_styles=self._last_desktop_styles,
                 mobile_styles=self._last_mobile_styles,
+                extra_css=self._last_extra_css,
                 use_styles=self._last_use_styles,
                 attrs=attrs,
                 line=tok.line,
@@ -596,6 +644,7 @@ class Parser:
                 tablet_styles=self._last_tablet_styles,
                 desktop_styles=self._last_desktop_styles,
                 mobile_styles=self._last_mobile_styles,
+                extra_css=self._last_extra_css,
                 use_styles=self._last_use_styles,
                 attrs=attrs,
                 line=tok.line,
@@ -619,6 +668,7 @@ class Parser:
                 tablet_styles=self._last_tablet_styles,
                 desktop_styles=self._last_desktop_styles,
                 mobile_styles=self._last_mobile_styles,
+                extra_css=self._last_extra_css,
                 use_styles=self._last_use_styles,
                 attrs=attrs,
                 line=tok.line,
@@ -762,9 +812,12 @@ class Parser:
             tablet_styles: List[Tuple[str, Any]] = []
             desktop_styles: List[Tuple[str, Any]] = []
             mobile_styles: List[Tuple[str, Any]] = []
+            extra_css: List[Tuple[str, List[Tuple[str, Any]]]] = []
             if self._check("LBRACE"):
                 self._advance()
                 while not self._check("RBRACE") and not self._check("EOF"):
+                    if self._try_parse_extra_css(extra_css):
+                        continue
                     if self._check("STYLE"):
                         styles.extend(self._parse_style_block())
                     elif self._match("USE"):
@@ -833,6 +886,7 @@ class Parser:
                 tablet_styles=tablet_styles,
                 desktop_styles=desktop_styles,
                 mobile_styles=mobile_styles,
+                extra_css=extra_css,
                 use_styles=use_styles,
                 attrs=attrs,
                 line=tok.line,
@@ -863,6 +917,7 @@ class Parser:
                 active_styles=self._last_active_styles if has_block else [],
                 disabled_styles=self._last_disabled_styles if has_block else [],
                 mobile_styles=self._last_mobile_styles if has_block else [],
+                extra_css=self._last_extra_css if has_block else [],
                 use_styles=self._last_use_styles if has_block else [],
                 attrs=attrs,
                 line=tok.line,
@@ -1063,6 +1118,7 @@ class Parser:
             self._last_tablet_styles = []
             self._last_desktop_styles = []
             self._last_mobile_styles = []
+            self._last_extra_css = []
             return [], {}
         styles, attrs, _, _, _, _, _ = self._parse_inline_ui_styles()
         return styles, attrs
@@ -1083,9 +1139,12 @@ class Parser:
         tablet_styles: List[Tuple[str, Any]] = []
         desktop_styles: List[Tuple[str, Any]] = []
         mobile_styles: List[Tuple[str, Any]] = []
+        extra_css: List[Tuple[str, List[Tuple[str, Any]]]] = []
         ordered: Optional[bool] = None
         on_submit: List[Any] = []
         while not self._check("RBRACE") and not self._check("EOF"):
+            if self._try_parse_extra_css(extra_css):
+                continue
             if self._check("STYLE"):
                 styles.extend(self._parse_style_block())
             elif self._match("USE"):
@@ -1158,6 +1217,7 @@ class Parser:
         self._last_tablet_styles = tablet_styles
         self._last_desktop_styles = desktop_styles
         self._last_mobile_styles = mobile_styles
+        self._last_extra_css = extra_css
         return children, styles, attrs, ordered, on_submit
 
     def _parse_inline_ui_styles(
@@ -1181,6 +1241,7 @@ class Parser:
         tablet_styles: List[Tuple[str, Any]] = []
         desktop_styles: List[Tuple[str, Any]] = []
         mobile_styles: List[Tuple[str, Any]] = []
+        extra_css: List[Tuple[str, List[Tuple[str, Any]]]] = []
         level: Optional[int] = None
         controls: bool = True
         input_type: Optional[str] = None
@@ -1188,6 +1249,8 @@ class Parser:
         on_key_press: List[Any] = []
         allowed_attrs = ("ID", "CLASS", "TARGET") if allow_target else ("ID", "CLASS")
         while not self._check("RBRACE") and not self._check("EOF"):
+            if self._try_parse_extra_css(extra_css):
+                continue
             if self._check("STYLE"):
                 styles.extend(self._parse_style_block())
             elif self._match("USE"):
@@ -1280,6 +1343,7 @@ class Parser:
         self._last_tablet_styles = tablet_styles
         self._last_desktop_styles = desktop_styles
         self._last_mobile_styles = mobile_styles
+        self._last_extra_css = extra_css
         return styles, attrs, level, controls, input_type, on_change, on_key_press
 
     # --- Expressions (Precedence Climbing) ---

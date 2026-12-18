@@ -300,6 +300,7 @@ class WebTranspiler:
                 if m_styles:
                     inner_rule = self._build_css_rule(sel, m_styles)
                     self._css_rules.append(f"@media {media_query} {{\n{inner_rule}\n}}")
+            self._emit_extra_css(sel, getattr(style_decl, "extra_css", []))
 
         if routes:
             body_sections = []
@@ -1166,6 +1167,15 @@ class WebTranspiler:
             if m_styles:
                 inner_rule = self._build_css_rule(f"#{el_id}", m_styles)
                 self._css_rules.append(f"@media {media_query} {{\n{inner_rule}\n}}")
+        self._emit_extra_css(f"#{el_id}", getattr(node, "extra_css", []))
+
+    def _emit_extra_css(self, selector: str, extra_css: List[Tuple[str, List[Tuple[str, Any]]]]) -> None:
+        for suffix_or_media, props in extra_css:
+            if suffix_or_media.startswith("@media "):
+                inner_rule = self._build_css_rule(selector, props)
+                self._css_rules.append(f"{suffix_or_media} {{\n{inner_rule}\n}}")
+            else:
+                self._css_rules.append(self._build_css_rule(f"{selector}{suffix_or_media}", props))
 
     def _apply_ui_styles(self, el_id: str, node: Any) -> None:
         if getattr(node, "styles", None):

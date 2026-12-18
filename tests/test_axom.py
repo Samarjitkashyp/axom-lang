@@ -815,6 +815,60 @@ class TestAxomLang(unittest.TestCase):
         self.assertIn("@media (min-width: 1025px)", bundle.css)
         self.assertIn("color: #93c5fd;", bundle.css)
 
+    def test_css_complete_pseudo_elements_structural_and_custom_media(self):
+        code = """
+        pakdo q = ""
+
+        style Deco {
+            before {
+                content = "'• '"
+            }
+            after {
+                content = "' ✓'"
+            }
+            firstChild {
+                fontWeight = "700"
+            }
+            lastChild {
+                marginBottom = "0"
+            }
+            nthChild("2n") {
+                backgroundColor = "#f8fafc"
+            }
+            media("(max-width: 600px)") {
+                padding = "8px"
+            }
+        }
+
+        page FullCss {
+            title = "Full CSS"
+            body {
+                heading("Decorated", 2) {
+                    use Deco
+                }
+                input(q, "Search...") {
+                    placeholder {
+                        color = "#94a3b8"
+                    }
+                    media("(min-width: 1200px)") {
+                        maxWidth = "500px"
+                    }
+                }
+            }
+        }
+        """
+        program = Parser(Lexer(code).tokenize()).parse()
+        bundle = WebTranspiler().transpile(program)
+        self.assertIn(".axom-style-Deco::before {", bundle.css)
+        self.assertIn(".axom-style-Deco::after {", bundle.css)
+        self.assertIn(".axom-style-Deco:first-child {", bundle.css)
+        self.assertIn(".axom-style-Deco:last-child {", bundle.css)
+        self.assertIn(".axom-style-Deco:nth-child(2n) {", bundle.css)
+        self.assertIn("@media (max-width: 600px) {", bundle.css)
+        self.assertIn("::placeholder {", bundle.css)
+        self.assertIn("color: #94a3b8;", bundle.css)
+        self.assertIn("@media (min-width: 1200px) {", bundle.css)
+
 
 if __name__ == "__main__":
     unittest.main()
