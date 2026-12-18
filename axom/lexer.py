@@ -128,6 +128,8 @@ ONE_CHAR_TOKENS = {
     "[": "LBRACKET",
     "]": "RBRACKET",
     ",": "COMMA",
+    ":": "COLON",
+    ".": "DOT",
     ";": "SEMICOLON",
     "+": "PLUS",
     "-": "MINUS",

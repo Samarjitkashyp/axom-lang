@@ -942,6 +942,59 @@ class TestAxomLang(unittest.TestCase):
         self.assertIn("transform: scale(1.08);", bundle.css)
         self.assertIn("color: #047857;", bundle.css)
 
+    def test_js_phase1_maps_list_methods_and_helpers_interpreter(self):
+        code = """
+        pakdo user = {"naam": "Axom", "score": 10}
+        user.score = 25
+        dikhao(user.naam + ":" + user.score)
+        pakdo items = ["a", "b"]
+        items.add("c")
+        dikhao(items.length)
+        items.remove(0)
+        dikhao(items[0])
+        dikhao(upper(trim("  hello  ")))
+        dikhao(length("abcde"))
+        dikhao(round(3.6))
+        """
+        outputs = []
+        program = Parser(Lexer(code).tokenize()).parse()
+        Interpreter(output_fn=outputs.append).run(program)
+        self.assertEqual(outputs, ["Axom:25", "3", "b", "HELLO", "5", "4"])
+
+    def test_js_phase1_maps_list_methods_and_helpers_web(self):
+        code = """
+        pakdo user = {"naam": "Samarjit"}
+        pakdo todos = ["One"]
+        pakdo draft = ""
+        page App {
+            title = "JS Phase 1"
+            body {
+                heading(upper(user.naam))
+                paragraph("Count: " + todos.length)
+                input(draft, "Add...")
+                button("Add") {
+                    onClick {
+                        todos.add(trim(draft))
+                        user.naam = "Updated"
+                    }
+                }
+                button("Clear") {
+                    onClick {
+                        todos.clear()
+                    }
+                }
+            }
+        }
+        """
+        program = Parser(Lexer(code).tokenize()).parse()
+        bundle = WebTranspiler().transpile(program)
+        self.assertIn('let user = ({"naam": "Samarjit"});', bundle.js)
+        self.assertIn("todos.push(String(draft).trim());", bundle.js)
+        self.assertIn('user.naam = "Updated";', bundle.js)
+        self.assertIn("(todos.length = 0);", bundle.js)
+        self.assertIn("String(user.naam).toUpperCase()", bundle.js)
+        self.assertIn("todos.length", bundle.js)
+
 
 if __name__ == "__main__":
     unittest.main()

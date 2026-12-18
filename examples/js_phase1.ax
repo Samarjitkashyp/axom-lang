@@ -1,0 +1,52 @@
+// AXOM LANG v0.12 - JS Phase 1 (Maps/Objects, List Methods, Built-in Helpers)
+
+pakdo user = {"naam": "Samarjit", "role": "Creator"}
+pakdo newTask = ""
+pakdo todos = ["AXOM HTML5 seekho", "AXOM CSS3 try karo"]
+
+page TodoApp {
+    title = "AXOM Todo App (JS Phase 1)"
+
+    style {
+        background = "#f8fafc"
+        maxWidth = "680px"
+        margin = "40px auto"
+    }
+
+    body {
+        heading("Namaste " + upper(user.naam) + "!") {
+            color = "#1d4ed8"
+        }
+        paragraph("Total Tasks: " + todos.length + " | Role: " + user.role)
+
+        box {
+            background = "#ffffff"
+            padding = "20px"
+            borderRadius = "12px"
+            shadow = "0 4px 14px rgba(0,0,0,0.08)"
+
+            input(newTask, "Naya task likho...")
+            button("Task Jodo") {
+                onClick {
+                    agar length(trim(newTask)) > 0 {
+                        todos.add(trim(newTask))
+                        newTask = ""
+                    }
+                }
+            }
+            button("Sab Saaf Karo") {
+                background = "#dc2626"
+                marginLeft = "8px"
+                onClick {
+                    todos.clear()
+                }
+            }
+        }
+
+        list {
+            har t mein todos {
+                item(t)
+            }
+        }
+    }
+}

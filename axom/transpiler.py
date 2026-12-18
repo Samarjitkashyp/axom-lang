@@ -26,6 +26,7 @@ from axom.ast_nodes import (
     Identifier,
     IfStmt,
     ImageNode,
+    IndexAssignStmt,
     IndexExpr,
     InputNode,
     LabelNode,
@@ -34,7 +35,11 @@ from axom.ast_nodes import (
     ListLiteral,
     ListNode,
     Literal,
+    MapLiteral,
     MediaNode,
+    MemberAssignStmt,
+    MemberExpr,
+    MethodCallExpr,
     ModalNode,
     PageNode,
     ParagraphNode,
@@ -1222,6 +1227,10 @@ class WebTranspiler:
             return f"{pad}let {stmt.name} = {self._emit_js_expr(stmt.value)};"
         if isinstance(stmt, AssignStmt):
             return f"{pad}{stmt.name} = {self._emit_js_expr(stmt.value)};"
+        if isinstance(stmt, MemberAssignStmt):
+            return f"{pad}{self._emit_js_expr(stmt.target)}.{stmt.name} = {self._emit_js_expr(stmt.value)};"
+        if isinstance(stmt, IndexAssignStmt):
+            return f"{pad}{self._emit_js_expr(stmt.target)}[{self._emit_js_expr(stmt.index)}] = {self._emit_js_expr(stmt.value)};"
         if isinstance(stmt, PrintStmt):
             return f"{pad}console.log({self._emit_js_expr(stmt.expr)});"
         if isinstance(stmt, ReturnStmt):
@@ -1262,8 +1271,26 @@ class WebTranspiler:
         if isinstance(expr, ListLiteral):
             elems = ", ".join(self._emit_js_expr(e) for e in expr.elements)
             return f"[{elems}]"
+        if isinstance(expr, MapLiteral):
+            pairs = ", ".join(
+                f"{self._emit_js_expr(k)}: {self._emit_js_expr(v)}"
+                for k, v in expr.entries
+            )
+            return f"({{{pairs}}})"
         if isinstance(expr, IndexExpr):
             return f"{self._emit_js_expr(expr.target)}[{self._emit_js_expr(expr.index)}]"
+        if isinstance(expr, MemberExpr):
+            return f"{self._emit_js_expr(expr.target)}.{expr.name}"
+        if isinstance(expr, MethodCallExpr):
+            t = self._emit_js_expr(expr.target)
+            args = [self._emit_js_expr(a) for a in expr.args]
+            if expr.method == "add":
+                return f"{t}.push({', '.join(args)})"
+            if expr.method == "remove":
+                return f"{t}.splice({args[0]}, 1)"
+            if expr.method == "clear":
+                return f"({t}.length = 0)"
+            return f"{t}.{expr.method}({', '.join(args)})"
         if isinstance(expr, Identifier):
             return expr.name
         if isinstance(expr, UnaryOp):
@@ -1274,6 +1301,20 @@ class WebTranspiler:
             op = op_map.get(expr.op, expr.op)
             return f"({self._emit_js_expr(expr.left)} {op} {self._emit_js_expr(expr.right)})"
         if isinstance(expr, CallExpr):
-            args = ", ".join(self._emit_js_expr(a) for a in expr.args)
-            return f"{expr.callee}({args})"
+            args = [self._emit_js_expr(a) for a in expr.args]
+            if expr.callee == "length":
+                return f"({args[0]}).length"
+            if expr.callee == "upper":
+                return f"String({args[0]}).toUpperCase()"
+            if expr.callee == "lower":
+                return f"String({args[0]}).toLowerCase()"
+            if expr.callee == "trim":
+                return f"String({args[0]}).trim()"
+            if expr.callee == "random":
+                if len(args) == 2:
+                    return f"(Math.floor(Math.random() * ({args[1]} - {args[0]} + 1)) + {args[0]})"
+                return "Math.random()"
+            if expr.callee == "round":
+                return f"Math.round({args[0]})"
+            return f"{expr.callee}({', '.join(args)})"
         raise TranspileError(f"Unsupported JS expression: {type(expr).__name__}")

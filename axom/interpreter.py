@@ -1,5 +1,6 @@
-"""Terminal interpreter for AXOM LANG v0.1 (used by `axom run`)."""
+"""Terminal interpreter for AXOM LANG v0.12 (used by `axom run`)."""
 
+import random as _py_random
 from typing import Any, Dict, List, Optional
 from axom.ast_nodes import (
     AnimateDecl,
@@ -13,9 +14,14 @@ from axom.ast_nodes import (
     GoogleFontDecl,
     Identifier,
     IfStmt,
+    IndexAssignStmt,
     IndexExpr,
     ListLiteral,
     Literal,
+    MapLiteral,
+    MemberAssignStmt,
+    MemberExpr,
+    MethodCallExpr,
     PageNode,
     PrintStmt,
     Program,
@@ -104,6 +110,24 @@ class Interpreter:
             env.assign(stmt.name, val, stmt.line)
             return
 
+        if isinstance(stmt, MemberAssignStmt):
+            target = self._eval(stmt.target, env)
+            val = self._eval(stmt.value, env)
+            if not isinstance(target, dict):
+                raise AxomRuntimeError("Member assignment '.' is only supported on maps/objects.", stmt.line)
+            target[stmt.name] = val
+            return
+
+        if isinstance(stmt, IndexAssignStmt):
+            target = self._eval(stmt.target, env)
+            idx = self._eval(stmt.index, env)
+            val = self._eval(stmt.value, env)
+            try:
+                target[idx] = val
+            except (IndexError, KeyError, TypeError) as err:
+                raise AxomRuntimeError(f"Invalid index assignment: {err}", stmt.line)
+            return
+
         if isinstance(stmt, PrintStmt):
             val = self._eval(stmt.expr, env)
             self.output_fn(format_value(val))
@@ -156,6 +180,13 @@ class Interpreter:
         if isinstance(expr, ListLiteral):
             return [self._eval(e, env) for e in expr.elements]
 
+        if isinstance(expr, MapLiteral):
+            out: Dict[str, Any] = {}
+            for k_expr, v_expr in expr.entries:
+                key = self._eval(k_expr, env)
+                out[str(key)] = self._eval(v_expr, env)
+            return out
+
         if isinstance(expr, IndexExpr):
             target = self._eval(expr.target, env)
             idx = self._eval(expr.index, env)
@@ -163,6 +194,37 @@ class Interpreter:
                 return target[idx]
             except (IndexError, KeyError, TypeError) as err:
                 raise AxomRuntimeError(f"Invalid index access: {err}", expr.line)
+
+        if isinstance(expr, MemberExpr):
+            target = self._eval(expr.target, env)
+            if expr.name == "length" and isinstance(target, (list, str, dict)):
+                return len(target)
+            if isinstance(target, dict):
+                if expr.name not in target:
+                    raise AxomRuntimeError(f"Key '{expr.name}' not found in map.", expr.line)
+                return target[expr.name]
+            raise AxomRuntimeError(f"Cannot access '.{expr.name}' on {type(target).__name__}.", expr.line)
+
+        if isinstance(expr, MethodCallExpr):
+            target = self._eval(expr.target, env)
+            args = [self._eval(a, env) for a in expr.args]
+            if isinstance(target, list):
+                if expr.method == "add":
+                    if len(args) != 1:
+                        raise AxomRuntimeError("list.add(x) expects 1 argument.", expr.line)
+                    target.append(args[0])
+                    return len(target)
+                if expr.method == "remove":
+                    if len(args) != 1:
+                        raise AxomRuntimeError("list.remove(index) expects 1 argument.", expr.line)
+                    try:
+                        return target.pop(args[0])
+                    except (IndexError, TypeError) as err:
+                        raise AxomRuntimeError(f"list.remove error: {err}", expr.line)
+                if expr.method == "clear":
+                    target.clear()
+                    return None
+            raise AxomRuntimeError(f"Unknown method '.{expr.method}()' on {type(target).__name__}.", expr.line)
 
         if isinstance(expr, Identifier):
             return env.get(expr.name, expr.line)
@@ -215,6 +277,23 @@ class Interpreter:
             raise AxomRuntimeError(f"Unknown operator '{expr.op}'", expr.line)
 
         if isinstance(expr, CallExpr):
+            builtin_args = [self._eval(a, env) for a in expr.args] if expr.callee in (
+                "length", "upper", "lower", "trim", "random", "round"
+            ) else None
+            if expr.callee == "length":
+                return len(builtin_args[0])
+            if expr.callee == "upper":
+                return str(builtin_args[0]).upper()
+            if expr.callee == "lower":
+                return str(builtin_args[0]).lower()
+            if expr.callee == "trim":
+                return str(builtin_args[0]).strip()
+            if expr.callee == "random":
+                if len(builtin_args) == 2:
+                    return _py_random.randint(int(builtin_args[0]), int(builtin_args[1]))
+                return _py_random.random()
+            if expr.callee == "round":
+                return round(builtin_args[0])
             if expr.callee not in self.functions:
                 raise AxomRuntimeError(f"Undefined function '{expr.callee}'.", expr.line)
             fn = self.functions[expr.callee]

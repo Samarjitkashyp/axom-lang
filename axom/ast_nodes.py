@@ -26,6 +26,22 @@ class AssignStmt:
 
 
 @dataclass
+class MemberAssignStmt:
+    target: Any
+    name: str
+    value: Any
+    line: int
+
+
+@dataclass
+class IndexAssignStmt:
+    target: Any
+    index: Any
+    value: Any
+    line: int
+
+
+@dataclass
 class PrintStmt:
     expr: Any
     line: int
@@ -547,6 +563,27 @@ class ListLiteral:
 class IndexExpr:
     target: Any
     index: Any
+    line: int
+
+
+@dataclass
+class MapLiteral:
+    entries: List[Tuple[Any, Any]]
+    line: int
+
+
+@dataclass
+class MemberExpr:
+    target: Any
+    name: str
+    line: int
+
+
+@dataclass
+class MethodCallExpr:
+    target: Any
+    method: str
+    args: List[Any]
     line: int
 
 

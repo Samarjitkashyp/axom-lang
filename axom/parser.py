@@ -23,6 +23,7 @@ from axom.ast_nodes import (
     Identifier,
     IfStmt,
     ImageNode,
+    IndexAssignStmt,
     IndexExpr,
     InputNode,
     LabelNode,
@@ -31,7 +32,11 @@ from axom.ast_nodes import (
     ListLiteral,
     ListNode,
     Literal,
+    MapLiteral,
     MediaNode,
+    MemberAssignStmt,
+    MemberExpr,
+    MethodCallExpr,
     ModalNode,
     PageNode,
     ParagraphNode,
@@ -192,6 +197,14 @@ class Parser:
             return AssignStmt(name=str(name_tok.value), value=value, line=name_tok.line)
 
         expr = self._parse_expression()
+        if isinstance(expr, MemberExpr) and self._match("EQUAL"):
+            val = self._parse_expression()
+            self._consume_optional_semicolon()
+            return MemberAssignStmt(target=expr.target, name=expr.name, value=val, line=expr.line)
+        if isinstance(expr, IndexExpr) and self._match("EQUAL"):
+            val = self._parse_expression()
+            self._consume_optional_semicolon()
+            return IndexAssignStmt(target=expr.target, index=expr.index, value=val, line=expr.line)
         self._consume_optional_semicolon()
         return ExprStmt(expr=expr, line=tok.line)
 
@@ -1461,10 +1474,26 @@ class Parser:
 
     def _parse_postfix(self) -> Any:
         expr = self._parse_primary()
-        while self._match("LBRACKET"):
-            idx = self._parse_expression()
-            self._expect("RBRACKET", "Expected ']' after index")
-            expr = IndexExpr(target=expr, index=idx, line=expr.line)
+        while True:
+            if self._match("LBRACKET"):
+                idx = self._parse_expression()
+                self._expect("RBRACKET", "Expected ']' after index")
+                expr = IndexExpr(target=expr, index=idx, line=expr.line)
+            elif self._match("DOT"):
+                mem_tok = self._expect("IDENT", "Expected property or method name after '.'")
+                if self._match("LPAREN"):
+                    args: List[Any] = []
+                    if not self._check("RPAREN"):
+                        while True:
+                            args.append(self._parse_expression())
+                            if not self._match("COMMA"):
+                                break
+                    self._expect("RPAREN", "Expected ')' after method arguments")
+                    expr = MethodCallExpr(target=expr, method=str(mem_tok.value), args=args, line=mem_tok.line)
+                else:
+                    expr = MemberExpr(target=expr, name=str(mem_tok.value), line=mem_tok.line)
+            else:
+                break
         return expr
 
     def _parse_primary(self) -> Any:
@@ -1519,5 +1548,24 @@ class Parser:
                         break
             self._expect("RBRACKET", "Expected ']' to close list")
             return ListLiteral(elements=elements, line=tok.line)
+
+        if tok.kind == "LBRACE":
+            self._advance()
+            entries: List[Tuple[Any, Any]] = []
+            if not self._check("RBRACE"):
+                while True:
+                    key_tok = self._current()
+                    if key_tok.kind in ("STRING", "IDENT"):
+                        self._advance()
+                        key_expr = Literal(value=str(key_tok.value), line=key_tok.line)
+                    else:
+                        raise ParseError("Expected string or identifier key in map literal", key_tok)
+                    self._expect("COLON", "Expected ':' after map key")
+                    val_expr = self._parse_expression()
+                    entries.append((key_expr, val_expr))
+                    if not self._match("COMMA"):
+                        break
+            self._expect("RBRACE", "Expected '}' to close map literal")
+            return MapLiteral(entries=entries, line=tok.line)
 
         raise ParseError(f"Unexpected token '{tok.value}' in expression", tok)
