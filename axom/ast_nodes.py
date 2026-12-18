@@ -105,6 +105,20 @@ class FuncDecl:
 
 
 @dataclass
+class ClassDecl:
+    name: str
+    methods: List[FuncDecl]
+    line: int
+
+
+@dataclass
+class NewExpr:
+    class_name: str
+    args: List[Any]
+    line: int
+
+
+@dataclass
 class ReturnStmt:
     value: Optional[Any]
     line: int
@@ -125,6 +139,7 @@ class PageNode:
     meta: List[Tuple[str, str]] = field(default_factory=list)
     favicon: Optional[str] = None
     styles: List[Tuple[str, Any]] = field(default_factory=list)
+    on_load: List[Any] = field(default_factory=list)
     body: List[Any] = field(default_factory=list)
     line: int = 0
 

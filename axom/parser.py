@@ -11,6 +11,7 @@ from axom.ast_nodes import (
     CallExpr,
     CanvasNode,
     CheckboxNode,
+    ClassDecl,
     ComponentCallNode,
     ComponentDecl,
     ExprStmt,
@@ -39,6 +40,7 @@ from axom.ast_nodes import (
     MemberExpr,
     MethodCallExpr,
     ModalNode,
+    NewExpr,
     PageNode,
     ParagraphNode,
     PrintStmt,
@@ -180,6 +182,8 @@ class Parser:
             return self._parse_var_decl()
         if tok.kind == "KAAM":
             return self._parse_func_decl()
+        if tok.kind == "CLASS":
+            return self._parse_class_decl()
         if tok.kind == "AGAR":
             return self._parse_if_stmt()
         if tok.kind == "JABTAK":
@@ -247,6 +251,19 @@ class Parser:
         self._expect("RPAREN", "Expected ')' after parameters")
         body = self._parse_block()
         return FuncDecl(name=str(name_tok.value), params=params, body=body, line=kw.line)
+
+    def _parse_class_decl(self) -> ClassDecl:
+        kw = self._advance()  # class
+        name_tok = self._expect("IDENT", "Expected class name after 'class'")
+        self._expect("LBRACE", "Expected '{' after class name")
+        methods: List[FuncDecl] = []
+        while not self._check("RBRACE") and not self._check("EOF"):
+            if self._check("KAAM"):
+                methods.append(self._parse_func_decl())
+            else:
+                raise ParseError("Expected 'kaam' method declaration inside class", self._current())
+        self._expect("RBRACE", "Expected '}' to close class")
+        return ClassDecl(name=str(name_tok.value), methods=methods, line=kw.line)
 
     def _parse_if_stmt(self) -> IfStmt:
         kw = self._advance()  # agar
@@ -569,6 +586,9 @@ class Parser:
                 self._consume_optional_semicolon()
             elif tok.kind == "STYLE":
                 page.styles.extend(self._parse_style_block())
+            elif tok.kind == "ON_LOAD":
+                self._advance()
+                page.on_load = self._parse_block()
             elif tok.kind == "BODY":
                 self._advance()
                 self._expect("LBRACE", "Expected '{' after 'body'")
@@ -1571,6 +1591,21 @@ class Parser:
         if tok.kind == "KHALI":
             self._advance()
             return Literal(value=None, line=tok.line)
+        if tok.kind == "YEH":
+            self._advance()
+            return Identifier(name="yeh", line=tok.line)
+        if tok.kind == "NAYA":
+            self._advance()
+            cls_tok = self._expect("IDENT", "Expected class name after 'naya'")
+            self._expect("LPAREN", "Expected '(' after class name")
+            args: List[Any] = []
+            if not self._check("RPAREN"):
+                while True:
+                    args.append(self._parse_expression())
+                    if not self._match("COMMA"):
+                        break
+            self._expect("RPAREN", "Expected ')' after constructor arguments")
+            return NewExpr(class_name=str(cls_tok.value), args=args, line=tok.line)
 
         if tok.kind == "LABEL" and self._peek(1).kind != "LPAREN":
             self._advance()

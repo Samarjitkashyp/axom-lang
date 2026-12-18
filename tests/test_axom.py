@@ -1080,6 +1080,71 @@ class TestAxomLang(unittest.TestCase):
         self.assertIn("JSON.stringify(({\"ok\": true}))", bundle.js)
         self.assertIn("const res = await _res.json();", bundle.js)
 
+    def test_js_complete_classes_oop_and_helpers_interpreter(self):
+        code = """
+        class Counter {
+            kaam init(start) {
+                yeh.val = start
+            }
+            kaam inc(by) {
+                yeh.val = yeh.val + by
+                bhejo yeh.val
+            }
+        }
+        pakdo c = naya Counter(10)
+        dikhao(c.inc(5))
+        pakdo parts = split("a,b,c", ",")
+        dikhao(parts.includes("b"))
+        dikhao(parts.join("-"))
+        dikhao(replace("hi axom", "axom", "world"))
+        dikhao(toNumber("42") + 8)
+        dikhao(toText(123))
+        pakdo obj = jsonParse("{\\"x\\": 9}")
+        dikhao(obj.x)
+        """
+        outputs = []
+        program = Parser(Lexer(code).tokenize()).parse()
+        Interpreter(output_fn=outputs.append).run(program)
+        self.assertEqual(outputs, ["15", "sahi", "a-b-c", "hi world", "50", "123", "9"])
+
+    def test_js_complete_classes_onload_and_helpers_web(self):
+        code = """
+        class Person {
+            kaam init(naam) {
+                yeh.naam = naam
+            }
+            kaam greet() {
+                bhejo "Hi " + yeh.naam
+            }
+        }
+        pakdo p = naya Person("Samarjit")
+        pakdo msg = ""
+        pakdo tags = split("a,b", ",")
+        page Home {
+            title = "OOP"
+            onLoad {
+                msg = p.greet()
+            }
+            body {
+                heading(msg)
+                paragraph(tags.join(" | "))
+                paragraph(toText(toNumber("7") + 3))
+                paragraph(jsonStringify({"ok": sahi}))
+            }
+        }
+        """
+        program = Parser(Lexer(code).tokenize()).parse()
+        bundle = WebTranspiler().transpile(program)
+        self.assertIn("class Person {", bundle.js)
+        self.assertIn("constructor(naam) {", bundle.js)
+        self.assertIn("this.naam = naam;", bundle.js)
+        self.assertIn('new Person("Samarjit")', bundle.js)
+        self.assertIn("// onLoad lifecycle", bundle.js)
+        self.assertIn("msg = p.greet();", bundle.js)
+        self.assertIn('String("a,b").split(String(","))', bundle.js)
+        self.assertIn('tags.join(" | ")', bundle.js)
+        self.assertIn("JSON.stringify", bundle.js)
+
 
 if __name__ == "__main__":
     unittest.main()

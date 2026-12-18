@@ -1,0 +1,32 @@
+// AXOM LANG v0.15 - Complete JS (Classes/OOP, onLoad, Array/String/Type/JSON Helpers)
+
+class User {
+    kaam init(naam, role) {
+        yeh.naam = naam
+        yeh.role = role
+    }
+
+    kaam intro() {
+        bhejo yeh.naam + " (" + yeh.role + ")"
+    }
+}
+
+pakdo dev = naya User("Samarjit", "Creator")
+pakdo tags = split("HTML5,CSS3,JS", ",")
+pakdo status = "Loading..."
+
+page CompleteJsPage {
+    title = "AXOM Complete JS"
+
+    onLoad {
+        status = "Loaded: " + dev.intro()
+    }
+
+    body {
+        heading(status) {
+            color = "#1d4ed8"
+        }
+        paragraph("Skills: " + tags.join(" • "))
+        paragraph("Has CSS3? " + contains(tags, "CSS3"))
+    }
+}

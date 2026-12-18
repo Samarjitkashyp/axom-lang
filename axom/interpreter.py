@@ -9,6 +9,7 @@ from axom.ast_nodes import (
     AssignStmt,
     BinaryOp,
     CallExpr,
+    ClassDecl,
     ComponentDecl,
     ExprStmt,
     FetchStmt,
@@ -25,6 +26,7 @@ from axom.ast_nodes import (
     MemberAssignStmt,
     MemberExpr,
     MethodCallExpr,
+    NewExpr,
     PageNode,
     PrintStmt,
     Program,
@@ -85,10 +87,20 @@ def format_value(value: Any) -> str:
     return str(value)
 
 
+class AxomInstance:
+    def __init__(self, class_name: str):
+        self.class_name = class_name
+        self.fields: Dict[str, Any] = {}
+
+    def __str__(self) -> str:
+        return f"<{self.class_name} {self.fields}>"
+
+
 class Interpreter:
     def __init__(self, output_fn=print):
         self.globals = Environment()
         self.functions: Dict[str, FuncDecl] = {}
+        self.classes: Dict[str, ClassDecl] = {}
         self.storage: Dict[str, Any] = {}
         self.output_fn = output_fn
 
@@ -119,6 +131,9 @@ class Interpreter:
         if isinstance(stmt, MemberAssignStmt):
             target = self._eval(stmt.target, env)
             val = self._eval(stmt.value, env)
+            if isinstance(target, AxomInstance):
+                target.fields[stmt.name] = val
+                return
             if not isinstance(target, dict):
                 raise AxomRuntimeError("Member assignment '.' is only supported on maps/objects.", stmt.line)
             target[stmt.name] = val
@@ -141,6 +156,10 @@ class Interpreter:
 
         if isinstance(stmt, FuncDecl):
             self.functions[stmt.name] = stmt
+            return
+
+        if isinstance(stmt, ClassDecl):
+            self.classes[stmt.name] = stmt
             return
 
         if isinstance(stmt, ReturnStmt):
@@ -247,6 +266,10 @@ class Interpreter:
 
         if isinstance(expr, MemberExpr):
             target = self._eval(expr.target, env)
+            if isinstance(target, AxomInstance):
+                if expr.name not in target.fields:
+                    raise AxomRuntimeError(f"Field '{expr.name}' not found on {target.class_name}.", expr.line)
+                return target.fields[expr.name]
             if expr.name == "length" and isinstance(target, (list, str, dict)):
                 return len(target)
             if isinstance(target, dict):
@@ -258,6 +281,26 @@ class Interpreter:
         if isinstance(expr, MethodCallExpr):
             target = self._eval(expr.target, env)
             args = [self._eval(a, env) for a in expr.args]
+            if isinstance(target, AxomInstance):
+                cls_decl = self.classes.get(target.class_name)
+                method_fn = next((m for m in cls_decl.methods if m.name == expr.method), None) if cls_decl else None
+                if method_fn is None:
+                    raise AxomRuntimeError(f"Method '{expr.method}' not found on {target.class_name}.", expr.line)
+                if len(args) != len(method_fn.params):
+                    raise AxomRuntimeError(
+                        f"Method '{method_fn.name}' expects {len(method_fn.params)} argument(s), got {len(args)}.",
+                        expr.line,
+                    )
+                m_env = Environment(parent=self.globals)
+                m_env.define("yeh", target)
+                for p, a_val in zip(method_fn.params, args):
+                    m_env.define(p, a_val)
+                try:
+                    for s in method_fn.body:
+                        self._exec(s, m_env)
+                except _ReturnSignal as ret:
+                    return ret.value
+                return None
             if isinstance(target, list):
                 if expr.method == "add":
                     if len(args) != 1:
@@ -274,7 +317,42 @@ class Interpreter:
                 if expr.method == "clear":
                     target.clear()
                     return None
+                if expr.method == "includes":
+                    return args[0] in target
+                if expr.method == "join":
+                    sep = str(args[0]) if args else ","
+                    return sep.join(format_value(x) for x in target)
+                if expr.method == "reverse":
+                    target.reverse()
+                    return target
+                if expr.method == "sort":
+                    target.sort()
+                    return target
             raise AxomRuntimeError(f"Unknown method '.{expr.method}()' on {type(target).__name__}.", expr.line)
+
+        if isinstance(expr, NewExpr):
+            if expr.class_name not in self.classes:
+                raise AxomRuntimeError(f"Undefined class '{expr.class_name}'.", expr.line)
+            cls_decl = self.classes[expr.class_name]
+            inst = AxomInstance(expr.class_name)
+            args = [self._eval(a, env) for a in expr.args]
+            init_fn = next((m for m in cls_decl.methods if m.name == "init"), None)
+            if init_fn is not None:
+                if len(args) != len(init_fn.params):
+                    raise AxomRuntimeError(
+                        f"Constructor '{cls_decl.name}' expects {len(init_fn.params)} argument(s), got {len(args)}.",
+                        expr.line,
+                    )
+                c_env = Environment(parent=self.globals)
+                c_env.define("yeh", inst)
+                for p, a_val in zip(init_fn.params, args):
+                    c_env.define(p, a_val)
+                try:
+                    for s in init_fn.body:
+                        self._exec(s, c_env)
+                except _ReturnSignal:
+                    pass
+            return inst
 
         if isinstance(expr, Identifier):
             return env.get(expr.name, expr.line)
@@ -329,8 +407,24 @@ class Interpreter:
         if isinstance(expr, CallExpr):
             builtin_args = [self._eval(a, env) for a in expr.args] if expr.callee in (
                 "length", "upper", "lower", "trim", "random", "round",
-                "saveData", "loadData", "deleteData"
+                "saveData", "loadData", "deleteData",
+                "split", "replace", "contains", "toNumber", "toText", "jsonParse", "jsonStringify"
             ) else None
+            if expr.callee == "split":
+                return str(builtin_args[0]).split(str(builtin_args[1]))
+            if expr.callee == "replace":
+                return str(builtin_args[0]).replace(str(builtin_args[1]), str(builtin_args[2]))
+            if expr.callee == "contains":
+                return builtin_args[1] in builtin_args[0]
+            if expr.callee == "toNumber":
+                s = str(builtin_args[0]).strip()
+                return float(s) if "." in s else int(s)
+            if expr.callee == "toText":
+                return format_value(builtin_args[0])
+            if expr.callee == "jsonParse":
+                return _py_json.loads(str(builtin_args[0]))
+            if expr.callee == "jsonStringify":
+                return _py_json.dumps(builtin_args[0])
             if expr.callee == "saveData":
                 self.storage[str(builtin_args[0])] = builtin_args[1]
                 return builtin_args[1]

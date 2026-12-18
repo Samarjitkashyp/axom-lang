@@ -14,6 +14,7 @@ from axom.ast_nodes import (
     CallExpr,
     CanvasNode,
     CheckboxNode,
+    ClassDecl,
     ComponentCallNode,
     ComponentDecl,
     ExprStmt,
@@ -42,6 +43,7 @@ from axom.ast_nodes import (
     MemberExpr,
     MethodCallExpr,
     ModalNode,
+    NewExpr,
     PageNode,
     ParagraphNode,
     PrintStmt,
@@ -495,6 +497,16 @@ class WebTranspiler:
             )
 
         js_lines.append("\n_axomRender();")
+
+        on_load_stmts: List[Any] = []
+        for p in pages:
+            if getattr(p, "on_load", None):
+                on_load_stmts.extend(p.on_load)
+        if on_load_stmts:
+            js_lines.append("\n// onLoad lifecycle")
+            for s in on_load_stmts:
+                js_lines.append(self._emit_js_stmt(s, indent=0))
+            js_lines.append("_axomRender();")
 
         if routes:
             route_map = {
@@ -1244,6 +1256,15 @@ class WebTranspiler:
             params = ", ".join(stmt.params)
             body = "\n".join(self._emit_js_stmt(s, indent + 2) for s in stmt.body)
             return f"{pad}function {stmt.name}({params}) {{\n{body}\n{pad}}}"
+        if isinstance(stmt, ClassDecl):
+            methods_js = []
+            for m in stmt.methods:
+                m_name = "constructor" if m.name == "init" else m.name
+                m_params = ", ".join(m.params)
+                m_body = "\n".join(self._emit_js_stmt(s, indent + 4) for s in m.body)
+                methods_js.append(f"{pad}  {m_name}({m_params}) {{\n{m_body}\n{pad}  }}")
+            inner = "\n".join(methods_js)
+            return f"{pad}class {stmt.name} {{\n{inner}\n{pad}}}"
         if isinstance(stmt, IfStmt):
             cond = self._emit_js_expr(stmt.condition)
             then_s = "\n".join(self._emit_js_stmt(s, indent + 2) for s in stmt.then_body)
@@ -1326,7 +1347,10 @@ class WebTranspiler:
                 return f"({t}.length = 0)"
             return f"{t}.{expr.method}({', '.join(args)})"
         if isinstance(expr, Identifier):
-            return expr.name
+            return "this" if expr.name == "yeh" else expr.name
+        if isinstance(expr, NewExpr):
+            args = ", ".join(self._emit_js_expr(a) for a in expr.args)
+            return f"new {expr.class_name}({args})"
         if isinstance(expr, UnaryOp):
             op = "!" if expr.op == "not" else expr.op
             return f"({op}{self._emit_js_expr(expr.operand)})"
@@ -1366,5 +1390,19 @@ class WebTranspiler:
                 return "window.scrollTo({ top: 0, behavior: 'smooth' })"
             if expr.callee == "copyText":
                 return f"navigator.clipboard?.writeText(String({args[0]}))"
+            if expr.callee == "split":
+                return f"String({args[0]}).split(String({args[1]}))"
+            if expr.callee == "replace":
+                return f"String({args[0]}).replaceAll(String({args[1]}), String({args[2]}))"
+            if expr.callee == "contains":
+                return f"({args[0]}).includes({args[1]})"
+            if expr.callee == "toNumber":
+                return f"Number({args[0]})"
+            if expr.callee == "toText":
+                return f"String({args[0]})"
+            if expr.callee == "jsonParse":
+                return f"JSON.parse(String({args[0]}))"
+            if expr.callee == "jsonStringify":
+                return f"JSON.stringify({args[0]})"
             return f"{expr.callee}({', '.join(args)})"
         raise TranspileError(f"Unsupported JS expression: {type(expr).__name__}")
