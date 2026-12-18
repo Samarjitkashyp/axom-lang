@@ -372,6 +372,32 @@ class Parser:
             props = self._parse_prop_block("media")
             extra_css.append((f"@media {q_tok.value}", props))
             return True
+        if name in ("container", "supports", "layer") and self._peek(1).kind == "LPAREN":
+            self._advance()
+            self._advance()  # '('
+            q_tok = self._expect("STRING", f"Expected string argument inside {name}(...)")
+            self._expect("RPAREN", f"Expected ')' after {name} argument")
+            props = self._parse_prop_block(name)
+            extra_css.append((f"@{name} {q_tok.value}", props))
+            return True
+        if name == "selector" and self._peek(1).kind == "LPAREN":
+            self._advance()
+            self._advance()  # '('
+            s_tok = self._expect("STRING", "Expected selector string inside selector(...)")
+            self._expect("RPAREN", "Expected ')' after selector argument")
+            props = self._parse_prop_block("selector")
+            raw_sel = str(s_tok.value).strip()
+            suffix = raw_sel if raw_sel.startswith((":", "[")) else f" {raw_sel}"
+            extra_css.append((suffix, props))
+            return True
+        if name == "attr" and self._peek(1).kind == "LPAREN":
+            self._advance()
+            self._advance()  # '('
+            a_tok = self._expect("STRING", "Expected attribute selector string inside attr(...)")
+            self._expect("RPAREN", "Expected ')' after attr argument")
+            props = self._parse_prop_block("attr")
+            extra_css.append((str(a_tok.value).strip(), props))
+            return True
         return False
 
     def _parse_tokens_decl(self) -> TokensDecl:

@@ -1,3 +1,3 @@
-"""AXOM LANG v0.10 package."""
+"""AXOM LANG v0.11 package."""
 
-__version__ = "0.10.0"
+__version__ = "0.11.0"

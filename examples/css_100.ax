@@ -1,0 +1,43 @@
+// AXOM LANG v0.11 - 100% CSS (@container, @supports, @layer, combinators & attribute selectors)
+
+style Panel {
+    containerType = "inline-size"
+    padding = "20px"
+    backgroundColor = "#ffffff"
+    borderRadius = "12px"
+
+    selector("> p") {
+        color = "#334155"
+        lineHeight = "1.7"
+    }
+
+    attr("[data-active='true']") {
+        border = "2px solid #2563eb"
+    }
+
+    container("(min-width: 500px)") {
+        padding = "32px"
+    }
+
+    supports("(display: grid)") {
+        display = "grid"
+        gap = "12px"
+    }
+
+    layer("components") {
+        shadow = "0 4px 16px rgba(0,0,0,0.08)"
+    }
+}
+
+page FullCss100 {
+    title = "AXOM 100% CSS"
+
+    body {
+        box {
+            use Panel
+            data_active = "true"
+            heading("100% CSS Complete!", 2)
+            paragraph("Container queries, @supports, @layer, combinator selectors, aur attribute selectors sab supported hain.")
+        }
+    }
+}

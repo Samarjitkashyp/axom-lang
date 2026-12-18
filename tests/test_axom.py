@@ -869,6 +869,46 @@ class TestAxomLang(unittest.TestCase):
         self.assertIn("color: #94a3b8;", bundle.css)
         self.assertIn("@media (min-width: 1200px) {", bundle.css)
 
+    def test_css_100_container_supports_layer_and_combinators(self):
+        code = """
+        style Adv {
+            containerType = "inline-size"
+            selector("> p") {
+                color = "#1e293b"
+            }
+            attr("[data-open='true']") {
+                display = "block"
+            }
+            container("(min-width: 400px)") {
+                padding = "24px"
+            }
+            supports("(display: grid)") {
+                display = "grid"
+            }
+            layer("utilities") {
+                margin = "10px"
+            }
+        }
+
+        page AdvPage {
+            title = "Adv"
+            body {
+                box {
+                    use Adv
+                    data_open = "true"
+                    paragraph("Child")
+                }
+            }
+        }
+        """
+        program = Parser(Lexer(code).tokenize()).parse()
+        bundle = WebTranspiler().transpile(program)
+        self.assertIn(".axom-style-Adv > p {", bundle.css)
+        self.assertIn(".axom-style-Adv[data-open='true'] {", bundle.css)
+        self.assertIn("@container (min-width: 400px) {", bundle.css)
+        self.assertIn("@supports (display: grid) {", bundle.css)
+        self.assertIn("@layer utilities {", bundle.css)
+
 
 if __name__ == "__main__":
     unittest.main()
