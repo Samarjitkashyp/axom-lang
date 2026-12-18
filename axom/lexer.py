@@ -27,6 +27,7 @@ KEYWORDS = {
     "kaam": "KAAM",
     "bhejo": "BHEJO",
     "dikhao": "DIKHAO",
+    "lao": "LAO",
     "jabtak": "JABTAK",
     "har": "HAR",
     "mein": "MEIN",

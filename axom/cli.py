@@ -1,4 +1,4 @@
-"""CLI for AXOM LANG (run, build, dev, version)."""
+"""CLI for AXOM LANG (run, build/banao, dev/chalao, new/naya, version)."""
 
 import argparse
 import functools
@@ -7,31 +7,19 @@ import sys
 import threading
 import time
 from pathlib import Path
+from typing import Dict, List
 from axom import __version__
 from axom.interpreter import AxomRuntimeError, Interpreter
-from axom.lexer import Lexer, LexerError
-from axom.parser import ParseError, Parser
+from axom.lexer import LexerError
+from axom.parser import ParseError
+from axom.project import create_project, load_program
 from axom.transpiler import TranspileError, WebTranspiler
 
 
-def _parse_file(file_path: Path):
-    if not file_path.exists():
-        raise FileNotFoundError(f"File not found: {file_path}")
-    source = file_path.read_text(encoding="utf-8")
-    tokens = Lexer(source).tokenize()
-    return Parser(tokens).parse()
-
-
-def cmd_run(file_path: Path) -> int:
-    program = _parse_file(file_path)
-    Interpreter().run(program)
-    return 0
-
-
-def cmd_build(
-    file_path: Path, out_dir: Path, dev_mode: bool = False, single_file: bool = False
-) -> int:
-    program = _parse_file(file_path)
+def _build_target(
+    target_path: Path, out_dir: Path, dev_mode: bool = False, single_file: bool = False
+) -> List[Path]:
+    program, watched_files = load_program(target_path)
     bundle = WebTranspiler().transpile(
         program, dev_mode=dev_mode, single_file=single_file
     )
@@ -46,15 +34,48 @@ def cmd_build(
         if not single_file:
             print(f"  - {out_dir / 'style.css'}")
             print(f"  - {out_dir / 'app.js'}")
+    return watched_files
+
+
+def cmd_run(file_path: Path) -> int:
+    program, _ = load_program(Path(file_path))
+    Interpreter().run(program)
     return 0
 
 
+def cmd_build(
+    file_path: Path, out_dir: Path, dev_mode: bool = False, single_file: bool = False
+) -> int:
+    _build_target(Path(file_path), out_dir, dev_mode=dev_mode, single_file=single_file)
+    return 0
+
+
+def cmd_new(project_dir: Path) -> int:
+    target = Path(project_dir)
+    create_project(target, target.name)
+    print(f"AXOM project created -> {target}")
+    print(f"  cd {target}")
+    print("  axom chalao .")
+    return 0
+
+
+def _snapshot_mtimes(paths: List[Path]) -> Dict[Path, float]:
+    mtimes: Dict[Path, float] = {}
+    for p in paths:
+        try:
+            mtimes[p] = p.stat().st_mtime
+        except OSError:
+            pass
+    return mtimes
+
+
 def cmd_dev(file_path: Path, out_dir: Path, port: int = 3000) -> int:
-    if not file_path.exists():
-        raise FileNotFoundError(f"File not found: {file_path}")
+    target = Path(file_path)
+    if not target.exists():
+        raise FileNotFoundError(f"Target not found: {target}")
 
     build_version = [str(time.time())]
-    cmd_build(file_path, out_dir, dev_mode=True)
+    watched_files = _build_target(target, out_dir, dev_mode=True)
 
     class DevHandler(http.server.SimpleHTTPRequestHandler):
         def do_GET(self):
@@ -77,21 +98,25 @@ def cmd_dev(file_path: Path, out_dir: Path, port: int = 3000) -> int:
     handler = functools.partial(DevHandler, directory=str(out_dir))
     server = http.server.ThreadingHTTPServer(("127.0.0.1", port), handler)
 
-    last_mtime = file_path.stat().st_mtime
+    last_mtimes = _snapshot_mtimes(watched_files)
     stop_event = threading.Event()
 
     def watch_loop():
-        nonlocal last_mtime
+        nonlocal watched_files, last_mtimes
         while not stop_event.is_set():
             time.sleep(0.5)
             try:
-                mtime = file_path.stat().st_mtime
-                if mtime != last_mtime:
-                    last_mtime = mtime
-                    cmd_build(file_path, out_dir, dev_mode=True)
+                changed = None
+                for p in watched_files:
+                    if p.exists() and p.stat().st_mtime != last_mtimes.get(p):
+                        changed = p
+                        break
+                if changed is not None:
+                    watched_files = _build_target(target, out_dir, dev_mode=True)
+                    last_mtimes = _snapshot_mtimes(watched_files)
                     build_version[0] = str(time.time())
-                    print(f"[axom dev] Rebuilt {file_path.name} -> browser reloading")
-            except (LexerError, ParseError, TranspileError) as err:
+                    print(f"[axom dev] Rebuilt ({changed.name}) -> browser reloading")
+            except (FileNotFoundError, LexerError, ParseError, TranspileError) as err:
                 print(f"[axom dev] Error: {err}", file=sys.stderr)
             except OSError:
                 pass
@@ -100,7 +125,7 @@ def cmd_dev(file_path: Path, out_dir: Path, port: int = 3000) -> int:
     watcher.start()
 
     print(f"AXOM Dev Server running at http://127.0.0.1:{port}")
-    print(f"Watching {file_path} (Press Ctrl+C to stop)")
+    print(f"Watching {len(watched_files)} file(s) from {target} (Press Ctrl+C to stop)")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
@@ -116,10 +141,14 @@ def main(argv=None) -> int:
     subparsers = parser.add_subparsers(dest="command")
 
     run_p = subparsers.add_parser("run", help="Run a Hinglish .ax script in terminal")
-    run_p.add_argument("file", help="Path to .ax file")
+    run_p.add_argument("target", help="Path to .ax file or project folder")
 
-    build_p = subparsers.add_parser("build", help="Compile a .ax page into HTML/CSS/JS")
-    build_p.add_argument("file", help="Path to .ax file")
+    build_p = subparsers.add_parser(
+        "build",
+        aliases=["banao"],
+        help="Compile a .ax file or project folder into HTML/CSS/JS",
+    )
+    build_p.add_argument("target", help="Path to .ax file or project folder")
     build_p.add_argument("--out", default="dist", help="Output directory (default: dist)")
     build_p.add_argument(
         "--single-file",
@@ -127,10 +156,21 @@ def main(argv=None) -> int:
         help="Bundle HTML, CSS, and JS into a single index.html",
     )
 
-    dev_p = subparsers.add_parser("dev", help="Start live-reload dev server for a .ax page")
-    dev_p.add_argument("file", help="Path to .ax file")
+    dev_p = subparsers.add_parser(
+        "dev",
+        aliases=["chalao"],
+        help="Start live-reload dev server for a .ax file or project folder",
+    )
+    dev_p.add_argument("target", nargs="?", default=".", help="Path to .ax file or project folder (default: .)")
     dev_p.add_argument("--out", default="dist", help="Output directory (default: dist)")
     dev_p.add_argument("--port", type=int, default=3000, help="Port number (default: 3000)")
+
+    new_p = subparsers.add_parser(
+        "new",
+        aliases=["naya"],
+        help="Create a new Hinglish AXOM project (sajawat/dimag/hisse/panne)",
+    )
+    new_p.add_argument("name", help="Project name / directory")
 
     subparsers.add_parser("version", help="Show AXOM LANG version")
 
@@ -141,13 +181,15 @@ def main(argv=None) -> int:
             print(f"AXOM LANG v{__version__}")
             return 0
         if args.command == "run":
-            return cmd_run(Path(args.file))
-        if args.command == "build":
+            return cmd_run(Path(args.target))
+        if args.command in ("build", "banao"):
             return cmd_build(
-                Path(args.file), Path(args.out), single_file=args.single_file
+                Path(args.target), Path(args.out), single_file=args.single_file
             )
-        if args.command == "dev":
-            return cmd_dev(Path(args.file), Path(args.out), port=args.port)
+        if args.command in ("dev", "chalao"):
+            return cmd_dev(Path(args.target), Path(args.out), port=args.port)
+        if args.command in ("new", "naya"):
+            return cmd_new(Path(args.name))
         parser.print_help()
         return 0
     except (FileNotFoundError, LexerError, ParseError, AxomRuntimeError, TranspileError) as err:

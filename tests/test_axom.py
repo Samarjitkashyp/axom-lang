@@ -4,10 +4,11 @@ import tempfile
 import unittest
 from pathlib import Path
 from axom.ast_nodes import PageNode, UIIfNode
-from axom.cli import cmd_build
+from axom.cli import cmd_build, cmd_new
 from axom.interpreter import Interpreter
 from axom.lexer import Lexer
 from axom.parser import ParseError, Parser
+from axom.project import create_project, load_program
 from axom.transpiler import WebTranspiler
 
 
@@ -1144,6 +1145,61 @@ class TestAxomLang(unittest.TestCase):
         self.assertIn('String("a,b").split(String(","))', bundle.js)
         self.assertIn('tags.join(" | ")', bundle.js)
         self.assertIn("JSON.stringify", bundle.js)
+
+    def test_lao_multifile_import_and_circular_safety(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            helper = root / "helper.ax"
+            main = root / "main.ax"
+            helper.write_text(
+                'lao "main.ax"\nkaam greet(naam) {\n    bhejo "Namaste " + naam\n}\n',
+                encoding="utf-8",
+            )
+            main.write_text(
+                'lao "helper.ax"\ndikhao(greet("Axom"))\n',
+                encoding="utf-8",
+            )
+            program, watched = load_program(main)
+            self.assertEqual(len(watched), 2)
+            outputs = []
+            Interpreter(output_fn=outputs.append).run(program)
+            self.assertEqual(outputs, ["Namaste Axom"])
+
+    def test_create_project_and_axom_naya_structure(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            proj_a = Path(tmpdir) / "mera_app"
+            create_project(proj_a, "mera_app")
+            for sub in ("sajawat", "dimag", "hisse", "panne"):
+                self.assertTrue((proj_a / sub).is_dir())
+            self.assertTrue((proj_a / "axom.json").is_file())
+            self.assertIn('"lang": "axom"', (proj_a / "axom.json").read_text(encoding="utf-8"))
+
+            proj_b = Path(tmpdir) / "cli_app"
+            rc = cmd_new(proj_b)
+            self.assertEqual(rc, 0)
+            for sub in ("sajawat", "dimag", "hisse", "panne"):
+                self.assertTrue((proj_b / sub).is_dir())
+            self.assertTrue((proj_b / "axom.json").is_file())
+
+    def test_zero_import_project_build(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            proj_dir = Path(tmpdir) / "zero_app"
+            create_project(proj_dir, "zero_app")
+            program, watched = load_program(proj_dir)
+            watched_names = {p.name for p in watched}
+            self.assertTrue({"theme.ax", "app.ax", "navbar.ax", "home.ax", "about.ax"}.issubset(watched_names))
+
+            bundle = WebTranspiler().transpile(program)
+            self.assertIn("--primary", bundle.css)
+            self.assertIn("CardStyle", bundle.css)
+            self.assertIn("dost", bundle.js)
+            self.assertIn("count", bundle.js)
+            self.assertIn("axom-page-Home", bundle.html)
+            self.assertIn("axom-page-About", bundle.html)
+            self.assertIn(">Home</a>", bundle.html)
+            self.assertIn(">About</a>", bundle.html)
+            self.assertIn('"/"', bundle.js)
+            self.assertIn('"/about"', bundle.js)
 
 
 if __name__ == "__main__":

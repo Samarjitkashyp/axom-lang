@@ -68,7 +68,7 @@
         },
         {
           "name": "keyword.declaration.axom",
-          "match": "\\b(pakdo|kaam|class|naya|yeh|page|component|route)\\b"
+          "match": "\\b(pakdo|kaam|class|naya|yeh|page|component|route|lao)\\b"
         },
         {
           "name": "support.function.builtin.axom",

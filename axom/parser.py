@@ -29,6 +29,7 @@ from axom.ast_nodes import (
     IndexExpr,
     InputNode,
     LabelNode,
+    LaoStmt,
     LinkNode,
     ListItemNode,
     ListLiteral,
@@ -200,6 +201,8 @@ class Parser:
             return self._parse_print_stmt()
         if tok.kind == "BHEJO":
             return self._parse_return_stmt()
+        if tok.kind == "LAO":
+            return self._parse_lao_stmt()
 
         # Assignment: ident = expr
         if tok.kind == "IDENT" and self._peek(1).kind == "EQUAL":
@@ -351,6 +354,12 @@ class Parser:
         val = self._parse_expression()
         self._consume_optional_semicolon()
         return ReturnStmt(value=val, line=kw.line)
+
+    def _parse_lao_stmt(self) -> LaoStmt:
+        kw = self._advance()  # lao
+        path_tok = self._expect("STRING", "Expected file path string after 'lao'")
+        self._consume_optional_semicolon()
+        return LaoStmt(path=str(path_tok.value), line=kw.line)
 
     # --- Web UI Parsing ---
 

@@ -125,6 +125,12 @@ class ReturnStmt:
 
 
 @dataclass
+class LaoStmt:
+    path: str
+    line: int = 0
+
+
+@dataclass
 class ExprStmt:
     expr: Any
     line: int

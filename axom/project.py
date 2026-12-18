@@ -1,0 +1,269 @@
+"""AXOM LANG zero-import project loader, `lao` file resolver, and scaffolder."""
+
+import json
+from pathlib import Path
+from typing import Any, List, Set, Tuple
+
+from axom.ast_nodes import LaoStmt, PageNode, Program, RouteDecl
+from axom.lexer import Lexer
+from axom.parser import Parser
+
+PROJECT_LAYERS = ("sajawat", "dimag", "hisse", "panne")
+
+
+def parse_file(file_path: Path) -> Program:
+    """Lex and parse a single .ax file into a Program AST."""
+    path = Path(file_path)
+    if not path.exists():
+        raise FileNotFoundError(f"File not found: {path}")
+    source = path.read_text(encoding="utf-8")
+    tokens = Lexer(source).tokenize()
+    return Parser(tokens).parse()
+
+
+def _load_file_recursive(
+    file_path: Path,
+    visited: Set[Path],
+    watched_files: List[Path],
+) -> List[Any]:
+    """Parse a file and recursively inline any `lao` file imports."""
+    resolved = file_path.resolve()
+    if resolved in visited:
+        return []
+    visited.add(resolved)
+    watched_files.append(resolved)
+
+    program = parse_file(resolved)
+    statements: List[Any] = []
+    for stmt in program.statements:
+        if isinstance(stmt, LaoStmt):
+            import_path = (resolved.parent / stmt.path).resolve()
+            if not import_path.exists():
+                raise FileNotFoundError(
+                    f"Imported file not found: {stmt.path} (resolved to {import_path})"
+                )
+            statements.extend(
+                _load_file_recursive(import_path, visited, watched_files)
+            )
+        else:
+            statements.append(stmt)
+    return statements
+
+
+def _load_project(project_dir: Path) -> Tuple[Program, List[Path]]:
+    """Load an AXOM zero-import project directory in layer order."""
+    if not project_dir.exists():
+        raise FileNotFoundError(f"Project directory not found: {project_dir}")
+
+    visited: Set[Path] = set()
+    watched_files: List[Path] = []
+    statements: List[Any] = []
+    panne_pages: List[Tuple[str, PageNode]] = []
+
+    for layer in PROJECT_LAYERS:
+        layer_dir = project_dir / layer
+        if not layer_dir.is_dir():
+            continue
+        for ax_file in sorted(layer_dir.rglob("*.ax")):
+            file_stmts = _load_file_recursive(ax_file, visited, watched_files)
+            statements.extend(file_stmts)
+            if layer == "panne":
+                stem = ax_file.stem
+                for stmt in file_stmts:
+                    if isinstance(stmt, PageNode):
+                        panne_pages.append((stem, stmt))
+
+    explicit_pages = {
+        stmt.page_name for stmt in statements if isinstance(stmt, RouteDecl)
+    }
+    auto_routes: List[RouteDecl] = []
+    for stem, page_node in panne_pages:
+        if page_node.name in explicit_pages:
+            continue
+        route_path = "/" if stem.lower() in ("home", "ghar") else f"/{stem}"
+        auto_routes.append(
+            RouteDecl(path=route_path, page_name=page_node.name, line=page_node.line)
+        )
+        explicit_pages.add(page_node.name)
+
+    auto_routes.sort(key=lambda r: (0 if r.path == "/" else 1, r.path))
+
+    if auto_routes and auto_routes[0].path == "/":
+        home_route = auto_routes.pop(0)
+        first_route_idx = next(
+            (i for i, s in enumerate(statements) if isinstance(s, RouteDecl)),
+            None,
+        )
+        if first_route_idx is not None:
+            statements.insert(first_route_idx, home_route)
+        else:
+            statements.append(home_route)
+
+    statements.extend(auto_routes)
+    return Program(statements=statements), watched_files
+
+
+def load_program(target: Path) -> Tuple[Program, List[Path]]:
+    """Load an AXOM program from a .ax file, axom.json, or project directory."""
+    path = Path(target)
+    if not path.exists():
+        raise FileNotFoundError(f"Target not found: {path}")
+
+    if path.is_dir():
+        return _load_project(path)
+    if path.name == "axom.json":
+        return _load_project(path.parent)
+
+    visited: Set[Path] = set()
+    watched_files: List[Path] = []
+    statements = _load_file_recursive(path, visited, watched_files)
+    return Program(statements=statements), watched_files
+
+
+def create_project(project_dir: Path, name: str) -> None:
+    """Scaffold a new Hinglish zero-import AXOM project."""
+    root = Path(project_dir)
+    for layer in PROJECT_LAYERS:
+        (root / layer).mkdir(parents=True, exist_ok=True)
+
+    (root / "axom.json").write_text(
+        json.dumps({"name": name, "lang": "axom"}, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+    (root / "sajawat" / "theme.ax").write_text(
+        """// AXOM Sajawat — Design Tokens aur Reusable Styles
+
+tokens {
+    primary = "#2563eb"
+    surface = "#ffffff"
+    ink = "#0f172a"
+    muted = "#64748b"
+}
+
+style CardStyle {
+    background = "var(--surface)"
+    color = "var(--ink)"
+    padding = "24px"
+    borderRadius = "14px"
+    shadow = "0 4px 16px rgba(0,0,0,0.08)"
+}
+""",
+        encoding="utf-8",
+    )
+
+    (root / "dimag" / "app.ax").write_text(
+        """// AXOM Dimag — State aur Logic
+
+pakdo dost = "Dost"
+pakdo count = 0
+""",
+        encoding="utf-8",
+    )
+
+    (root / "hisse" / "navbar.ax").write_text(
+        """// AXOM Hisse — Reusable Components
+
+component Navbar() {
+    box {
+        style {
+            display = "flex"
+            gap = "16px"
+            margin = "0 0 24px 0"
+            padding = "12px 16px"
+            background = "#e2e8f0"
+            radius = "8px"
+        }
+        link("Home", "/")
+        link("About", "/about")
+    }
+}
+""",
+        encoding="utf-8",
+    )
+
+    (root / "panne" / "home.ax").write_text(
+        f"""// AXOM Panne — Home Page (auto-route: "/")
+
+page Home {{
+    title = "{name} - Home"
+    style {{
+        maxWidth = "720px"
+        margin = "40px auto"
+        font = "system-ui, sans-serif"
+    }}
+    body {{
+        Navbar()
+        box {{
+            use CardStyle
+            heading("Namaste " + dost + "!") {{
+                color = "var(--primary)"
+            }}
+            paragraph("Yeh aapka naya AXOM project hai — zero-import Hinglish architecture ke saath.")
+            input(dost, "Apna naam likho...")
+            paragraph("Counter: " + count)
+            button("Badhao (+1)") {{
+                onClick {{
+                    count = count + 1
+                }}
+            }}
+        }}
+    }}
+}}
+""",
+        encoding="utf-8",
+    )
+
+    (root / "panne" / "about.ax").write_text(
+        f"""// AXOM Panne — About Page (auto-route: "/about")
+
+page About {{
+    title = "{name} - About"
+    style {{
+        maxWidth = "720px"
+        margin = "40px auto"
+        font = "system-ui, sans-serif"
+    }}
+    body {{
+        Navbar()
+        box {{
+            use CardStyle
+            heading("About {name}") {{
+                color = "var(--primary)"
+            }}
+            paragraph("AXOM LANG ek Hinglish programming language hai jisme bina kisi import ke saare folders automatic jud jaate hain.")
+        }}
+    }}
+}}
+""",
+        encoding="utf-8",
+    )
+
+    (root / "README.md").write_text(
+        f"""# {name}
+
+Yeh ek **AXOM LANG** project hai — Hinglish zero-import architecture ke saath!
+
+## Project Structure
+
+- `sajawat/` — Design tokens, styles aur animations
+- `dimag/` — Variables, functions aur classes
+- `hisse/` — Reusable UI components
+- `panne/` — Pages (har file ka route automatic ban jaata hai, `home.ax` / `ghar.ax` -> `/`)
+
+## Commands
+
+Dev server chalane ke liye:
+
+```powershell
+.\\axom chalao
+```
+
+Production build banane ke liye:
+
+```powershell
+.\\axom banao
+```
+""",
+        encoding="utf-8",
+    )

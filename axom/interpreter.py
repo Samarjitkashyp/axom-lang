@@ -20,6 +20,7 @@ from axom.ast_nodes import (
     IfStmt,
     IndexAssignStmt,
     IndexExpr,
+    LaoStmt,
     ListLiteral,
     Literal,
     MapLiteral,
@@ -115,7 +116,7 @@ class Interpreter:
                 stmt.line,
             )
 
-        if isinstance(stmt, (ComponentDecl, RouteDecl, StyleDecl, AnimateDecl, TokensDecl, GoogleFontDecl)):
+        if isinstance(stmt, (ComponentDecl, RouteDecl, StyleDecl, AnimateDecl, TokensDecl, GoogleFontDecl, LaoStmt)):
             return
 
         if isinstance(stmt, VarDecl):
