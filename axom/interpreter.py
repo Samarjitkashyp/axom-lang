@@ -10,6 +10,7 @@ from axom.ast_nodes import (
     ExprStmt,
     ForInStmt,
     FuncDecl,
+    GoogleFontDecl,
     Identifier,
     IfStmt,
     IndexExpr,
@@ -21,6 +22,7 @@ from axom.ast_nodes import (
     ReturnStmt,
     RouteDecl,
     StyleDecl,
+    TokensDecl,
     UnaryOp,
     VarDecl,
     WhileStmt,
@@ -89,7 +91,7 @@ class Interpreter:
                 stmt.line,
             )
 
-        if isinstance(stmt, (ComponentDecl, RouteDecl, StyleDecl, AnimateDecl)):
+        if isinstance(stmt, (ComponentDecl, RouteDecl, StyleDecl, AnimateDecl, TokensDecl, GoogleFontDecl)):
             return
 
         if isinstance(stmt, VarDecl):

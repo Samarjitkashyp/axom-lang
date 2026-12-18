@@ -69,6 +69,8 @@ KEYWORDS = {
     "use": "USE",
     "hover": "HOVER",
     "animate": "ANIMATE",
+    "tokens": "TOKENS",
+    "googleFont": "GOOGLE_FONT",
     "mobile": "MOBILE",
     "grid": "GRID",
     "modal": "MODAL",

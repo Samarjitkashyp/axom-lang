@@ -96,6 +96,9 @@ class HeadingNode:
     focus_styles: List[Tuple[str, Any]] = field(default_factory=list)
     active_styles: List[Tuple[str, Any]] = field(default_factory=list)
     disabled_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    dark_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    tablet_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    desktop_styles: List[Tuple[str, Any]] = field(default_factory=list)
     mobile_styles: List[Tuple[str, Any]] = field(default_factory=list)
     use_styles: List[str] = field(default_factory=list)
     attrs: Dict[str, Any] = field(default_factory=dict)
@@ -110,6 +113,9 @@ class ParagraphNode:
     focus_styles: List[Tuple[str, Any]] = field(default_factory=list)
     active_styles: List[Tuple[str, Any]] = field(default_factory=list)
     disabled_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    dark_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    tablet_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    desktop_styles: List[Tuple[str, Any]] = field(default_factory=list)
     mobile_styles: List[Tuple[str, Any]] = field(default_factory=list)
     use_styles: List[str] = field(default_factory=list)
     attrs: Dict[str, Any] = field(default_factory=dict)
@@ -124,6 +130,9 @@ class BoxNode:
     focus_styles: List[Tuple[str, Any]] = field(default_factory=list)
     active_styles: List[Tuple[str, Any]] = field(default_factory=list)
     disabled_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    dark_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    tablet_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    desktop_styles: List[Tuple[str, Any]] = field(default_factory=list)
     mobile_styles: List[Tuple[str, Any]] = field(default_factory=list)
     use_styles: List[str] = field(default_factory=list)
     attrs: Dict[str, Any] = field(default_factory=dict)
@@ -139,6 +148,9 @@ class SemanticBoxNode:
     focus_styles: List[Tuple[str, Any]] = field(default_factory=list)
     active_styles: List[Tuple[str, Any]] = field(default_factory=list)
     disabled_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    dark_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    tablet_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    desktop_styles: List[Tuple[str, Any]] = field(default_factory=list)
     mobile_styles: List[Tuple[str, Any]] = field(default_factory=list)
     use_styles: List[str] = field(default_factory=list)
     attrs: Dict[str, Any] = field(default_factory=dict)
@@ -190,6 +202,9 @@ class StyleDecl:
     focus_styles: List[Tuple[str, Any]] = field(default_factory=list)
     active_styles: List[Tuple[str, Any]] = field(default_factory=list)
     disabled_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    dark_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    tablet_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    desktop_styles: List[Tuple[str, Any]] = field(default_factory=list)
     mobile_styles: List[Tuple[str, Any]] = field(default_factory=list)
     line: int = 0
 
@@ -198,6 +213,18 @@ class StyleDecl:
 class AnimateDecl:
     name: str
     steps: List[Tuple[str, List[Tuple[str, Any]]]] = field(default_factory=list)
+    line: int = 0
+
+
+@dataclass
+class TokensDecl:
+    tokens: List[Tuple[str, Any]] = field(default_factory=list)
+    line: int = 0
+
+
+@dataclass
+class GoogleFontDecl:
+    family: str
     line: int = 0
 
 
@@ -211,6 +238,9 @@ class GridNode:
     focus_styles: List[Tuple[str, Any]] = field(default_factory=list)
     active_styles: List[Tuple[str, Any]] = field(default_factory=list)
     disabled_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    dark_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    tablet_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    desktop_styles: List[Tuple[str, Any]] = field(default_factory=list)
     mobile_styles: List[Tuple[str, Any]] = field(default_factory=list)
     use_styles: List[str] = field(default_factory=list)
     attrs: Dict[str, Any] = field(default_factory=dict)
@@ -226,6 +256,9 @@ class ModalNode:
     focus_styles: List[Tuple[str, Any]] = field(default_factory=list)
     active_styles: List[Tuple[str, Any]] = field(default_factory=list)
     disabled_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    dark_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    tablet_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    desktop_styles: List[Tuple[str, Any]] = field(default_factory=list)
     mobile_styles: List[Tuple[str, Any]] = field(default_factory=list)
     use_styles: List[str] = field(default_factory=list)
     attrs: Dict[str, Any] = field(default_factory=dict)
@@ -303,6 +336,9 @@ class ButtonNode:
     focus_styles: List[Tuple[str, Any]] = field(default_factory=list)
     active_styles: List[Tuple[str, Any]] = field(default_factory=list)
     disabled_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    dark_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    tablet_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    desktop_styles: List[Tuple[str, Any]] = field(default_factory=list)
     mobile_styles: List[Tuple[str, Any]] = field(default_factory=list)
     use_styles: List[str] = field(default_factory=list)
     attrs: Dict[str, Any] = field(default_factory=dict)
@@ -321,6 +357,9 @@ class InputNode:
     focus_styles: List[Tuple[str, Any]] = field(default_factory=list)
     active_styles: List[Tuple[str, Any]] = field(default_factory=list)
     disabled_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    dark_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    tablet_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    desktop_styles: List[Tuple[str, Any]] = field(default_factory=list)
     mobile_styles: List[Tuple[str, Any]] = field(default_factory=list)
     use_styles: List[str] = field(default_factory=list)
     attrs: Dict[str, Any] = field(default_factory=dict)
@@ -355,6 +394,9 @@ class TextareaNode:
     focus_styles: List[Tuple[str, Any]] = field(default_factory=list)
     active_styles: List[Tuple[str, Any]] = field(default_factory=list)
     disabled_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    dark_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    tablet_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    desktop_styles: List[Tuple[str, Any]] = field(default_factory=list)
     mobile_styles: List[Tuple[str, Any]] = field(default_factory=list)
     use_styles: List[str] = field(default_factory=list)
     attrs: Dict[str, Any] = field(default_factory=dict)
@@ -371,6 +413,9 @@ class SelectNode:
     focus_styles: List[Tuple[str, Any]] = field(default_factory=list)
     active_styles: List[Tuple[str, Any]] = field(default_factory=list)
     disabled_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    dark_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    tablet_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    desktop_styles: List[Tuple[str, Any]] = field(default_factory=list)
     mobile_styles: List[Tuple[str, Any]] = field(default_factory=list)
     use_styles: List[str] = field(default_factory=list)
     attrs: Dict[str, Any] = field(default_factory=dict)

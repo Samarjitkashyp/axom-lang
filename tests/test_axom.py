@@ -767,6 +767,54 @@ class TestAxomLang(unittest.TestCase):
         self.assertIn("transform: scale(0.95);", bundle.css)
         self.assertIn("opacity: 0.4;", bundle.css)
 
+    def test_css_phase3_tokens_dark_mode_breakpoints_and_google_font(self):
+        code = """
+        googleFont("Inter")
+
+        tokens {
+            primary = "#2563eb"
+            bg = "#ffffff"
+        }
+
+        style Surface {
+            background = "var(--bg)"
+            dark {
+                background = "#0f172a"
+            }
+            tablet {
+                padding = "16px"
+            }
+            desktop {
+                padding = "32px"
+            }
+        }
+
+        page ThemeDemo {
+            title = "Tokens"
+            body {
+                box {
+                    use Surface
+                    heading("Hello", 2) {
+                        color = "var(--primary)"
+                        dark {
+                            color = "#93c5fd"
+                        }
+                    }
+                }
+            }
+        }
+        """
+        program = Parser(Lexer(code).tokenize()).parse()
+        bundle = WebTranspiler().transpile(program)
+        self.assertIn("https://fonts.googleapis.com/css2?family=Inter:", bundle.html)
+        self.assertIn(":root {", bundle.css)
+        self.assertIn("--primary: #2563eb;", bundle.css)
+        self.assertIn("--bg: #ffffff;", bundle.css)
+        self.assertIn("@media (prefers-color-scheme: dark)", bundle.css)
+        self.assertIn("@media (max-width: 1024px)", bundle.css)
+        self.assertIn("@media (min-width: 1025px)", bundle.css)
+        self.assertIn("color: #93c5fd;", bundle.css)
+
 
 if __name__ == "__main__":
     unittest.main()

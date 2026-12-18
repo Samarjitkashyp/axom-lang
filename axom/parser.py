@@ -17,6 +17,7 @@ from axom.ast_nodes import (
     ForInStmt,
     FormNode,
     FuncDecl,
+    GoogleFontDecl,
     GridNode,
     HeadingNode,
     Identifier,
@@ -49,6 +50,7 @@ from axom.ast_nodes import (
     TableRowNode,
     TextStyleNode,
     TextareaNode,
+    TokensDecl,
     UIForInNode,
     UIIfNode,
     UnaryOp,
@@ -99,6 +101,9 @@ class Parser:
         self._last_focus_styles: List[Tuple[str, Any]] = []
         self._last_active_styles: List[Tuple[str, Any]] = []
         self._last_disabled_styles: List[Tuple[str, Any]] = []
+        self._last_dark_styles: List[Tuple[str, Any]] = []
+        self._last_tablet_styles: List[Tuple[str, Any]] = []
+        self._last_desktop_styles: List[Tuple[str, Any]] = []
         self._last_mobile_styles: List[Tuple[str, Any]] = []
 
     def _peek(self, offset: int = 0) -> Token:
@@ -154,6 +159,10 @@ class Parser:
             return self._parse_style_decl()
         if tok.kind == "ANIMATE":
             return self._parse_animate_decl()
+        if tok.kind == "TOKENS":
+            return self._parse_tokens_decl()
+        if tok.kind == "GOOGLE_FONT":
+            return self._parse_google_font_decl()
         if tok.kind == "ROUTE":
             return self._parse_route()
         if tok.kind == "COMPONENT":
@@ -270,6 +279,9 @@ class Parser:
         focus_styles: List[Tuple[str, Any]] = []
         active_styles: List[Tuple[str, Any]] = []
         disabled_styles: List[Tuple[str, Any]] = []
+        dark_styles: List[Tuple[str, Any]] = []
+        tablet_styles: List[Tuple[str, Any]] = []
+        desktop_styles: List[Tuple[str, Any]] = []
         mobile_styles: List[Tuple[str, Any]] = []
         while not self._check("RBRACE") and not self._check("EOF"):
             if self._match("HOVER"):
@@ -286,6 +298,15 @@ class Parser:
                 if self._current().kind == "IDENT":
                     self._advance()
                 disabled_styles.extend(self._parse_prop_block("disabled"))
+            elif self._current().kind == "IDENT" and self._current().value == "dark" and self._peek(1).kind == "LBRACE":
+                self._advance()
+                dark_styles.extend(self._parse_prop_block("dark"))
+            elif self._current().kind == "IDENT" and self._current().value == "tablet" and self._peek(1).kind == "LBRACE":
+                self._advance()
+                tablet_styles.extend(self._parse_prop_block("tablet"))
+            elif self._current().kind == "IDENT" and self._current().value == "desktop" and self._peek(1).kind == "LBRACE":
+                self._advance()
+                desktop_styles.extend(self._parse_prop_block("desktop"))
             elif self._match("MOBILE"):
                 mobile_styles.extend(self._parse_prop_block("mobile"))
             else:
@@ -301,9 +322,25 @@ class Parser:
             focus_styles=focus_styles,
             active_styles=active_styles,
             disabled_styles=disabled_styles,
+            dark_styles=dark_styles,
+            tablet_styles=tablet_styles,
+            desktop_styles=desktop_styles,
             mobile_styles=mobile_styles,
             line=kw.line,
         )
+
+    def _parse_tokens_decl(self) -> TokensDecl:
+        kw = self._advance()  # tokens
+        props = self._parse_prop_block("tokens")
+        return TokensDecl(tokens=props, line=kw.line)
+
+    def _parse_google_font_decl(self) -> GoogleFontDecl:
+        kw = self._advance()  # googleFont
+        self._expect("LPAREN", "Expected '(' after 'googleFont'")
+        fam_tok = self._expect("STRING", "Expected font family string inside googleFont(...)")
+        self._expect("RPAREN", "Expected ')' after font family")
+        self._consume_optional_semicolon()
+        return GoogleFontDecl(family=str(fam_tok.value), line=kw.line)
 
     def _parse_animate_decl(self) -> AnimateDecl:
         kw = self._advance()  # animate
@@ -448,6 +485,9 @@ class Parser:
                 focus_styles=self._last_focus_styles,
                 active_styles=self._last_active_styles,
                 disabled_styles=self._last_disabled_styles,
+                dark_styles=self._last_dark_styles,
+                tablet_styles=self._last_tablet_styles,
+                desktop_styles=self._last_desktop_styles,
                 mobile_styles=self._last_mobile_styles,
                 use_styles=self._last_use_styles,
                 attrs=attrs,
@@ -467,6 +507,9 @@ class Parser:
                 focus_styles=self._last_focus_styles,
                 active_styles=self._last_active_styles,
                 disabled_styles=self._last_disabled_styles,
+                dark_styles=self._last_dark_styles,
+                tablet_styles=self._last_tablet_styles,
+                desktop_styles=self._last_desktop_styles,
                 mobile_styles=self._last_mobile_styles,
                 use_styles=self._last_use_styles,
                 attrs=attrs,
@@ -520,6 +563,9 @@ class Parser:
                 focus_styles=self._last_focus_styles,
                 active_styles=self._last_active_styles,
                 disabled_styles=self._last_disabled_styles,
+                dark_styles=self._last_dark_styles,
+                tablet_styles=self._last_tablet_styles,
+                desktop_styles=self._last_desktop_styles,
                 mobile_styles=self._last_mobile_styles,
                 use_styles=self._last_use_styles,
                 attrs=attrs,
@@ -546,6 +592,9 @@ class Parser:
                 focus_styles=self._last_focus_styles,
                 active_styles=self._last_active_styles,
                 disabled_styles=self._last_disabled_styles,
+                dark_styles=self._last_dark_styles,
+                tablet_styles=self._last_tablet_styles,
+                desktop_styles=self._last_desktop_styles,
                 mobile_styles=self._last_mobile_styles,
                 use_styles=self._last_use_styles,
                 attrs=attrs,
@@ -566,6 +615,9 @@ class Parser:
                 focus_styles=self._last_focus_styles,
                 active_styles=self._last_active_styles,
                 disabled_styles=self._last_disabled_styles,
+                dark_styles=self._last_dark_styles,
+                tablet_styles=self._last_tablet_styles,
+                desktop_styles=self._last_desktop_styles,
                 mobile_styles=self._last_mobile_styles,
                 use_styles=self._last_use_styles,
                 attrs=attrs,
@@ -706,6 +758,9 @@ class Parser:
             focus_styles: List[Tuple[str, Any]] = []
             active_styles: List[Tuple[str, Any]] = []
             disabled_styles: List[Tuple[str, Any]] = []
+            dark_styles: List[Tuple[str, Any]] = []
+            tablet_styles: List[Tuple[str, Any]] = []
+            desktop_styles: List[Tuple[str, Any]] = []
             mobile_styles: List[Tuple[str, Any]] = []
             if self._check("LBRACE"):
                 self._advance()
@@ -727,6 +782,15 @@ class Parser:
                     elif self._current().kind == "IDENT" and self._current().value == "disabled" and self._peek(1).kind == "LBRACE":
                         self._advance()
                         disabled_styles.extend(self._parse_prop_block("disabled"))
+                    elif self._current().kind == "IDENT" and self._current().value == "dark" and self._peek(1).kind == "LBRACE":
+                        self._advance()
+                        dark_styles.extend(self._parse_prop_block("dark"))
+                    elif self._current().kind == "IDENT" and self._current().value == "tablet" and self._peek(1).kind == "LBRACE":
+                        self._advance()
+                        tablet_styles.extend(self._parse_prop_block("tablet"))
+                    elif self._current().kind == "IDENT" and self._current().value == "desktop" and self._peek(1).kind == "LBRACE":
+                        self._advance()
+                        desktop_styles.extend(self._parse_prop_block("desktop"))
                     elif self._match("MOBILE"):
                         mobile_styles.extend(self._parse_prop_block("mobile"))
                     elif self._match("TOOLTIP"):
@@ -765,6 +829,9 @@ class Parser:
                 focus_styles=focus_styles,
                 active_styles=active_styles,
                 disabled_styles=disabled_styles,
+                dark_styles=dark_styles,
+                tablet_styles=tablet_styles,
+                desktop_styles=desktop_styles,
                 mobile_styles=mobile_styles,
                 use_styles=use_styles,
                 attrs=attrs,
@@ -992,6 +1059,9 @@ class Parser:
             self._last_focus_styles = []
             self._last_active_styles = []
             self._last_disabled_styles = []
+            self._last_dark_styles = []
+            self._last_tablet_styles = []
+            self._last_desktop_styles = []
             self._last_mobile_styles = []
             return [], {}
         styles, attrs, _, _, _, _, _ = self._parse_inline_ui_styles()
@@ -1009,6 +1079,9 @@ class Parser:
         focus_styles: List[Tuple[str, Any]] = []
         active_styles: List[Tuple[str, Any]] = []
         disabled_styles: List[Tuple[str, Any]] = []
+        dark_styles: List[Tuple[str, Any]] = []
+        tablet_styles: List[Tuple[str, Any]] = []
+        desktop_styles: List[Tuple[str, Any]] = []
         mobile_styles: List[Tuple[str, Any]] = []
         ordered: Optional[bool] = None
         on_submit: List[Any] = []
@@ -1030,6 +1103,15 @@ class Parser:
             elif self._current().kind == "IDENT" and self._current().value == "disabled" and self._peek(1).kind == "LBRACE":
                 self._advance()
                 disabled_styles.extend(self._parse_prop_block("disabled"))
+            elif self._current().kind == "IDENT" and self._current().value == "dark" and self._peek(1).kind == "LBRACE":
+                self._advance()
+                dark_styles.extend(self._parse_prop_block("dark"))
+            elif self._current().kind == "IDENT" and self._current().value == "tablet" and self._peek(1).kind == "LBRACE":
+                self._advance()
+                tablet_styles.extend(self._parse_prop_block("tablet"))
+            elif self._current().kind == "IDENT" and self._current().value == "desktop" and self._peek(1).kind == "LBRACE":
+                self._advance()
+                desktop_styles.extend(self._parse_prop_block("desktop"))
             elif self._match("MOBILE"):
                 mobile_styles.extend(self._parse_prop_block("mobile"))
             elif self._match("TOOLTIP"):
@@ -1072,6 +1154,9 @@ class Parser:
         self._last_focus_styles = focus_styles
         self._last_active_styles = active_styles
         self._last_disabled_styles = disabled_styles
+        self._last_dark_styles = dark_styles
+        self._last_tablet_styles = tablet_styles
+        self._last_desktop_styles = desktop_styles
         self._last_mobile_styles = mobile_styles
         return children, styles, attrs, ordered, on_submit
 
@@ -1092,6 +1177,9 @@ class Parser:
         focus_styles: List[Tuple[str, Any]] = []
         active_styles: List[Tuple[str, Any]] = []
         disabled_styles: List[Tuple[str, Any]] = []
+        dark_styles: List[Tuple[str, Any]] = []
+        tablet_styles: List[Tuple[str, Any]] = []
+        desktop_styles: List[Tuple[str, Any]] = []
         mobile_styles: List[Tuple[str, Any]] = []
         level: Optional[int] = None
         controls: bool = True
@@ -1117,6 +1205,15 @@ class Parser:
             elif self._current().kind == "IDENT" and self._current().value == "disabled" and self._peek(1).kind == "LBRACE":
                 self._advance()
                 disabled_styles.extend(self._parse_prop_block("disabled"))
+            elif self._current().kind == "IDENT" and self._current().value == "dark" and self._peek(1).kind == "LBRACE":
+                self._advance()
+                dark_styles.extend(self._parse_prop_block("dark"))
+            elif self._current().kind == "IDENT" and self._current().value == "tablet" and self._peek(1).kind == "LBRACE":
+                self._advance()
+                tablet_styles.extend(self._parse_prop_block("tablet"))
+            elif self._current().kind == "IDENT" and self._current().value == "desktop" and self._peek(1).kind == "LBRACE":
+                self._advance()
+                desktop_styles.extend(self._parse_prop_block("desktop"))
             elif self._match("MOBILE"):
                 mobile_styles.extend(self._parse_prop_block("mobile"))
             elif self._match("TOOLTIP"):
@@ -1179,6 +1276,9 @@ class Parser:
         self._last_focus_styles = focus_styles
         self._last_active_styles = active_styles
         self._last_disabled_styles = disabled_styles
+        self._last_dark_styles = dark_styles
+        self._last_tablet_styles = tablet_styles
+        self._last_desktop_styles = desktop_styles
         self._last_mobile_styles = mobile_styles
         return styles, attrs, level, controls, input_type, on_change, on_key_press
 

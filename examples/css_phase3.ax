@@ -1,0 +1,50 @@
+// AXOM LANG v0.9 - CSS Phase 3 (Design Tokens, Dark Mode, Tablet/Desktop Breakpoints & Google Fonts)
+
+googleFont("Inter")
+
+tokens {
+    primary = "#2563eb"
+    surface = "#ffffff"
+    ink = "#0f172a"
+}
+
+style ThemeCard {
+    background = "var(--surface)"
+    color = "var(--ink)"
+    padding = "24px"
+    borderRadius = "14px"
+    shadow = "0 4px 16px rgba(0,0,0,0.08)"
+    dark {
+        background = "#1e293b"
+        color = "#f8fafc"
+    }
+    tablet {
+        padding = "18px"
+    }
+    desktop {
+        padding = "28px"
+    }
+}
+
+page TokenThemePage {
+    title = "AXOM CSS Phase 3"
+
+    style {
+        font = "'Inter', sans-serif"
+        maxWidth = "840px"
+        margin = "40px auto"
+    }
+
+    body {
+        box {
+            use ThemeCard
+            heading("Design Tokens & Dark Mode", 2) {
+                color = "var(--primary)"
+                dark {
+                    color = "#60a5fa"
+                }
+            }
+            paragraph("Yeh page CSS :root tokens, Google Font (Inter), dark mode, aur tablet/desktop breakpoints use karta hai.")
+        }
+    }
+}
