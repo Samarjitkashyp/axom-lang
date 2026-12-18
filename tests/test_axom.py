@@ -1593,6 +1593,31 @@ class TestAxomLang(unittest.TestCase):
             bad_file.write_text("pakdo x =", encoding="utf-8")
             self.assertEqual(cli_main(["jaanch", str(bad_file)]), 1)
 
+    def test_hinglish_aliases_khancha_soochi_likhai_sundar(self):
+        code = """
+        sundarLikhai("Poppins")
+        panna P {
+            sheershak = "Pure"
+            vishay {
+                soochiMenu("Vikalp") {
+                    kadi("Ghar", "/")
+                }
+                likhaiBox("pakdo a = 1")
+                khanchaBox {
+                    khancha("Ek") {
+                        likho("Pehla")
+                    }
+                }
+            }
+        }
+        """
+        program = Parser(Lexer(code).tokenize()).parse()
+        bundle = WebTranspiler().transpile(program)
+        self.assertIn("family=Poppins:", bundle.html)
+        self.assertIn('class="axom-menu"', bundle.html)
+        self.assertIn('class="axom-codebox"', bundle.html)
+        self.assertIn('class="axom-tabs"', bundle.html)
+
 
 if __name__ == "__main__":
     unittest.main()
