@@ -52,6 +52,7 @@ from axom.ast_nodes import (
     RouteDecl,
     SelectNode,
     SemanticBoxNode,
+    SkeletonNode,
     StyleDecl,
     SvgNode,
     TableCellNode,
@@ -117,6 +118,7 @@ class Parser:
         self._last_desktop_styles: List[Tuple[str, Any]] = []
         self._last_mobile_styles: List[Tuple[str, Any]] = []
         self._last_extra_css: List[Tuple[str, List[Tuple[str, Any]]]] = []
+        self._last_validation: Tuple[bool, Optional[int], Optional[str]] = (False, None, None)
 
     def _peek(self, offset: int = 0) -> Token:
         idx = self.pos + offset
@@ -405,6 +407,25 @@ class Parser:
                 desktop_styles.extend(self._parse_prop_block("desktop"))
             elif self._match("MOBILE"):
                 mobile_styles.extend(self._parse_prop_block("mobile"))
+            elif (
+                self._current().kind == "IDENT"
+                and self._current().value in ("zaroori", "kamSeKam", "galatSandesh", "dikhnePar")
+                and self._peek(1).kind == "EQUAL"
+            ):
+                v_tok = self._advance()
+                self._advance()  # '='
+                v_name = str(v_tok.value)
+                if v_name == "zaroori":
+                    req_flag = self._parse_bool_flag("zaroori")
+                elif v_name == "kamSeKam":
+                    n_tok = self._expect("NUMBER", "Expected integer after 'kamSeKam ='")
+                    min_len_val = int(n_tok.value)
+                elif v_name == "galatSandesh":
+                    m_tok = self._expect("STRING", "Expected string after 'galatSandesh ='")
+                    err_msg_val = str(m_tok.value)
+                elif v_name == "dikhnePar":
+                    attrs["data-axom-reveal"] = self._parse_expression()
+                self._consume_optional_semicolon()
             else:
                 key_tok = self._expect("IDENT", "Expected style property name")
                 self._expect("EQUAL", "Expected '=' after style property")
@@ -812,6 +833,19 @@ class Parser:
             styles, attrs = self._parse_optional_styles()
             return ProgressNode(value=val, max_val=max_val, styles=styles, attrs=attrs, line=tok.line)
 
+        if tok.kind == "SKELETON":
+            self._advance()
+            self._expect("LPAREN", "Expected '(' after 'intezarBox'")
+            width: Any = "100%"
+            height: Any = "80px"
+            if not self._check("RPAREN"):
+                width = self._parse_expression()
+                if self._match("COMMA"):
+                    height = self._parse_expression()
+            self._expect("RPAREN", "Expected ')' after intezarBox arguments")
+            styles, attrs = self._parse_optional_styles()
+            return SkeletonNode(width=width, height=height, styles=styles, attrs=attrs, line=tok.line)
+
         if tok.kind == "FORM":
             self._advance()
             children, styles, attrs, _, on_submit = self._parse_ui_container_block("form", allow_on_submit=True)
@@ -1032,12 +1066,16 @@ class Parser:
                 if has_block
                 else ([], {}, None, True, None, [], [])
             )
+            req_v, min_v, err_v = self._last_validation if has_block else (False, None, None)
             return InputNode(
                 placeholder=placeholder,
                 bind_var=bind_var,
                 input_type=input_type or "text",
                 on_change=on_change,
                 on_key_press=on_key_press,
+                required=req_v,
+                min_len=min_v,
+                error_msg=err_v,
                 styles=styles,
                 hover_styles=self._last_hover_styles if has_block else [],
                 focus_styles=self._last_focus_styles if has_block else [],
@@ -1061,19 +1099,24 @@ class Parser:
         if tok.kind == "TEXTAREA":
             self._advance()
             bind_var, placeholder = self._parse_bound_placeholder("textarea", tok)
+            has_block = self._check("LBRACE")
             styles, attrs, _, _, _, on_change, on_key_press = (
                 self._parse_inline_ui_styles(
                     allow_on_change=True,
                     allow_on_key_press=True,
                 )
-                if self._check("LBRACE")
+                if has_block
                 else ([], {}, None, True, None, [], [])
             )
+            req_v, min_v, err_v = self._last_validation if has_block else (False, None, None)
             return TextareaNode(
                 placeholder=placeholder,
                 bind_var=bind_var,
                 on_change=on_change,
                 on_key_press=on_key_press,
+                required=req_v,
+                min_len=min_v,
+                error_msg=err_v,
                 styles=styles,
                 attrs=attrs,
                 line=tok.line,
@@ -1360,7 +1403,9 @@ class Parser:
                 self._advance()  # '='
                 key_name = str(key_tok.value)
                 val = self._parse_expression()
-                if key_name.startswith(("aria_", "data_")):
+                if key_name == "dikhnePar":
+                    attrs["data-axom-reveal"] = val
+                elif key_name.startswith(("aria_", "data_")):
                     attrs[key_name.replace("_", "-")] = val
                 else:
                     styles.append((key_name, val))
@@ -1407,6 +1452,9 @@ class Parser:
         input_type: Optional[str] = None
         on_change: List[Any] = []
         on_key_press: List[Any] = []
+        req_flag: bool = False
+        min_len_val: Optional[int] = None
+        err_msg_val: Optional[str] = None
         allowed_attrs = ("ID", "CLASS", "TARGET") if allow_target else ("ID", "CLASS")
         while not self._check("RBRACE") and not self._check("EOF"):
             if self._try_parse_extra_css(extra_css):
@@ -1483,6 +1531,25 @@ class Parser:
                 type_tok = self._expect("STRING", "Expected string literal after 'type ='")
                 input_type = str(type_tok.value)
                 self._consume_optional_semicolon()
+            elif (
+                self._current().kind == "IDENT"
+                and self._current().value in ("zaroori", "kamSeKam", "galatSandesh", "dikhnePar")
+                and self._peek(1).kind == "EQUAL"
+            ):
+                v_tok = self._advance()
+                self._advance()  # '='
+                v_name = str(v_tok.value)
+                if v_name == "zaroori":
+                    req_flag = self._parse_bool_flag("zaroori")
+                elif v_name == "kamSeKam":
+                    n_tok = self._expect("NUMBER", "Expected integer after 'kamSeKam ='")
+                    min_len_val = int(n_tok.value)
+                elif v_name == "galatSandesh":
+                    m_tok = self._expect("STRING", "Expected string after 'galatSandesh ='")
+                    err_msg_val = str(m_tok.value)
+                elif v_name == "dikhnePar":
+                    attrs["data-axom-reveal"] = self._parse_expression()
+                self._consume_optional_semicolon()
             else:
                 key_tok = self._expect("IDENT", "Expected style property name")
                 self._expect("EQUAL", "Expected '=' after style property")
@@ -1504,6 +1571,7 @@ class Parser:
         self._last_desktop_styles = desktop_styles
         self._last_mobile_styles = mobile_styles
         self._last_extra_css = extra_css
+        self._last_validation = (req_flag, min_len_val, err_msg_val)
         return styles, attrs, level, controls, input_type, on_change, on_key_press
 
     # --- Expressions (Precedence Climbing) ---

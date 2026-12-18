@@ -444,8 +444,13 @@ class Interpreter:
             builtin_args = [self._eval(a, env) for a in expr.args] if callee in (
                 "length", "upper", "lower", "trim", "random", "round",
                 "saveData", "loadData", "deleteData",
-                "split", "replace", "contains", "toNumber", "toText", "jsonParse", "jsonStringify"
+                "split", "replace", "contains", "toNumber", "toText", "jsonParse", "jsonStringify",
+                "khojo"
             ) else None
+            if callee == "khojo":
+                items = builtin_args[0]
+                q = str(builtin_args[1]).lower()
+                return [it for it in items if q in _py_json.dumps(it).lower() or q in str(it).lower()]
             if callee == "split":
                 return str(builtin_args[0]).split(str(builtin_args[1]))
             if callee == "replace":

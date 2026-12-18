@@ -124,6 +124,7 @@ KEYWORDS = {
     "khidki": "MODAL",
     "progress": "PROGRESS",
     "pragati": "PROGRESS",
+    "intezarBox": "SKELETON",
     "tooltip": "TOOLTIP",
     "madad": "TOOLTIP",
     # Inline & void tags

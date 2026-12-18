@@ -1,0 +1,67 @@
+// AXOM LANG v0.20 - Unique Frontend Features (Not in Bootstrap/Tailwind/jQuery)
+
+pakdo naam = ""
+pakdo query = ""
+pakdo loading = sahi
+pakdo fruits = ["Aam (Mango)", "Seb (Apple)", "Kela (Banana)", "Angoor (Grapes)"]
+
+thodiDerBaad(1500) {
+    loading = galat
+}
+
+panna UniquePage {
+    sheershak = "AXOM Unique Frontend"
+
+    style {
+        zyadaChaudai = "760px"
+        baharJagah = "40px auto"
+    }
+
+    vishay {
+        dabba {
+            dikhaawat = "flex"
+            beechMein = "space-between"
+            seedhMein = "center"
+            baharNeeche = "24px"
+
+            badaLikho("AXOM Superpowers")
+            dabao("Theme Badlo (Light/Dark)") {
+                dabanePar {
+                    themeBadlo()
+                    sandeshDikhao("Theme badal gaya!", "safal")
+                }
+            }
+        }
+
+        // 1. Live Form Validation
+        kagaz {
+            chhap("Apna Naam (kam se kam 3 akshar):")
+            likhneKa(naam, "Naam likho...") {
+                zaroori = sahi
+                kamSeKam = 3
+                galatSandesh = "Kam se kam 3 akshar zaroori hain!"
+            }
+            dabao("Submit & Download Receipt")
+            bhejnePar {
+                sandeshDikhao("Form safal! Receipt download ho raha hai.", "safal")
+                downloadKaro("receipt.txt", "Namaste " + naam + "! AXOM LANG receipt.")
+            }
+        }
+
+        // 2. Skeleton Loader while loading
+        agar loading {
+            intezarBox("100%", "60px")
+        } warna {
+            // 3. Live Search Filter + Scroll Reveal
+            dabba {
+                dikhnePar = "fade"
+                likhneKa(query, "Fal khojo (e.g. Aam)...")
+                suchi {
+                    har f mein khojo(fruits, query) {
+                        bindu(f)
+                    }
+                }
+            }
+        }
+    }
+}

@@ -345,6 +345,15 @@ class ProgressNode:
 
 
 @dataclass
+class SkeletonNode:
+    width: Any = "100%"
+    height: Any = "80px"
+    styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
+    line: int = 0
+
+
+@dataclass
 class ListNode:
     ordered: bool = False
     children: List[Any] = field(default_factory=list)
@@ -423,6 +432,9 @@ class InputNode:
     input_type: str = "text"
     on_change: List[Any] = field(default_factory=list)
     on_key_press: List[Any] = field(default_factory=list)
+    required: bool = False
+    min_len: Optional[int] = None
+    error_msg: Optional[str] = None
     styles: List[Tuple[str, Any]] = field(default_factory=list)
     hover_styles: List[Tuple[str, Any]] = field(default_factory=list)
     focus_styles: List[Tuple[str, Any]] = field(default_factory=list)
@@ -461,6 +473,9 @@ class TextareaNode:
     bind_var: Optional[str] = None
     on_change: List[Any] = field(default_factory=list)
     on_key_press: List[Any] = field(default_factory=list)
+    required: bool = False
+    min_len: Optional[int] = None
+    error_msg: Optional[str] = None
     styles: List[Tuple[str, Any]] = field(default_factory=list)
     hover_styles: List[Tuple[str, Any]] = field(default_factory=list)
     focus_styles: List[Tuple[str, Any]] = field(default_factory=list)

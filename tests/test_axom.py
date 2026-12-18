@@ -1468,6 +1468,62 @@ class TestAxomLang(unittest.TestCase):
             self.assertEqual((out_dir / "tasveerein" / "pic.png").read_bytes(), b"PNGDATA")
             self.assertEqual((out_dir / "images" / "logo.png").read_bytes(), b"LOGODATA")
 
+    def test_unique_frontend_superpowers(self):
+        code = """
+        pakdo naam = ""
+        pakdo q = ""
+        pakdo items = ["Mango", "Apple", "Banana"]
+
+        panna Demo {
+            sheershak = "Unique"
+            vishay {
+                dabba {
+                    dikhnePar = "zoom"
+                    raat {
+                        pichhe = "#1e293b"
+                    }
+                    dabao("Theme") {
+                        dabanePar {
+                            themeBadlo()
+                            sandeshDikhao("Saved!", "safal")
+                            downloadKaro("out.txt", "hello")
+                        }
+                    }
+                }
+                intezarBox("100%", "50px")
+                kagaz {
+                    likhneKa(naam, "Name") {
+                        zaroori = sahi
+                        kamSeKam = 3
+                        galatSandesh = "Min 3 chars"
+                    }
+                    dabao("Go")
+                    bhejnePar {
+                        sandeshDikhao("OK", "safal")
+                    }
+                }
+                suchi {
+                    har it mein khojo(items, q) {
+                        bindu(it)
+                    }
+                }
+            }
+        }
+        """
+        program = Parser(Lexer(code).tokenize()).parse()
+        bundle = WebTranspiler().transpile(program)
+        self.assertIn('data-axom-reveal="zoom"', bundle.html)
+        self.assertIn('class="axom-skeleton"', bundle.html)
+        self.assertIn('class="axom-err"', bundle.html)
+        self.assertIn("body.axom-dark", bundle.css)
+        self.assertIn("@keyframes _axomShimmer", bundle.css)
+        self.assertIn("_axomToggleTheme()", bundle.js)
+        self.assertIn("_axomToast(", bundle.js)
+        self.assertIn("_axomDownload(", bundle.js)
+        self.assertIn("_axomSearch(items, q)", bundle.js)
+        self.assertIn("_axomValidateForm(", bundle.js)
+        self.assertIn("IntersectionObserver", bundle.js)
+
 
 if __name__ == "__main__":
     unittest.main()
