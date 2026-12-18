@@ -1,0 +1,74 @@
+// AXOM LANG v0.19 - 100% Pure Hinglish HTML (No HTML/Bootstrap/Tailwind look)
+
+pakdo naam = "Dost"
+pakdo sehmat = sahi
+pakdo sheher = "Guwahati"
+pakdo bhejaMsg = ""
+
+hissa TopBar(naamSite) {
+    sir {
+        rastaBar {
+            dikhaawat = "flex"
+            faasla = "16px"
+            badaLikho(naamSite, 2)
+            kadi("AXOM", "https://github.com/Samarjitkashyp/axom-lang") {
+                kahanKhule = "_blank"
+            }
+        }
+    }
+}
+
+panna Ghar {
+    sheershak = "AXOM Pure Hinglish HTML"
+    jaankari("description", "100% Hinglish HTML page")
+
+    vishay {
+        TopBar("Meri Desi Site")
+
+        mukhya {
+            bhaag {
+                badaLikho("Namaste " + naam + "!", 1) {
+                    rang = "#1d4ed8"
+                }
+                likho("Yeh poori website bina kisi English HTML tag ke bani hai.")
+                mota("Yeh mota text hai.")
+                tirchha("Yeh tirchha text hai.")
+                rekha()
+
+                suchi {
+                    bindu("Pehla bindu")
+                    bindu("Doosra bindu")
+                }
+
+                taalika {
+                    pankti {
+                        sirKhana("Naam")
+                        sirKhana("Sheher")
+                    }
+                    pankti {
+                        khana(naam)
+                        khana(sheher)
+                    }
+                }
+
+                kagaz {
+                    chhap("Apna Naam:")
+                    likhneKa(naam, "Naam likho...")
+                    chuno(sheher, ["Guwahati", "Delhi", "Mumbai"])
+                    tikLagao(sehmat, "Main sehmat hoon")
+                    dabao("Bhejo")
+                    bhejnePar {
+                        bhejaMsg = "Form bhej diya gaya: " + naam
+                    }
+                }
+
+                likho(bhejaMsg)
+                pragati(75, 100)
+            }
+        }
+
+        pair {
+            likho("AXOM LANG se bana")
+        }
+    }
+}

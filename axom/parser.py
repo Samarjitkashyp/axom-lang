@@ -730,7 +730,7 @@ class Parser:
                     line=tok.line,
                 )
             return SemanticBoxNode(
-                tag=str(tok.value),
+                tag=tok.kind.lower(),
                 children=children,
                 styles=styles,
                 hover_styles=self._last_hover_styles,
@@ -863,7 +863,7 @@ class Parser:
             return TableCellNode(text=text, is_header=is_header, styles=styles, attrs=attrs, line=tok.line)
 
         if tok.kind in ("VIDEO", "AUDIO", "IFRAME"):
-            tag = str(tok.value)
+            tag = tok.kind.lower()
             self._advance()
             self._expect("LPAREN", f"Expected '(' after '{tag}'")
             src = self._parse_expression()
@@ -983,7 +983,7 @@ class Parser:
                     elif self._current().kind in ("ID", "CLASS"):
                         attr_tok = self._advance()
                         self._expect("EQUAL", f"Expected '=' after '{attr_tok.value}'")
-                        attrs[str(attr_tok.value)] = self._parse_expression()
+                        attrs[attr_tok.kind.lower()] = self._parse_expression()
                         self._consume_optional_semicolon()
                     elif self._current().kind == "IDENT" and self._peek(1).kind == "EQUAL":
                         key_tok = self._advance()
@@ -1343,7 +1343,7 @@ class Parser:
             elif self._current().kind in ("ID", "CLASS"):
                 attr_tok = self._advance()
                 self._expect("EQUAL", f"Expected '=' after '{attr_tok.value}'")
-                attrs[str(attr_tok.value)] = self._parse_expression()
+                attrs[attr_tok.kind.lower()] = self._parse_expression()
                 self._consume_optional_semicolon()
             elif (
                 allow_ordered
@@ -1452,7 +1452,7 @@ class Parser:
             elif self._current().kind in allowed_attrs:
                 attr_tok = self._advance()
                 self._expect("EQUAL", f"Expected '=' after '{attr_tok.value}'")
-                attrs[str(attr_tok.value)] = self._parse_expression()
+                attrs[attr_tok.kind.lower()] = self._parse_expression()
                 self._consume_optional_semicolon()
             elif allow_level and self._check("LEVEL"):
                 self._advance()

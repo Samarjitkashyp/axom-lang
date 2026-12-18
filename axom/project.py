@@ -168,18 +168,16 @@ pakdo count = 0
     (root / "hisse" / "navbar.ax").write_text(
         """// AXOM Hisse — Reusable Components
 
-component Navbar() {
-    box {
-        style {
-            display = "flex"
-            gap = "16px"
-            margin = "0 0 24px 0"
-            padding = "12px 16px"
-            background = "#e2e8f0"
-            radius = "8px"
-        }
-        link("Home", "/")
-        link("About", "/about")
+hissa Navbar() {
+    rastaBar {
+        dikhaawat = "flex"
+        faasla = "16px"
+        baharJagah = "0 0 24px 0"
+        andarJagah = "12px 16px"
+        pichhe = "#e2e8f0"
+        golai = "8px"
+        kadi("Home", "/")
+        kadi("About", "/about")
     }
 }
 """,
@@ -189,24 +187,24 @@ component Navbar() {
     (root / "panne" / "home.ax").write_text(
         f"""// AXOM Panne — Home Page (auto-route: "/")
 
-page Home {{
-    title = "{name} - Home"
+panna Home {{
+    sheershak = "{name} - Home"
     style {{
-        maxWidth = "720px"
-        margin = "40px auto"
-        font = "system-ui, sans-serif"
+        zyadaChaudai = "720px"
+        baharJagah = "40px auto"
+        likhai = "system-ui, sans-serif"
     }}
-    body {{
+    vishay {{
         Navbar()
-        box {{
-            use CardStyle
-            heading("Namaste " + dost + "!") {{
-                color = "var(--primary)"
+        dabba {{
+            lagao CardStyle
+            badaLikho("Namaste " + dost + "!") {{
+                rang = "var(--primary)"
             }}
-            paragraph("Yeh aapka naya AXOM project hai — zero-import Hinglish architecture ke saath.")
-            input(dost, "Apna naam likho...")
-            paragraph("Counter: " + count)
-            button("Badhao (+1)") {{
+            likho("Yeh aapka naya AXOM project hai — zero-import pure Hinglish architecture ke saath.")
+            likhneKa(dost, "Apna naam likho...")
+            likho("Counter: " + count)
+            dabao("Badhao (+1)") {{
                 dabanePar {{
                     count = count + 1
                 }}
@@ -221,21 +219,21 @@ page Home {{
     (root / "panne" / "about.ax").write_text(
         f"""// AXOM Panne — About Page (auto-route: "/about")
 
-page About {{
-    title = "{name} - About"
+panna About {{
+    sheershak = "{name} - About"
     style {{
-        maxWidth = "720px"
-        margin = "40px auto"
-        font = "system-ui, sans-serif"
+        zyadaChaudai = "720px"
+        baharJagah = "40px auto"
+        likhai = "system-ui, sans-serif"
     }}
-    body {{
+    vishay {{
         Navbar()
-        box {{
-            use CardStyle
-            heading("About {name}") {{
-                color = "var(--primary)"
+        dabba {{
+            lagao CardStyle
+            badaLikho("About {name}") {{
+                rang = "var(--primary)"
             }}
-            paragraph("AXOM LANG ek Hinglish programming language hai jisme bina kisi import ke saare folders automatic jud jaate hain.")
+            likho("AXOM LANG ek Hinglish programming language hai jisme bina kisi import ke saare folders automatic jud jaate hain.")
         }}
     }}
 }}

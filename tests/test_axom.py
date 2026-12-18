@@ -1365,6 +1365,94 @@ class TestAxomLang(unittest.TestCase):
         self.assertIn("text-align: center;", bundle.css)
         self.assertIn(":active {", bundle.css)
 
+    def test_pure_hinglish_html_rewrite(self):
+        code = """
+        pakdo naam = "Axom"
+        pakdo ok = sahi
+        pakdo city = "Guwahati"
+        pakdo msg = ""
+
+        hissa Banner(txt) {
+            sir {
+                badaLikho(txt, 2)
+            }
+        }
+
+        panna Ghar {
+            sheershak = "Desi HTML"
+            jaankari("description", "Pure Hinglish")
+            vishay {
+                Banner("Swagat")
+                rastaBar {
+                    kadi("Home", "/") {
+                        kahanKhule = "_blank"
+                    }
+                }
+                mukhya {
+                    bhaag {
+                        pehchan = "main-sec"
+                        shreni = "hero"
+                        likho("Hello")
+                        mota("Bold")
+                        tirchha("Italic")
+                        rekha()
+                        nayiLine()
+                        suchi {
+                            bindu("Ek")
+                        }
+                        taalika {
+                            pankti {
+                                sirKhana("Col")
+                            }
+                            pankti {
+                                khana("Val")
+                            }
+                        }
+                        kagaz {
+                            chhap("Name")
+                            likhneKa(naam, "Enter")
+                            badaLikhneKa(msg, "Bio")
+                            chuno(city, ["Guwahati", "Delhi"])
+                            tikLagao(ok, "Agree")
+                            dabao("Save")
+                            bhejnePar {
+                                msg = "Saved"
+                            }
+                        }
+                        pragati(50, 100)
+                    }
+                }
+                pair {
+                    likho("End")
+                }
+            }
+        }
+        """
+        program = Parser(Lexer(code).tokenize()).parse()
+        bundle = WebTranspiler().transpile(program)
+        self.assertIn("<title>Desi HTML</title>", bundle.html)
+        self.assertIn('<meta name="description" content="Pure Hinglish" />', bundle.html)
+        self.assertIn("<header ", bundle.html)
+        self.assertIn("<nav ", bundle.html)
+        self.assertIn("<main ", bundle.html)
+        self.assertIn('<section id="main-sec" class="hero">', bundle.html)
+        self.assertIn("<footer ", bundle.html)
+        self.assertIn("<strong ", bundle.html)
+        self.assertIn("<em ", bundle.html)
+        self.assertIn("<hr ", bundle.html)
+        self.assertIn("<br ", bundle.html)
+        self.assertIn("<ul ", bundle.html)
+        self.assertIn("<li ", bundle.html)
+        self.assertIn("<table ", bundle.html)
+        self.assertIn("<th ", bundle.html)
+        self.assertIn("<td ", bundle.html)
+        self.assertIn("<form ", bundle.html)
+        self.assertIn("<label ", bundle.html)
+        self.assertIn("<textarea ", bundle.html)
+        self.assertIn("<select ", bundle.html)
+        self.assertIn("<progress ", bundle.html)
+        self.assertIn('target="_blank"', bundle.html)
+
 
 if __name__ == "__main__":
     unittest.main()
