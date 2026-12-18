@@ -68,6 +68,7 @@ KEYWORDS = {
     "svg": "SVG",
     "use": "USE",
     "hover": "HOVER",
+    "animate": "ANIMATE",
     "mobile": "MOBILE",
     "grid": "GRID",
     "modal": "MODAL",

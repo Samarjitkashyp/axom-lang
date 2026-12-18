@@ -2,6 +2,7 @@
 
 from typing import Any, Dict, List, Optional
 from axom.ast_nodes import (
+    AnimateDecl,
     AssignStmt,
     BinaryOp,
     CallExpr,
@@ -88,7 +89,7 @@ class Interpreter:
                 stmt.line,
             )
 
-        if isinstance(stmt, (ComponentDecl, RouteDecl, StyleDecl)):
+        if isinstance(stmt, (ComponentDecl, RouteDecl, StyleDecl, AnimateDecl)):
             return
 
         if isinstance(stmt, VarDecl):

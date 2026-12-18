@@ -3,6 +3,7 @@
 from typing import Any, Dict, List, Optional, Tuple
 from axom.lexer import Token
 from axom.ast_nodes import (
+    AnimateDecl,
     AssignStmt,
     BinaryOp,
     BoxNode,
@@ -95,6 +96,9 @@ class Parser:
         self.pos = 0
         self._last_use_styles: List[str] = []
         self._last_hover_styles: List[Tuple[str, Any]] = []
+        self._last_focus_styles: List[Tuple[str, Any]] = []
+        self._last_active_styles: List[Tuple[str, Any]] = []
+        self._last_disabled_styles: List[Tuple[str, Any]] = []
         self._last_mobile_styles: List[Tuple[str, Any]] = []
 
     def _peek(self, offset: int = 0) -> Token:
@@ -148,6 +152,8 @@ class Parser:
             return self._parse_page()
         if tok.kind == "STYLE":
             return self._parse_style_decl()
+        if tok.kind == "ANIMATE":
+            return self._parse_animate_decl()
         if tok.kind == "ROUTE":
             return self._parse_route()
         if tok.kind == "COMPONENT":
@@ -261,10 +267,25 @@ class Parser:
         self._expect("LBRACE", "Expected '{' after style name")
         styles: List[Tuple[str, Any]] = []
         hover_styles: List[Tuple[str, Any]] = []
+        focus_styles: List[Tuple[str, Any]] = []
+        active_styles: List[Tuple[str, Any]] = []
+        disabled_styles: List[Tuple[str, Any]] = []
         mobile_styles: List[Tuple[str, Any]] = []
         while not self._check("RBRACE") and not self._check("EOF"):
             if self._match("HOVER"):
                 hover_styles.extend(self._parse_prop_block("hover"))
+            elif self._match("FOCUS") or (self._current().kind == "IDENT" and self._current().value == "focus" and self._peek(1).kind == "LBRACE"):
+                if self._current().kind == "IDENT":
+                    self._advance()
+                focus_styles.extend(self._parse_prop_block("focus"))
+            elif self._match("ACTIVE") or (self._current().kind == "IDENT" and self._current().value == "active" and self._peek(1).kind == "LBRACE"):
+                if self._current().kind == "IDENT":
+                    self._advance()
+                active_styles.extend(self._parse_prop_block("active"))
+            elif self._match("DISABLED") or (self._current().kind == "IDENT" and self._current().value == "disabled" and self._peek(1).kind == "LBRACE"):
+                if self._current().kind == "IDENT":
+                    self._advance()
+                disabled_styles.extend(self._parse_prop_block("disabled"))
             elif self._match("MOBILE"):
                 mobile_styles.extend(self._parse_prop_block("mobile"))
             else:
@@ -277,9 +298,33 @@ class Parser:
             name=str(name_tok.value),
             styles=styles,
             hover_styles=hover_styles,
+            focus_styles=focus_styles,
+            active_styles=active_styles,
+            disabled_styles=disabled_styles,
             mobile_styles=mobile_styles,
             line=kw.line,
         )
+
+    def _parse_animate_decl(self) -> AnimateDecl:
+        kw = self._advance()  # animate
+        name_tok = self._expect("IDENT", "Expected animation name after 'animate'")
+        self._expect("LBRACE", "Expected '{' after animation name")
+        steps: List[Tuple[str, List[Tuple[str, Any]]]] = []
+        while not self._check("RBRACE") and not self._check("EOF"):
+            if self._current().kind in ("IDENT", "STRING"):
+                step_name = str(self._advance().value)
+            elif self._current().kind == "NUMBER":
+                num_tok = self._advance()
+                if self._match("PERCENT"):
+                    step_name = f"{num_tok.value}%"
+                else:
+                    step_name = f"{num_tok.value}%"
+            else:
+                raise ParseError("Expected keyframe step ('from', 'to', or '50%')", self._current())
+            props = self._parse_prop_block(step_name)
+            steps.append((step_name, props))
+        self._expect("RBRACE", "Expected '}' to close animate declaration")
+        return AnimateDecl(name=str(name_tok.value), steps=steps, line=kw.line)
 
     def _parse_prop_block(self, name: str) -> List[Tuple[str, Any]]:
         self._expect("LBRACE", f"Expected '{{' after '{name}'")
@@ -400,6 +445,9 @@ class Parser:
                 level=level,
                 styles=styles,
                 hover_styles=self._last_hover_styles,
+                focus_styles=self._last_focus_styles,
+                active_styles=self._last_active_styles,
+                disabled_styles=self._last_disabled_styles,
                 mobile_styles=self._last_mobile_styles,
                 use_styles=self._last_use_styles,
                 attrs=attrs,
@@ -416,6 +464,9 @@ class Parser:
                 text=text,
                 styles=styles,
                 hover_styles=self._last_hover_styles,
+                focus_styles=self._last_focus_styles,
+                active_styles=self._last_active_styles,
+                disabled_styles=self._last_disabled_styles,
                 mobile_styles=self._last_mobile_styles,
                 use_styles=self._last_use_styles,
                 attrs=attrs,
@@ -466,6 +517,9 @@ class Parser:
                 children=children,
                 styles=styles,
                 hover_styles=self._last_hover_styles,
+                focus_styles=self._last_focus_styles,
+                active_styles=self._last_active_styles,
+                disabled_styles=self._last_disabled_styles,
                 mobile_styles=self._last_mobile_styles,
                 use_styles=self._last_use_styles,
                 attrs=attrs,
@@ -489,6 +543,9 @@ class Parser:
                 children=children,
                 styles=styles,
                 hover_styles=self._last_hover_styles,
+                focus_styles=self._last_focus_styles,
+                active_styles=self._last_active_styles,
+                disabled_styles=self._last_disabled_styles,
                 mobile_styles=self._last_mobile_styles,
                 use_styles=self._last_use_styles,
                 attrs=attrs,
@@ -506,6 +563,9 @@ class Parser:
                 children=children,
                 styles=styles,
                 hover_styles=self._last_hover_styles,
+                focus_styles=self._last_focus_styles,
+                active_styles=self._last_active_styles,
+                disabled_styles=self._last_disabled_styles,
                 mobile_styles=self._last_mobile_styles,
                 use_styles=self._last_use_styles,
                 attrs=attrs,
@@ -643,6 +703,9 @@ class Parser:
             attrs: Dict[str, Any] = {}
             use_styles: List[str] = []
             hover_styles: List[Tuple[str, Any]] = []
+            focus_styles: List[Tuple[str, Any]] = []
+            active_styles: List[Tuple[str, Any]] = []
+            disabled_styles: List[Tuple[str, Any]] = []
             mobile_styles: List[Tuple[str, Any]] = []
             if self._check("LBRACE"):
                 self._advance()
@@ -655,6 +718,15 @@ class Parser:
                         self._consume_optional_semicolon()
                     elif self._match("HOVER"):
                         hover_styles.extend(self._parse_prop_block("hover"))
+                    elif self._current().kind == "IDENT" and self._current().value == "focus" and self._peek(1).kind == "LBRACE":
+                        self._advance()
+                        focus_styles.extend(self._parse_prop_block("focus"))
+                    elif self._current().kind == "IDENT" and self._current().value == "active" and self._peek(1).kind == "LBRACE":
+                        self._advance()
+                        active_styles.extend(self._parse_prop_block("active"))
+                    elif self._current().kind == "IDENT" and self._current().value == "disabled" and self._peek(1).kind == "LBRACE":
+                        self._advance()
+                        disabled_styles.extend(self._parse_prop_block("disabled"))
                     elif self._match("MOBILE"):
                         mobile_styles.extend(self._parse_prop_block("mobile"))
                     elif self._match("TOOLTIP"):
@@ -690,6 +762,9 @@ class Parser:
                 on_click=on_click,
                 styles=styles,
                 hover_styles=hover_styles,
+                focus_styles=focus_styles,
+                active_styles=active_styles,
+                disabled_styles=disabled_styles,
                 mobile_styles=mobile_styles,
                 use_styles=use_styles,
                 attrs=attrs,
@@ -699,13 +774,14 @@ class Parser:
         if tok.kind == "INPUT":
             self._advance()
             bind_var, placeholder = self._parse_bound_placeholder("input", tok)
+            has_block = self._check("LBRACE")
             styles, attrs, _, _, input_type, on_change, on_key_press = (
                 self._parse_inline_ui_styles(
                     allow_type=True,
                     allow_on_change=True,
                     allow_on_key_press=True,
                 )
-                if self._check("LBRACE")
+                if has_block
                 else ([], {}, None, True, None, [], [])
             )
             return InputNode(
@@ -715,6 +791,12 @@ class Parser:
                 on_change=on_change,
                 on_key_press=on_key_press,
                 styles=styles,
+                hover_styles=self._last_hover_styles if has_block else [],
+                focus_styles=self._last_focus_styles if has_block else [],
+                active_styles=self._last_active_styles if has_block else [],
+                disabled_styles=self._last_disabled_styles if has_block else [],
+                mobile_styles=self._last_mobile_styles if has_block else [],
+                use_styles=self._last_use_styles if has_block else [],
                 attrs=attrs,
                 line=tok.line,
             )
@@ -907,6 +989,9 @@ class Parser:
         if not self._check("LBRACE"):
             self._last_use_styles = []
             self._last_hover_styles = []
+            self._last_focus_styles = []
+            self._last_active_styles = []
+            self._last_disabled_styles = []
             self._last_mobile_styles = []
             return [], {}
         styles, attrs, _, _, _, _, _ = self._parse_inline_ui_styles()
@@ -921,6 +1006,9 @@ class Parser:
         attrs: Dict[str, Any] = {}
         use_styles: List[str] = []
         hover_styles: List[Tuple[str, Any]] = []
+        focus_styles: List[Tuple[str, Any]] = []
+        active_styles: List[Tuple[str, Any]] = []
+        disabled_styles: List[Tuple[str, Any]] = []
         mobile_styles: List[Tuple[str, Any]] = []
         ordered: Optional[bool] = None
         on_submit: List[Any] = []
@@ -933,6 +1021,15 @@ class Parser:
                 self._consume_optional_semicolon()
             elif self._match("HOVER"):
                 hover_styles.extend(self._parse_prop_block("hover"))
+            elif self._current().kind == "IDENT" and self._current().value == "focus" and self._peek(1).kind == "LBRACE":
+                self._advance()
+                focus_styles.extend(self._parse_prop_block("focus"))
+            elif self._current().kind == "IDENT" and self._current().value == "active" and self._peek(1).kind == "LBRACE":
+                self._advance()
+                active_styles.extend(self._parse_prop_block("active"))
+            elif self._current().kind == "IDENT" and self._current().value == "disabled" and self._peek(1).kind == "LBRACE":
+                self._advance()
+                disabled_styles.extend(self._parse_prop_block("disabled"))
             elif self._match("MOBILE"):
                 mobile_styles.extend(self._parse_prop_block("mobile"))
             elif self._match("TOOLTIP"):
@@ -972,6 +1069,9 @@ class Parser:
         self._expect("RBRACE", f"Expected '}}' to close {tag_name}")
         self._last_use_styles = use_styles
         self._last_hover_styles = hover_styles
+        self._last_focus_styles = focus_styles
+        self._last_active_styles = active_styles
+        self._last_disabled_styles = disabled_styles
         self._last_mobile_styles = mobile_styles
         return children, styles, attrs, ordered, on_submit
 
@@ -989,6 +1089,9 @@ class Parser:
         attrs: Dict[str, Any] = {}
         use_styles: List[str] = []
         hover_styles: List[Tuple[str, Any]] = []
+        focus_styles: List[Tuple[str, Any]] = []
+        active_styles: List[Tuple[str, Any]] = []
+        disabled_styles: List[Tuple[str, Any]] = []
         mobile_styles: List[Tuple[str, Any]] = []
         level: Optional[int] = None
         controls: bool = True
@@ -1005,6 +1108,15 @@ class Parser:
                 self._consume_optional_semicolon()
             elif self._match("HOVER"):
                 hover_styles.extend(self._parse_prop_block("hover"))
+            elif self._current().kind == "IDENT" and self._current().value == "focus" and self._peek(1).kind == "LBRACE":
+                self._advance()
+                focus_styles.extend(self._parse_prop_block("focus"))
+            elif self._current().kind == "IDENT" and self._current().value == "active" and self._peek(1).kind == "LBRACE":
+                self._advance()
+                active_styles.extend(self._parse_prop_block("active"))
+            elif self._current().kind == "IDENT" and self._current().value == "disabled" and self._peek(1).kind == "LBRACE":
+                self._advance()
+                disabled_styles.extend(self._parse_prop_block("disabled"))
             elif self._match("MOBILE"):
                 mobile_styles.extend(self._parse_prop_block("mobile"))
             elif self._match("TOOLTIP"):
@@ -1064,6 +1176,9 @@ class Parser:
         self._expect("RBRACE", "Expected '}' to close style block")
         self._last_use_styles = use_styles
         self._last_hover_styles = hover_styles
+        self._last_focus_styles = focus_styles
+        self._last_active_styles = active_styles
+        self._last_disabled_styles = disabled_styles
         self._last_mobile_styles = mobile_styles
         return styles, attrs, level, controls, input_type, on_change, on_key_press
 

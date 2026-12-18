@@ -6,6 +6,7 @@ import re
 from dataclasses import dataclass, replace
 from typing import Any, Dict, List, Optional, Tuple
 from axom.ast_nodes import (
+    AnimateDecl,
     AssignStmt,
     BinaryOp,
     BoxNode,
@@ -143,6 +144,9 @@ CSS_PROP_MAP = {
     "cursor": "cursor",
     "userSelect": "user-select",
     "pointerEvents": "pointer-events",
+    "transition": "transition",
+    "transform": "transform",
+    "animation": "animation",
 }
 
 
@@ -182,6 +186,7 @@ class WebTranspiler:
         self._if_blocks: List[Tuple[str, UIIfNode]] = []
         self._modal_bindings: List[Tuple[str, Any]] = []
         self._named_styles: Dict[str, StyleDecl] = {}
+        self._animations: Dict[str, AnimateDecl] = {}
         self._components: Dict[str, ComponentDecl] = {}
 
     def _next_id(self, prefix: str = "axom-el") -> str:
@@ -198,6 +203,8 @@ class WebTranspiler:
                 self._components[s.name] = s
             elif isinstance(s, StyleDecl):
                 self._named_styles[s.name] = s
+            elif isinstance(s, AnimateDecl):
+                self._animations[s.name] = s
 
         routes = [s for s in program.statements if isinstance(s, RouteDecl)]
         pages_by_name = {p.name: p for p in pages}
@@ -206,7 +213,7 @@ class WebTranspiler:
                 raise TranspileError(f"Route '{r.path}' points to undefined page '{r.page_name}'.")
 
         logic_stmts = [
-            s for s in program.statements if not isinstance(s, (PageNode, ComponentDecl, RouteDecl, StyleDecl))
+            s for s in program.statements if not isinstance(s, (PageNode, ComponentDecl, RouteDecl, StyleDecl, AnimateDecl))
         ]
 
         # Base CSS reset + clean defaults
@@ -246,12 +253,24 @@ class WebTranspiler:
             "progress { width: 100%; max-width: 360px; height: 14px; display: block; margin-bottom: 12px; }"
         )
 
+        for anim_name, anim_decl in self._animations.items():
+            step_blocks = []
+            for step_label, props in anim_decl.steps:
+                step_blocks.append(self._build_css_rule(f"  {step_label}", props).replace("\n", "\n  "))
+            self._css_rules.append(f"@keyframes {anim_name} {{\n" + "\n".join(step_blocks) + "\n}")
+
         for style_name, style_decl in self._named_styles.items():
             sel = f".axom-style-{style_name}"
             if style_decl.styles:
                 self._css_rules.append(self._build_css_rule(sel, style_decl.styles))
-            if style_decl.hover_styles:
-                self._css_rules.append(self._build_css_rule(f"{sel}:hover", style_decl.hover_styles))
+            for pseudo, p_styles in (
+                ("hover", style_decl.hover_styles),
+                ("focus", getattr(style_decl, "focus_styles", [])),
+                ("active", getattr(style_decl, "active_styles", [])),
+                ("disabled", getattr(style_decl, "disabled_styles", [])),
+            ):
+                if p_styles:
+                    self._css_rules.append(self._build_css_rule(f"{sel}:{pseudo}", p_styles))
             if style_decl.mobile_styles:
                 inner_rule = self._build_css_rule(sel, style_decl.mobile_styles)
                 self._css_rules.append(f"@media (max-width: 768px) {{\n{inner_rule}\n}}")
@@ -575,8 +594,7 @@ class WebTranspiler:
         if isinstance(node, InputNode):
             el_id = self._resolve_id(node.attrs, "input")
             input_type = getattr(node, "input_type", "text") or "text"
-            if node.styles:
-                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
+            self._apply_ui_styles(el_id, node)
             if node.bind_var:
                 self._input_bindings.append((el_id, node.bind_var, input_type != "file"))
             if getattr(node, "on_change", None):
@@ -584,7 +602,7 @@ class WebTranspiler:
             if getattr(node, "on_key_press", None):
                 self._keypress_handlers.append((el_id, node.on_key_press))
             placeholder = html.escape(self._static_preview(node.placeholder))
-            attr_str = self._format_attrs(el_id, node.attrs)
+            attr_str = self._format_attrs(el_id, node.attrs, default_class=self._style_classes(node))
             return f'{pad}<input {attr_str} type="{html.escape(input_type)}" placeholder="{placeholder}" />'
 
         if isinstance(node, FormNode):
@@ -1098,9 +1116,15 @@ class WebTranspiler:
         return " ".join(classes)
 
     def _apply_hover_mobile_styles(self, el_id: str, node: Any) -> None:
-        hover = getattr(node, "hover_styles", [])
-        if hover:
-            self._css_rules.append(self._build_css_rule(f"#{el_id}:hover", hover))
+        for pseudo, attr_name in (
+            ("hover", "hover_styles"),
+            ("focus", "focus_styles"),
+            ("active", "active_styles"),
+            ("disabled", "disabled_styles"),
+        ):
+            p_styles = getattr(node, attr_name, [])
+            if p_styles:
+                self._css_rules.append(self._build_css_rule(f"#{el_id}:{pseudo}", p_styles))
         mobile = getattr(node, "mobile_styles", [])
         if mobile:
             inner_rule = self._build_css_rule(f"#{el_id}", mobile)

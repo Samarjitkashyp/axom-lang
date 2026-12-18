@@ -703,6 +703,70 @@ class TestAxomLang(unittest.TestCase):
         self.assertIn("letter-spacing: 0.04em;", bundle.css)
         self.assertIn("text-transform: uppercase;", bundle.css)
 
+    def test_css_phase2_pseudo_states_and_keyframes(self):
+        code = """
+        pakdo txt = ""
+
+        animate FadeIn {
+            from {
+                opacity = "0"
+                transform = "translateY(8px)"
+            }
+            to {
+                opacity = "1"
+                transform = "translateY(0)"
+            }
+        }
+
+        style FancyBox {
+            animation = "FadeIn 0.4s ease"
+            focus {
+                outline = "none"
+            }
+            active {
+                transform = "scale(0.98)"
+            }
+            disabled {
+                opacity = "0.5"
+            }
+        }
+
+        page AnimPage {
+            title = "CSS Phase 2"
+            body {
+                box {
+                    use FancyBox
+                    input(txt, "Focus here") {
+                        transition = "all 0.2s ease"
+                        focus {
+                            borderColor = "#2563eb"
+                        }
+                    }
+                    button("Tap") {
+                        active {
+                            transform = "scale(0.95)"
+                        }
+                        disabled {
+                            opacity = "0.4"
+                        }
+                    }
+                }
+            }
+        }
+        """
+        program = Parser(Lexer(code).tokenize()).parse()
+        bundle = WebTranspiler().transpile(program)
+        self.assertIn("@keyframes FadeIn {", bundle.css)
+        self.assertIn("transform: translateY(8px);", bundle.css)
+        self.assertIn(".axom-style-FancyBox:focus {", bundle.css)
+        self.assertIn(".axom-style-FancyBox:active {", bundle.css)
+        self.assertIn(".axom-style-FancyBox:disabled {", bundle.css)
+        self.assertIn("animation: FadeIn 0.4s ease;", bundle.css)
+        self.assertIn("border-color: #2563eb;", bundle.css)
+        self.assertIn("transition: all 0.2s ease;", bundle.css)
+        self.assertIn("transform: scale(0.95);", bundle.css)
+        self.assertIn("opacity: 0.4;", bundle.css)
+
 
 if __name__ == "__main__":
     unittest.main()

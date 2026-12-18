@@ -1,0 +1,66 @@
+// AXOM LANG v0.8 - CSS Phase 2 (focus, active, disabled, transition, transform, @keyframes)
+
+pakdo naam = ""
+
+animate FadeSlide {
+    from {
+        opacity = "0"
+        transform = "translateY(12px)"
+    }
+    to {
+        opacity = "1"
+        transform = "translateY(0)"
+    }
+}
+
+style AnimatedCard {
+    background = "#ffffff"
+    padding = "24px"
+    borderRadius = "14px"
+    shadow = "0 6px 20px rgba(0,0,0,0.08)"
+    animation = "FadeSlide 0.5s ease-out"
+}
+
+page MotionDemo {
+    title = "AXOM CSS Phase 2"
+
+    style {
+        background = "#f1f5f9"
+        maxWidth = "720px"
+        margin = "40px auto"
+    }
+
+    body {
+        box {
+            use AnimatedCard
+            heading("Smooth Transitions & Keyframes", 2)
+
+            input(naam, "Click karke focus effect dekho...") {
+                transition = "border-color 0.2s ease, box-shadow 0.2s ease"
+                focus {
+                    borderColor = "#2563eb"
+                    shadow = "0 0 0 3px rgba(37,99,235,0.25)"
+                    outline = "none"
+                }
+            }
+
+            button("Hover & Click Me") {
+                transition = "transform 0.15s ease, background-color 0.2s ease"
+                hover {
+                    transform = "translateY(-2px)"
+                    backgroundColor = "#1d4ed8"
+                }
+                active {
+                    transform = "scale(0.97)"
+                }
+                disabled {
+                    opacity = "0.5"
+                    cursor = "not-allowed"
+                }
+                onClick {
+                    dikhao("Clicked!")
+                }
+            }
+        }
+    }
+}
