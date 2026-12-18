@@ -148,6 +148,8 @@ KEYWORDS = {
     "ulatiGinti": "COUNTDOWN",
     "sitareDo": "STAR_RATING",
     "shortcut": "SHORTCUT",
+    "khojPehchaan": "SEO",
+    "seo": "SEO",
     "madad": "TOOLTIP",
     # Inline & void tags
     "bold": "BOLD",

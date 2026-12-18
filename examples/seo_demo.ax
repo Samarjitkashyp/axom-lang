@@ -1,0 +1,31 @@
+route "/" => Home
+route "/about" => About
+
+panna Home {
+  sheershak = "AXOM LANG — India's Hinglish Language"
+  khojPehchaan {
+    vivaran = "Hinglish mein website aur apps banao bina HTML, CSS ya JS likhe."
+    shabd = "axom, hinglish, programming, web, india"
+    tasveer = "https://axom.dev/cover.png"
+    pata = "https://axom.dev/"
+    lekhak = "Samarjit Kashyap"
+    bhasha = "hi-IN"
+    prakar = "website"
+    dikhao = sahi
+    schema = "SoftwareApplication"
+  }
+  vishay {
+    badaLikho("AXOM LANG SEO Ready Website")
+    likho("Is page mein Meta Tags, OpenGraph, Twitter Card, JSON-LD, sitemap.xml aur robots.txt sab automatic bana hai!")
+    kadi("About Page", "/about")
+  }
+}
+
+panna About {
+  sheershak = "About AXOM LANG"
+  vishay {
+    badaLikho("About AXOM")
+    likho("Built from Assam for the world.")
+    kadi("Home", "/")
+  }
+}

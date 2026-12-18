@@ -1716,6 +1716,50 @@ class TestAxomLang(unittest.TestCase):
         self.assertIn("_axomMatchShortcut(e,", bundle.js)
         self.assertIn("axom_draft_draft", bundle.js)
 
+    def test_unique_v25_hinglish_seo_og_jsonld_sitemap_robots(self):
+        code = """
+        rasta "/" => Home
+        rasta "/blog" => Blog
+        panna Home {
+            sheershak = "AXOM SEO Home"
+            khojPehchaan {
+                vivaran = "Pure Hinglish SEO description"
+                shabd = "axom, seo, hinglish"
+                tasveer = "https://axom.dev/og.png"
+                pata = "https://axom.dev/"
+                lekhak = "Samarjit"
+                bhasha = "hi-IN"
+                prakar = "website"
+                dikhao = sahi
+                schema = "SoftwareApplication"
+            }
+            vishay {
+                badaLikho("SEO Ready")
+            }
+        }
+        panna Blog {
+            sheershak = "AXOM Blog"
+            vishay {
+                badaLikho("Blog")
+            }
+        }
+        """
+        program = Parser(Lexer(code).tokenize()).parse()
+        bundle = WebTranspiler().transpile(program)
+        self.assertIn('<html lang="hi-IN">', bundle.html)
+        self.assertIn('<meta name="description" content="Pure Hinglish SEO description" />', bundle.html)
+        self.assertIn('<meta name="keywords" content="axom, seo, hinglish" />', bundle.html)
+        self.assertIn('<meta name="robots" content="index, follow" />', bundle.html)
+        self.assertIn('<link rel="canonical" href="https://axom.dev/" />', bundle.html)
+        self.assertIn('<meta property="og:title" content="AXOM SEO Home" />', bundle.html)
+        self.assertIn('<meta property="og:image" content="https://axom.dev/og.png" />', bundle.html)
+        self.assertIn('<meta name="twitter:card" content="summary_large_image" />', bundle.html)
+        self.assertIn('<script type="application/ld+json">', bundle.html)
+        self.assertIn('"@type": "SoftwareApplication"', bundle.html)
+        self.assertIn("<loc>https://axom.dev/</loc>", bundle.sitemap_xml)
+        self.assertIn("<loc>https://axom.dev/blog</loc>", bundle.sitemap_xml)
+        self.assertIn("Sitemap: https://axom.dev/sitemap.xml", bundle.robots_txt)
+
 
 if __name__ == "__main__":
     unittest.main()

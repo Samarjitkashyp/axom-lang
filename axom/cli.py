@@ -45,6 +45,10 @@ def _build_target(
     if not single_file:
         (out_dir / "style.css").write_text(bundle.css, encoding="utf-8")
         (out_dir / "app.js").write_text(bundle.js, encoding="utf-8")
+        if bundle.sitemap_xml:
+            (out_dir / "sitemap.xml").write_text(bundle.sitemap_xml, encoding="utf-8")
+        if bundle.robots_txt:
+            (out_dir / "robots.txt").write_text(bundle.robots_txt, encoding="utf-8")
     copied_assets = _copy_static_assets(target_path, out_dir)
     if not dev_mode:
         print(f"AXOM build successful -> {out_dir}")

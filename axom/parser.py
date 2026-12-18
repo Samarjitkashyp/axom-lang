@@ -650,6 +650,24 @@ class Parser:
                 fav_tok = self._expect("STRING", "Expected string URL for favicon")
                 page.favicon = str(fav_tok.value)
                 self._consume_optional_semicolon()
+            elif tok.kind == "SEO":
+                self._advance()
+                self._expect("LBRACE", "Expected '{' after 'khojPehchaan'")
+                while not self._check("RBRACE") and not self._check("EOF"):
+                    k_tok = self._current()
+                    if not k_tok.value or not str(k_tok.value).isidentifier():
+                        raise ParseError("Expected SEO property name", k_tok)
+                    self._advance()
+                    self._expect("EQUAL", "Expected '=' after SEO property")
+                    k_name = str(k_tok.value)
+                    if self._check("SAHI") or self._check("GALAT"):
+                        b_tok = self._advance()
+                        page.seo[k_name] = b_tok.kind == "SAHI"
+                    else:
+                        v_tok = self._expect("STRING", f"Expected string or sahi/galat for SEO '{k_name}'")
+                        page.seo[k_name] = str(v_tok.value)
+                    self._consume_optional_semicolon()
+                self._expect("RBRACE", "Expected '}' to close khojPehchaan block")
             elif tok.kind == "STYLE":
                 page.styles.extend(self._parse_style_block())
             elif tok.kind == "ON_LOAD":

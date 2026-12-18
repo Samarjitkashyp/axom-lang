@@ -144,6 +144,7 @@ class PageNode:
     title: Optional[str] = None
     meta: List[Tuple[str, str]] = field(default_factory=list)
     favicon: Optional[str] = None
+    seo: Dict[str, Any] = field(default_factory=dict)
     styles: List[Tuple[str, Any]] = field(default_factory=list)
     on_load: List[Any] = field(default_factory=list)
     body: List[Any] = field(default_factory=list)
