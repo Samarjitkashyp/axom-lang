@@ -1201,6 +1201,92 @@ class TestAxomLang(unittest.TestCase):
             self.assertIn('"/"', bundle.js)
             self.assertIn('"/about"', bundle.js)
 
+    def test_pure_hinglish_js_rewrite_interpreter(self):
+        code = """
+        dhancha Gadi {
+            kaam init(naam) {
+                yeh.naam = naam
+            }
+            kaam bolo() {
+                bhejo bada(yeh.naam)
+            }
+        }
+        pakdo g = naya Gadi("Thar")
+        dikhao(g.bolo())
+        pakdo items = todDo("a,b", ",")
+        items.daalo("c")
+        dikhao(items.shamil("c"))
+        dikhao(items.jodoText("-"))
+        dikhao(lambai(kaato("  hi  ")))
+        yaadRakho("k", "val")
+        dikhao(yaadLao("k", "none"))
+        bhoolJao("k")
+        dikhao(yaadLao("k", "gone"))
+        """
+        outputs = []
+        program = Parser(Lexer(code).tokenize()).parse()
+        Interpreter(output_fn=outputs.append).run(program)
+        self.assertEqual(outputs, ["THAR", "sahi", "a-b-c", "2", "val", "gone"])
+
+    def test_pure_hinglish_js_rewrite_web(self):
+        code = """
+        dhancha User {
+            kaam init(n) {
+                yeh.n = n
+            }
+        }
+        pakdo u = naya User(yaadLao("u", "Dost"))
+        pakdo items = ["one"]
+        pakdo txt = ""
+        harBar(1000) {
+            txt = "tick"
+        }
+        thodiDerBaad(500) {
+            yaadRakho("u", u.n)
+        }
+        page Hinglish {
+            title = "Hinglish JS"
+            khulnePar {
+                mangaao("https://example.com/api", res) {
+                    txt = res.msg
+                }
+            }
+            body {
+                heading(bada(txt))
+                input(txt, "Type...") {
+                    badalnePar {
+                        txt = kaato(txt)
+                    }
+                    likhnePar {
+                        txt = chhota(txt)
+                    }
+                }
+                button("Add") {
+                    dabanePar {
+                        items.daalo("two")
+                        nakalKaro("copied")
+                        uparJao()
+                    }
+                }
+            }
+        }
+        """
+        program = Parser(Lexer(code).tokenize()).parse()
+        bundle = WebTranspiler().transpile(program)
+        self.assertIn("class User {", bundle.js)
+        self.assertIn('new User(', bundle.js)
+        self.assertIn("setInterval(() => {", bundle.js)
+        self.assertIn("setTimeout(() => {", bundle.js)
+        self.assertIn('await fetch("https://example.com/api")', bundle.js)
+        self.assertIn("localStorage.getItem", bundle.js)
+        self.assertIn("localStorage.setItem", bundle.js)
+        self.assertIn("items.push(\"two\");", bundle.js)
+        self.assertIn("navigator.clipboard?.writeText", bundle.js)
+        self.assertIn("window.scrollTo", bundle.js)
+        self.assertIn('addEventListener("change"', bundle.js)
+        self.assertIn('addEventListener("keypress"', bundle.js)
+        self.assertIn('addEventListener("click"', bundle.js)
+
 
 if __name__ == "__main__":
     unittest.main()

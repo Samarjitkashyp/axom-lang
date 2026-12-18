@@ -32,12 +32,18 @@ KEYWORDS = {
     "har": "HAR",
     "mein": "MEIN",
     "afterDelay": "AFTER_DELAY",
+    "thodiDerBaad": "AFTER_DELAY",
     "every": "EVERY",
+    "harBar": "EVERY",
     "koshish": "KOSHISH",
     "pakdo_error": "PAKDO_ERROR",
     "fetchData": "FETCH_DATA",
+    "mangaao": "FETCH_DATA",
     "postData": "POST_DATA",
+    "dataBhejo": "POST_DATA",
     "onLoad": "ON_LOAD",
+    "khulnePar": "ON_LOAD",
+    "dhancha": "CLASS",
     "naya": "NAYA",
     "yeh": "YEH",
     "sahi": "SAHI",
@@ -110,6 +116,7 @@ KEYWORDS = {
     # Interactive forms (Phase 3)
     "form": "FORM",
     "onSubmit": "ON_SUBMIT",
+    "bhejnePar": "ON_SUBMIT",
     "label": "LABEL",
     "textarea": "TEXTAREA",
     "select": "SELECT",
@@ -119,7 +126,10 @@ KEYWORDS = {
     "meta": "META",
     "favicon": "FAVICON",
     "onChange": "ON_CHANGE",
+    "badalnePar": "ON_CHANGE",
     "onKeyPress": "ON_KEY_PRESS",
+    "likhnePar": "ON_KEY_PRESS",
+    "dabanePar": "ON_CLICK",
 }
 
 TWO_CHAR_OPS = {

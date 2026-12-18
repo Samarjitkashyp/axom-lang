@@ -1,0 +1,77 @@
+// AXOM LANG v0.17 - 100% Unique Hinglish JS (No React/jQuery/JS look)
+
+dhancha Khiladi {
+    kaam init(naam, score) {
+        yeh.naam = naam
+        yeh.score = score
+    }
+
+    kaam parichay() {
+        bhejo bada(yeh.naam) + " (" + yeh.score + " pts)"
+    }
+}
+
+pakdo player = naya Khiladi(yaadLao("axom_player", "Samarjit"), 100)
+pakdo tasks = todDo("HTML5,CSS3,HinglishJS", ",")
+pakdo nayaTask = ""
+pakdo sandesh = "Swagat hai!"
+pakdo seconds = 0
+
+harBar(1000) {
+    seconds = seconds + 1
+}
+
+thodiDerBaad(2000) {
+    sandesh = "2 second baad auto-update ho gaya!"
+}
+
+page HinglishApp {
+    title = "AXOM Pure Hinglish JS"
+
+    khulnePar {
+        sandesh = "Khulne par ready: " + player.parichay()
+    }
+
+    style {
+        maxWidth = "720px"
+        margin = "40px auto"
+    }
+
+    body {
+        heading(sandesh) {
+            color = "#1d4ed8"
+        }
+        paragraph("Live Time: " + seconds + "s | Skills: " + tasks.jodoText(" • "))
+
+        input(nayaTask, "Naya skill likho...") {
+            badalnePar {
+                sandesh = "Likh rahe ho: " + kaato(nayaTask)
+            }
+        }
+
+        button("Skill Daalo") {
+            dabanePar {
+                agar lambai(kaato(nayaTask)) > 0 {
+                    tasks.daalo(kaato(nayaTask))
+                    yaadRakho("axom_player", player.naam)
+                    nayaTask = ""
+                }
+            }
+        }
+
+        button("Sab Saaf") {
+            background = "#dc2626"
+            marginLeft = "8px"
+            dabanePar {
+                tasks.saaf()
+                bhoolJao("axom_player")
+            }
+        }
+
+        list {
+            har t mein tasks {
+                item(t)
+            }
+        }
+    }
+}

@@ -43,6 +43,39 @@ from axom.ast_nodes import (
 )
 
 
+METHOD_ALIASES = {
+    "daalo": "add",
+    "hatao": "remove",
+    "saaf": "clear",
+    "shamil": "includes",
+    "jodoText": "join",
+    "ulta": "reverse",
+    "sajaao": "sort",
+}
+
+BUILTIN_ALIASES = {
+    "yaadRakho": "saveData",
+    "yaadLao": "loadData",
+    "bhoolJao": "deleteData",
+    "leJao": "navigate",
+    "uparJao": "scrollToTop",
+    "nakalKaro": "copyText",
+    "lambai": "length",
+    "bada": "upper",
+    "chhota": "lower",
+    "kaato": "trim",
+    "todDo": "split",
+    "badlo": "replace",
+    "kyaHai": "contains",
+    "numberBanao": "toNumber",
+    "textBanao": "toText",
+    "jsonKholo": "jsonParse",
+    "jsonBanao": "jsonStringify",
+    "goloKaro": "round",
+    "ankChuno": "random",
+}
+
+
 class AxomRuntimeError(Exception):
     def __init__(self, message: str, line: int = 0):
         prefix = f"[Line {line}] " if line else ""
@@ -303,30 +336,31 @@ class Interpreter:
                     return ret.value
                 return None
             if isinstance(target, list):
-                if expr.method == "add":
+                method_name = METHOD_ALIASES.get(expr.method, expr.method)
+                if method_name == "add":
                     if len(args) != 1:
-                        raise AxomRuntimeError("list.add(x) expects 1 argument.", expr.line)
+                        raise AxomRuntimeError("list.add(x) / list.daalo(x) expects 1 argument.", expr.line)
                     target.append(args[0])
                     return len(target)
-                if expr.method == "remove":
+                if method_name == "remove":
                     if len(args) != 1:
-                        raise AxomRuntimeError("list.remove(index) expects 1 argument.", expr.line)
+                        raise AxomRuntimeError("list.remove(index) / list.hatao(index) expects 1 argument.", expr.line)
                     try:
                         return target.pop(args[0])
                     except (IndexError, TypeError) as err:
                         raise AxomRuntimeError(f"list.remove error: {err}", expr.line)
-                if expr.method == "clear":
+                if method_name == "clear":
                     target.clear()
                     return None
-                if expr.method == "includes":
+                if method_name == "includes":
                     return args[0] in target
-                if expr.method == "join":
+                if method_name == "join":
                     sep = str(args[0]) if args else ","
                     return sep.join(format_value(x) for x in target)
-                if expr.method == "reverse":
+                if method_name == "reverse":
                     target.reverse()
                     return target
-                if expr.method == "sort":
+                if method_name == "sort":
                     target.sort()
                     return target
             raise AxomRuntimeError(f"Unknown method '.{expr.method}()' on {type(target).__name__}.", expr.line)
@@ -406,50 +440,51 @@ class Interpreter:
             raise AxomRuntimeError(f"Unknown operator '{expr.op}'", expr.line)
 
         if isinstance(expr, CallExpr):
-            builtin_args = [self._eval(a, env) for a in expr.args] if expr.callee in (
+            callee = BUILTIN_ALIASES.get(expr.callee, expr.callee)
+            builtin_args = [self._eval(a, env) for a in expr.args] if callee in (
                 "length", "upper", "lower", "trim", "random", "round",
                 "saveData", "loadData", "deleteData",
                 "split", "replace", "contains", "toNumber", "toText", "jsonParse", "jsonStringify"
             ) else None
-            if expr.callee == "split":
+            if callee == "split":
                 return str(builtin_args[0]).split(str(builtin_args[1]))
-            if expr.callee == "replace":
+            if callee == "replace":
                 return str(builtin_args[0]).replace(str(builtin_args[1]), str(builtin_args[2]))
-            if expr.callee == "contains":
+            if callee == "contains":
                 return builtin_args[1] in builtin_args[0]
-            if expr.callee == "toNumber":
+            if callee == "toNumber":
                 s = str(builtin_args[0]).strip()
                 return float(s) if "." in s else int(s)
-            if expr.callee == "toText":
+            if callee == "toText":
                 return format_value(builtin_args[0])
-            if expr.callee == "jsonParse":
+            if callee == "jsonParse":
                 return _py_json.loads(str(builtin_args[0]))
-            if expr.callee == "jsonStringify":
+            if callee == "jsonStringify":
                 return _py_json.dumps(builtin_args[0])
-            if expr.callee == "saveData":
+            if callee == "saveData":
                 self.storage[str(builtin_args[0])] = builtin_args[1]
                 return builtin_args[1]
-            if expr.callee == "loadData":
+            if callee == "loadData":
                 fallback = builtin_args[1] if len(builtin_args) > 1 else None
                 return self.storage.get(str(builtin_args[0]), fallback)
-            if expr.callee == "deleteData":
+            if callee == "deleteData":
                 self.storage.pop(str(builtin_args[0]), None)
                 return None
-            if expr.callee == "length":
+            if callee == "length":
                 return len(builtin_args[0])
-            if expr.callee == "upper":
+            if callee == "upper":
                 return str(builtin_args[0]).upper()
-            if expr.callee == "lower":
+            if callee == "lower":
                 return str(builtin_args[0]).lower()
-            if expr.callee == "trim":
+            if callee == "trim":
                 return str(builtin_args[0]).strip()
-            if expr.callee == "random":
+            if callee == "random":
                 if len(builtin_args) == 2:
                     return _py_random.randint(int(builtin_args[0]), int(builtin_args[1]))
                 return _py_random.random()
-            if expr.callee == "round":
+            if callee == "round":
                 return round(builtin_args[0])
-            if expr.callee not in self.functions:
+            if callee not in self.functions:
                 raise AxomRuntimeError(f"Undefined function '{expr.callee}'.", expr.line)
             fn = self.functions[expr.callee]
             if len(expr.args) != len(fn.params):

@@ -5,6 +5,7 @@ import json
 import re
 from dataclasses import dataclass, replace
 from typing import Any, Dict, List, Optional, Tuple
+from axom.interpreter import BUILTIN_ALIASES, METHOD_ALIASES
 from axom.ast_nodes import (
     AnimateDecl,
     AssignStmt,
@@ -1339,13 +1340,14 @@ class WebTranspiler:
         if isinstance(expr, MethodCallExpr):
             t = self._emit_js_expr(expr.target)
             args = [self._emit_js_expr(a) for a in expr.args]
-            if expr.method == "add":
+            method_name = METHOD_ALIASES.get(expr.method, expr.method)
+            if method_name == "add":
                 return f"{t}.push({', '.join(args)})"
-            if expr.method == "remove":
+            if method_name == "remove":
                 return f"{t}.splice({args[0]}, 1)"
-            if expr.method == "clear":
+            if method_name == "clear":
                 return f"({t}.length = 0)"
-            return f"{t}.{expr.method}({', '.join(args)})"
+            return f"{t}.{method_name}({', '.join(args)})"
         if isinstance(expr, Identifier):
             return "this" if expr.name == "yeh" else expr.name
         if isinstance(expr, NewExpr):
@@ -1360,49 +1362,50 @@ class WebTranspiler:
             return f"({self._emit_js_expr(expr.left)} {op} {self._emit_js_expr(expr.right)})"
         if isinstance(expr, CallExpr):
             args = [self._emit_js_expr(a) for a in expr.args]
-            if expr.callee == "length":
+            callee = BUILTIN_ALIASES.get(expr.callee, expr.callee)
+            if callee == "length":
                 return f"({args[0]}).length"
-            if expr.callee == "upper":
+            if callee == "upper":
                 return f"String({args[0]}).toUpperCase()"
-            if expr.callee == "lower":
+            if callee == "lower":
                 return f"String({args[0]}).toLowerCase()"
-            if expr.callee == "trim":
+            if callee == "trim":
                 return f"String({args[0]}).trim()"
-            if expr.callee == "random":
+            if callee == "random":
                 if len(args) == 2:
                     return f"(Math.floor(Math.random() * ({args[1]} - {args[0]} + 1)) + {args[0]})"
                 return "Math.random()"
-            if expr.callee == "round":
+            if callee == "round":
                 return f"Math.round({args[0]})"
-            if expr.callee == "saveData":
+            if callee == "saveData":
                 return f"localStorage.setItem(String({args[0]}), JSON.stringify({args[1]}))"
-            if expr.callee == "loadData":
+            if callee == "loadData":
                 fb = args[1] if len(args) > 1 else "null"
                 return (
                     f"((() => {{ try {{ const _v = localStorage.getItem(String({args[0]})); "
                     f"return _v !== null ? JSON.parse(_v) : {fb}; }} catch (_) {{ return {fb}; }} }})())"
                 )
-            if expr.callee == "deleteData":
+            if callee == "deleteData":
                 return f"localStorage.removeItem(String({args[0]}))"
-            if expr.callee == "navigate":
+            if callee == "navigate":
                 return f"(typeof _axomNavigate === 'function' ? _axomNavigate({args[0]}, true) : (location.href = {args[0]}))"
-            if expr.callee == "scrollToTop":
+            if callee == "scrollToTop":
                 return "window.scrollTo({ top: 0, behavior: 'smooth' })"
-            if expr.callee == "copyText":
+            if callee == "copyText":
                 return f"navigator.clipboard?.writeText(String({args[0]}))"
-            if expr.callee == "split":
+            if callee == "split":
                 return f"String({args[0]}).split(String({args[1]}))"
-            if expr.callee == "replace":
+            if callee == "replace":
                 return f"String({args[0]}).replaceAll(String({args[1]}), String({args[2]}))"
-            if expr.callee == "contains":
+            if callee == "contains":
                 return f"({args[0]}).includes({args[1]})"
-            if expr.callee == "toNumber":
+            if callee == "toNumber":
                 return f"Number({args[0]})"
-            if expr.callee == "toText":
+            if callee == "toText":
                 return f"String({args[0]})"
-            if expr.callee == "jsonParse":
+            if callee == "jsonParse":
                 return f"JSON.parse(String({args[0]}))"
-            if expr.callee == "jsonStringify":
+            if callee == "jsonStringify":
                 return f"JSON.stringify({args[0]})"
-            return f"{expr.callee}({', '.join(args)})"
+            return f"{callee}({', '.join(args)})"
         raise TranspileError(f"Unsupported JS expression: {type(expr).__name__}")

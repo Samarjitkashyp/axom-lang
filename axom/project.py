@@ -203,7 +203,7 @@ page Home {{
             input(dost, "Apna naam likho...")
             paragraph("Counter: " + count)
             button("Badhao (+1)") {{
-                onClick {{
+                dabanePar {{
                     count = count + 1
                 }}
             }}
