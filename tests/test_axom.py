@@ -1031,6 +1031,55 @@ class TestAxomLang(unittest.TestCase):
         self.assertIn("window.scrollTo", bundle.js)
         self.assertIn("_axomNavigate", bundle.js)
 
+    def test_js_phase3_try_catch_interpreter(self):
+        code = """
+        koshish {
+            pakdo x = 10 / 0
+            dikhao(x)
+        } pakdo_error err {
+            dikhao("Caught: " + err)
+        }
+        """
+        outputs = []
+        program = Parser(Lexer(code).tokenize()).parse()
+        Interpreter(output_fn=outputs.append).run(program)
+        self.assertEqual(len(outputs), 1)
+        self.assertIn("Caught:", outputs[0])
+        self.assertIn("Division by zero", outputs[0])
+
+    def test_js_phase3_fetch_and_try_catch_web(self):
+        code = """
+        pakdo headingTitle = "Initial"
+        page ApiPage {
+            title = "API"
+            body {
+                heading(headingTitle)
+                button("Load") {
+                    onClick {
+                        koshish {
+                            fetchData("https://example.com/data.json", res) {
+                                headingTitle = res.name
+                            }
+                            postData("https://example.com/save", {"ok": sahi}, out) {
+                                headingTitle = out.status
+                            }
+                        } pakdo_error e {
+                            dikhao(e)
+                        }
+                    }
+                }
+            }
+        }
+        """
+        program = Parser(Lexer(code).tokenize()).parse()
+        bundle = WebTranspiler().transpile(program)
+        self.assertIn("try {", bundle.js)
+        self.assertIn("} catch (e) {", bundle.js)
+        self.assertIn('await fetch("https://example.com/data.json")', bundle.js)
+        self.assertIn("method: 'POST'", bundle.js)
+        self.assertIn("JSON.stringify(({\"ok\": true}))", bundle.js)
+        self.assertIn("const res = await _res.json();", bundle.js)
+
 
 if __name__ == "__main__":
     unittest.main()

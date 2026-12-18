@@ -1,0 +1,46 @@
+// AXOM LANG v0.14 - JS Phase 3 (Live API fetchData/postData & Error Handling koshish/pakdo_error)
+
+pakdo postTitle = "Button dabao aur API se data lao!"
+pakdo apiStatus = "Ready"
+
+page ApiDemo {
+    title = "AXOM Live API & Error Handling"
+
+    style {
+        maxWidth = "720px"
+        margin = "40px auto"
+    }
+
+    body {
+        heading("Live API & Error Handling") {
+            color = "#1d4ed8"
+        }
+        paragraph("Status: " + apiStatus)
+        paragraph("Result: " + postTitle)
+
+        button("API Se Data Lao (GET)") {
+            onClick {
+                apiStatus = "Loading..."
+                fetchData("https://jsonplaceholder.typicode.com/todos/1", data) {
+                    postTitle = data.title
+                    apiStatus = "Loaded!"
+                }
+            }
+        }
+
+        button("Error Test Karo (koshish)") {
+            marginLeft = "8px"
+            background = "#7c3aed"
+            onClick {
+                koshish {
+                    dikhao("Trying risky action...")
+                    postData("https://jsonplaceholder.typicode.com/posts", {"title": "AXOM"}, res) {
+                        apiStatus = "Posted ID: " + res.id
+                    }
+                } pakdo_error err {
+                    apiStatus = "Error aaya: " + err
+                }
+            }
+        }
+    }
+}

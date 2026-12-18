@@ -1,6 +1,8 @@
 """Terminal interpreter for AXOM LANG v0.12 (used by `axom run`)."""
 
+import json as _py_json
 import random as _py_random
+import urllib.request as _py_urllib_req
 from typing import Any, Dict, List, Optional
 from axom.ast_nodes import (
     AnimateDecl,
@@ -9,6 +11,7 @@ from axom.ast_nodes import (
     CallExpr,
     ComponentDecl,
     ExprStmt,
+    FetchStmt,
     ForInStmt,
     FuncDecl,
     GoogleFontDecl,
@@ -30,6 +33,7 @@ from axom.ast_nodes import (
     StyleDecl,
     TimerStmt,
     TokensDecl,
+    TryCatchStmt,
     UnaryOp,
     VarDecl,
     WhileStmt,
@@ -174,6 +178,43 @@ class Interpreter:
                 child_env = Environment(parent=env)
                 for s in stmt.body:
                     self._exec(s, child_env)
+            return
+
+        if isinstance(stmt, TryCatchStmt):
+            try:
+                child_env = Environment(parent=env)
+                for s in stmt.try_body:
+                    self._exec(s, child_env)
+            except AxomRuntimeError as err:
+                catch_env = Environment(parent=env)
+                catch_env.define(stmt.error_var, str(err))
+                for s in stmt.catch_body:
+                    self._exec(s, catch_env)
+            return
+
+        if isinstance(stmt, FetchStmt):
+            url_val = str(self._eval(stmt.url, env))
+            try:
+                if stmt.method == "POST":
+                    payload = self._eval(stmt.body_expr, env) if stmt.body_expr is not None else {}
+                    data_bytes = _py_json.dumps(payload).encode("utf-8")
+                    req = _py_urllib_req.Request(
+                        url_val,
+                        data=data_bytes,
+                        headers={"Content-Type": "application/json"},
+                        method="POST",
+                    )
+                else:
+                    req = _py_urllib_req.Request(url_val, method="GET")
+                with _py_urllib_req.urlopen(req, timeout=10) as resp:
+                    raw = resp.read().decode("utf-8")
+                    parsed = _py_json.loads(raw)
+            except Exception as err:
+                raise AxomRuntimeError(f"Fetch error: {err}", stmt.line)
+            cb_env = Environment(parent=env)
+            cb_env.define(stmt.result_var, parsed)
+            for s in stmt.callback_body:
+                self._exec(s, cb_env)
             return
 
         if isinstance(stmt, ExprStmt):

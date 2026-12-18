@@ -79,6 +79,24 @@ class TimerStmt:
 
 
 @dataclass
+class TryCatchStmt:
+    try_body: List[Any]
+    error_var: str
+    catch_body: List[Any]
+    line: int
+
+
+@dataclass
+class FetchStmt:
+    method: str  # "GET" or "POST"
+    url: Any
+    body_expr: Optional[Any]
+    result_var: str
+    callback_body: List[Any]
+    line: int
+
+
+@dataclass
 class FuncDecl:
     name: str
     params: List[str]

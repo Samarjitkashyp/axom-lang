@@ -17,6 +17,7 @@ from axom.ast_nodes import (
     ComponentCallNode,
     ComponentDecl,
     ExprStmt,
+    FetchStmt,
     ForInStmt,
     FormNode,
     FuncDecl,
@@ -60,6 +61,7 @@ from axom.ast_nodes import (
     TextareaNode,
     TimerStmt,
     TokensDecl,
+    TryCatchStmt,
     UIForInNode,
     UIIfNode,
     UnaryOp,
@@ -1263,6 +1265,32 @@ class WebTranspiler:
             delay = self._emit_js_expr(stmt.delay_ms)
             body = "\n".join(self._emit_js_stmt(s, indent + 2) for s in stmt.body)
             return f"{pad}{js_fn}(() => {{\n{body}\n{pad}  _axomRender();\n{pad}}}, {delay});"
+        if isinstance(stmt, TryCatchStmt):
+            try_s = "\n".join(self._emit_js_stmt(s, indent + 2) for s in stmt.try_body)
+            catch_s = "\n".join(self._emit_js_stmt(s, indent + 2) for s in stmt.catch_body)
+            return f"{pad}try {{\n{try_s}\n{pad}}} catch ({stmt.error_var}) {{\n{catch_s}\n{pad}}}"
+        if isinstance(stmt, FetchStmt):
+            url_js = self._emit_js_expr(stmt.url)
+            if stmt.method == "POST":
+                body_js = self._emit_js_expr(stmt.body_expr) if stmt.body_expr is not None else "{}"
+                fetch_call = (
+                    f"await fetch({url_js}, {{ method: 'POST', "
+                    f"headers: {{ 'Content-Type': 'application/json' }}, "
+                    f"body: JSON.stringify({body_js}) }})"
+                )
+            else:
+                fetch_call = f"await fetch({url_js})"
+            cb_s = "\n".join(self._emit_js_stmt(s, indent + 4) for s in stmt.callback_body)
+            return (
+                f"{pad}(async () => {{\n"
+                f"{pad}  try {{\n"
+                f"{pad}    const _res = {fetch_call};\n"
+                f"{pad}    const {stmt.result_var} = await _res.json();\n"
+                f"{cb_s}\n"
+                f"{pad}    _axomRender();\n"
+                f"{pad}  }} catch (_fetchErr) {{ console.error(_fetchErr); }}\n"
+                f"{pad}}})();"
+            )
         if isinstance(stmt, ExprStmt):
             return f"{pad}{self._emit_js_expr(stmt.expr)};"
         raise TranspileError(f"Unsupported JS statement: {type(stmt).__name__}")

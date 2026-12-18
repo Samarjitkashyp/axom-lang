@@ -14,6 +14,7 @@ from axom.ast_nodes import (
     ComponentCallNode,
     ComponentDecl,
     ExprStmt,
+    FetchStmt,
     ForInStmt,
     FormNode,
     FuncDecl,
@@ -57,6 +58,7 @@ from axom.ast_nodes import (
     TextareaNode,
     TimerStmt,
     TokensDecl,
+    TryCatchStmt,
     UIForInNode,
     UIIfNode,
     UnaryOp,
@@ -186,6 +188,10 @@ class Parser:
             return self._parse_for_in_stmt()
         if tok.kind in ("AFTER_DELAY", "EVERY"):
             return self._parse_timer_stmt()
+        if tok.kind == "KOSHISH":
+            return self._parse_try_catch()
+        if tok.kind in ("FETCH_DATA", "POST_DATA"):
+            return self._parse_fetch_stmt()
         if tok.kind == "DIKHAO":
             return self._parse_print_stmt()
         if tok.kind == "BHEJO":
@@ -276,6 +282,41 @@ class Parser:
         self._expect("RPAREN", f"Expected ')' after {kw.value} delay")
         body = self._parse_block()
         return TimerStmt(kind=kind, delay_ms=delay_ms, body=body, line=kw.line)
+
+    def _parse_try_catch(self) -> TryCatchStmt:
+        kw = self._advance()  # koshish
+        try_body = self._parse_block()
+        self._expect("PAKDO_ERROR", "Expected 'pakdo_error' after 'koshish' block")
+        err_tok = self._expect("IDENT", "Expected error variable name after 'pakdo_error'")
+        catch_body = self._parse_block()
+        return TryCatchStmt(
+            try_body=try_body,
+            error_var=str(err_tok.value),
+            catch_body=catch_body,
+            line=kw.line,
+        )
+
+    def _parse_fetch_stmt(self) -> FetchStmt:
+        kw = self._advance()  # fetchData or postData
+        is_post = kw.kind == "POST_DATA"
+        self._expect("LPAREN", f"Expected '(' after '{kw.value}'")
+        url = self._parse_expression()
+        body_expr = None
+        if is_post:
+            self._expect("COMMA", "Expected ',' after URL in postData(url, data, resultVar)")
+            body_expr = self._parse_expression()
+        self._expect("COMMA", f"Expected ',' before result variable in {kw.value}(...)")
+        res_tok = self._expect("IDENT", f"Expected result variable name in {kw.value}(...)")
+        self._expect("RPAREN", f"Expected ')' after {kw.value} arguments")
+        callback_body = self._parse_block()
+        return FetchStmt(
+            method="POST" if is_post else "GET",
+            url=url,
+            body_expr=body_expr,
+            result_var=str(res_tok.value),
+            callback_body=callback_body,
+            line=kw.line,
+        )
 
     def _parse_print_stmt(self) -> PrintStmt:
         kw = self._advance()  # dikhao
@@ -1492,7 +1533,11 @@ class Parser:
                 self._expect("RBRACKET", "Expected ']' after index")
                 expr = IndexExpr(target=expr, index=idx, line=expr.line)
             elif self._match("DOT"):
-                mem_tok = self._expect("IDENT", "Expected property or method name after '.'")
+                mem_tok = self._current()
+                if mem_tok.kind != "EOF" and isinstance(mem_tok.value, str) and (mem_tok.value.replace("_", "").isalnum()):
+                    self._advance()
+                else:
+                    raise ParseError("Expected property or method name after '.'", mem_tok)
                 if self._match("LPAREN"):
                     args: List[Any] = []
                     if not self._check("RPAREN"):
