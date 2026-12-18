@@ -1,0 +1,75 @@
+pakdo pageTitle = "Axom Phase 2: Lists, Tables & Media"
+pakdo steps = ["Install Axom", "Write .ax file", "Build to dist"]
+pakdo students = ["Aarav", "Diya", "Kabir"]
+
+page Home {
+    title = "Axom Phase 2: Lists, Tables & Media"
+    body {
+        header {
+            heading(pageTitle)
+            paragraph("Demonstrating unordered/ordered lists, dynamic loops, tables, and rich media.")
+        }
+
+        main {
+            section {
+                heading("Unordered List", 2)
+                list {
+                    id = "features-list"
+                    class = "bullet-list"
+                    item("Readable Hinglish syntax")
+                    item("Reactive DOM bindings")
+                    item("Zero-config web bundling")
+                }
+            }
+
+            section {
+                heading("Ordered List with Loop", 2)
+                list("ordered") {
+                    id = "steps-list"
+                    class = "numbered-list"
+                    har step mein steps {
+                        item(step)
+                    }
+                }
+            }
+
+            section {
+                heading("Table with Header & Loop Rows", 2)
+                table {
+                    id = "students-table"
+                    class = "data-table"
+                    row {
+                        headerCell("Student")
+                        headerCell("Status")
+                    }
+                    har student mein students {
+                        row {
+                            cell(student)
+                            cell("Enrolled")
+                        }
+                    }
+                }
+            }
+
+            section {
+                heading("Rich Media", 2)
+                video("https://example.com/sample.mp4") {
+                    id = "intro-video"
+                    class = "media-player"
+                    controls = sahi
+                }
+                lineBreak()
+                audio("https://example.com/sample.mp3") {
+                    id = "intro-audio"
+                    class = "audio-player"
+                    controls = sahi
+                }
+                lineBreak()
+                iframe("https://example.com/docs", "Axom Documentation") {
+                    id = "docs-frame"
+                    class = "embed-frame"
+                }
+            }
+        }
+    }
+}

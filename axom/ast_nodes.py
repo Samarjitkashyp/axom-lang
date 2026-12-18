@@ -1,7 +1,7 @@
 """AST node definitions for AXOM LANG v0.1."""
 
 from dataclasses import dataclass, field
-from typing import Any, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 
 @dataclass
@@ -80,6 +80,8 @@ class ExprStmt:
 class PageNode:
     name: str
     title: Optional[str] = None
+    meta: List[Tuple[str, str]] = field(default_factory=list)
+    favicon: Optional[str] = None
     styles: List[Tuple[str, Any]] = field(default_factory=list)
     body: List[Any] = field(default_factory=list)
     line: int = 0
@@ -90,6 +92,7 @@ class HeadingNode:
     text: Any
     level: int = 1
     styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
     line: int = 0
 
 
@@ -97,6 +100,7 @@ class HeadingNode:
 class ParagraphNode:
     text: Any
     styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
     line: int = 0
 
 
@@ -104,6 +108,86 @@ class ParagraphNode:
 class BoxNode:
     children: List[Any] = field(default_factory=list)
     styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
+    line: int = 0
+
+
+@dataclass
+class SemanticBoxNode:
+    tag: str
+    children: List[Any] = field(default_factory=list)
+    styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
+    line: int = 0
+
+
+@dataclass
+class TextStyleNode:
+    tag: str
+    text: Any
+    styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
+    line: int = 0
+
+
+@dataclass
+class VoidTagNode:
+    tag: str
+    styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
+    line: int = 0
+
+
+@dataclass
+class ListNode:
+    ordered: bool = False
+    children: List[Any] = field(default_factory=list)
+    styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
+    line: int = 0
+
+
+@dataclass
+class ListItemNode:
+    text: Any
+    styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
+    line: int = 0
+
+
+@dataclass
+class TableNode:
+    children: List[Any] = field(default_factory=list)
+    styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
+    line: int = 0
+
+
+@dataclass
+class TableRowNode:
+    children: List[Any] = field(default_factory=list)
+    styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
+    line: int = 0
+
+
+@dataclass
+class TableCellNode:
+    text: Any
+    is_header: bool = False
+    styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
+    line: int = 0
+
+
+@dataclass
+class MediaNode:
+    tag: str
+    src: Any
+    title: Any = None
+    controls: bool = True
+    styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
     line: int = 0
 
 
@@ -112,6 +196,7 @@ class ButtonNode:
     label: Any
     on_click: List[Any] = field(default_factory=list)
     styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
     line: int = 0
 
 
@@ -119,7 +204,69 @@ class ButtonNode:
 class InputNode:
     placeholder: Any
     bind_var: Optional[str] = None
+    input_type: str = "text"
+    on_change: List[Any] = field(default_factory=list)
+    on_key_press: List[Any] = field(default_factory=list)
     styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
+    line: int = 0
+
+
+@dataclass
+class FormNode:
+    children: List[Any] = field(default_factory=list)
+    on_submit: List[Any] = field(default_factory=list)
+    styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
+    line: int = 0
+
+
+@dataclass
+class LabelNode:
+    text: Any
+    styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
+    line: int = 0
+
+
+@dataclass
+class TextareaNode:
+    placeholder: Any
+    bind_var: Optional[str] = None
+    on_change: List[Any] = field(default_factory=list)
+    on_key_press: List[Any] = field(default_factory=list)
+    styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
+    line: int = 0
+
+
+@dataclass
+class SelectNode:
+    bind_var: str
+    options: Any
+    on_change: List[Any] = field(default_factory=list)
+    styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
+    line: int = 0
+
+
+@dataclass
+class CheckboxNode:
+    bind_var: str
+    label: Any
+    on_change: List[Any] = field(default_factory=list)
+    styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
+    line: int = 0
+
+
+@dataclass
+class RadioNode:
+    bind_var: str
+    value: Any
+    label: Any
+    styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
     line: int = 0
 
 
@@ -128,6 +275,7 @@ class ImageNode:
     src: Any
     alt: Any = None
     styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
     line: int = 0
 
 
@@ -136,6 +284,7 @@ class LinkNode:
     label: Any
     href: Any
     styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
     line: int = 0
 
 
@@ -166,6 +315,14 @@ class UIForInNode:
     var_name: str
     iterable: Any
     body: List[Any] = field(default_factory=list)
+    line: int = 0
+
+
+@dataclass
+class UIIfNode:
+    condition: Any
+    then_body: List[Any] = field(default_factory=list)
+    else_body: Optional[List[Any]] = None
     line: int = 0
 
 

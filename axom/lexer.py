@@ -51,6 +51,48 @@ KEYWORDS = {
     "link": "LINK",
     "box": "BOX",
     "onClick": "ON_CLICK",
+    # Semantic containers
+    "header": "HEADER",
+    "footer": "FOOTER",
+    "nav": "NAV",
+    "main": "MAIN",
+    "section": "SECTION",
+    "article": "ARTICLE",
+    "aside": "ASIDE",
+    # Inline & void tags
+    "bold": "BOLD",
+    "italic": "ITALIC",
+    "code": "CODE",
+    "divider": "DIVIDER",
+    "lineBreak": "LINE_BREAK",
+    # Attribute keywords
+    "id": "ID",
+    "class": "CLASS",
+    "target": "TARGET",
+    "level": "LEVEL",
+    # Lists, tables, and media
+    "list": "LIST",
+    "item": "ITEM",
+    "table": "TABLE",
+    "row": "ROW",
+    "headerCell": "HEADER_CELL",
+    "cell": "CELL",
+    "video": "VIDEO",
+    "audio": "AUDIO",
+    "iframe": "IFRAME",
+    # Interactive forms (Phase 3)
+    "form": "FORM",
+    "onSubmit": "ON_SUBMIT",
+    "label": "LABEL",
+    "textarea": "TEXTAREA",
+    "select": "SELECT",
+    "checkbox": "CHECKBOX",
+    "radio": "RADIO",
+    # Phase 4 keywords
+    "meta": "META",
+    "favicon": "FAVICON",
+    "onChange": "ON_CHANGE",
+    "onKeyPress": "ON_KEY_PRESS",
 }
 
 TWO_CHAR_OPS = {

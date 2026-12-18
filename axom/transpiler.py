@@ -2,18 +2,21 @@
 
 import html
 import json
+import re
 from dataclasses import dataclass, replace
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 from axom.ast_nodes import (
     AssignStmt,
     BinaryOp,
     BoxNode,
     ButtonNode,
     CallExpr,
+    CheckboxNode,
     ComponentCallNode,
     ComponentDecl,
     ExprStmt,
     ForInStmt,
+    FormNode,
     FuncDecl,
     HeadingNode,
     Identifier,
@@ -21,18 +24,32 @@ from axom.ast_nodes import (
     ImageNode,
     IndexExpr,
     InputNode,
+    LabelNode,
     LinkNode,
+    ListItemNode,
     ListLiteral,
+    ListNode,
     Literal,
+    MediaNode,
     PageNode,
     ParagraphNode,
     PrintStmt,
     Program,
+    RadioNode,
     ReturnStmt,
     RouteDecl,
+    SelectNode,
+    SemanticBoxNode,
+    TableCellNode,
+    TableNode,
+    TableRowNode,
+    TextStyleNode,
+    TextareaNode,
     UIForInNode,
+    UIIfNode,
     UnaryOp,
     VarDecl,
+    VoidTagNode,
     WhileStmt,
 )
 
@@ -72,15 +89,22 @@ class WebTranspiler:
         self._css_rules: List[str] = []
         self._bindings: List[Tuple[str, str, Any]] = []  # (el_id, attr, expr)
         self._click_handlers: List[Tuple[str, List[Any]]] = []
-        self._input_bindings: List[Tuple[str, str]] = []  # (el_id, var_name)
+        self._submit_handlers: List[Tuple[str, List[Any]]] = []
+        self._change_handlers: List[Tuple[str, List[Any]]] = []
+        self._keypress_handlers: List[Tuple[str, List[Any]]] = []
+        self._input_bindings: List[Tuple[str, str, bool]] = []  # (el_id, var_name, sync_value)
+        self._select_bindings: List[Tuple[str, str, Any]] = []  # (el_id, var_name, options_expr)
+        self._checkbox_bindings: List[Tuple[str, str]] = []  # (el_id, var_name)
+        self._radio_bindings: List[Tuple[str, str, Any]] = []  # (el_id, var_name, value_expr)
         self._loop_blocks: List[Tuple[str, UIForInNode]] = []
+        self._if_blocks: List[Tuple[str, UIIfNode]] = []
         self._components: Dict[str, ComponentDecl] = {}
 
     def _next_id(self, prefix: str = "axom-el") -> str:
         self._id_counter += 1
         return f"{prefix}-{self._id_counter}"
 
-    def transpile(self, program: Program, dev_mode: bool = False) -> WebBundle:
+    def transpile(self, program: Program, dev_mode: bool = False, single_file: bool = False) -> WebBundle:
         pages = [s for s in program.statements if isinstance(s, PageNode)]
         if not pages:
             raise TranspileError("No 'page' block found. Add `page Home { ... }` to build a website.")
@@ -113,6 +137,21 @@ class WebTranspiler:
             "a:hover { text-decoration: underline; }\n"
             "h1 { font-size: 2.25rem; margin-bottom: 12px; }\n"
             "p { font-size: 1.05rem; margin-bottom: 16px; }\n"
+            "ul, ol { margin: 0 0 16px 24px; }\n"
+            "li { margin-bottom: 6px; }\n"
+            "table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }\n"
+            "th, td { border: 1px solid #cbd5e1; padding: 10px 12px; text-align: left; }\n"
+            "th { background: #f1f5f9; font-weight: 600; }\n"
+            "video, iframe { max-width: 100%; border-radius: 8px; display: block; margin-bottom: 12px; }\n"
+            "audio { width: 100%; max-width: 480px; display: block; margin-bottom: 12px; }\n"
+            "iframe { border: 1px solid #cbd5e1; width: 100%; min-height: 360px; }\n"
+            "form { margin: 16px 0; }\n"
+            "label { display: block; font-weight: 500; margin-bottom: 6px; }\n"
+            "textarea, select { font-size: 1rem; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 8px; "
+            "width: 100%; max-width: 360px; margin-bottom: 12px; display: block; font-family: inherit; }\n"
+            "textarea { min-height: 100px; resize: vertical; }\n"
+            ".axom-check { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; cursor: pointer; font-weight: 400; }\n"
+            ".axom-check input { width: auto; max-width: none; margin-bottom: 0; display: inline-block; }\n"
             ".axom-box { margin: 16px 0; }"
         )
 
@@ -131,28 +170,24 @@ class WebTranspiler:
                 disp = "block" if idx == 0 else "none"
                 body_sections.append(f'  <section id="{sec_id}" class="axom-page" style="display:{disp};">\n{inner}\n  </section>')
             body_html = "\n".join(body_sections)
-            page_title = html.escape(pages_by_name[routes[0].page_name].title or routes[0].page_name)
+            head_page = pages_by_name[routes[0].page_name]
+            page_title = html.escape(head_page.title or routes[0].page_name)
         else:
             page = pages[0]
             if page.styles:
                 self._css_rules.append(self._build_css_rule("body", page.styles))
             body_html = "\n".join(self._render_ui_node(node, indent=2) for node in page.body)
+            head_page = page
             page_title = html.escape(page.title or page.name)
-        html_output = (
-            "<!DOCTYPE html>\n"
-            '<html lang="en">\n'
-            "<head>\n"
-            '  <meta charset="UTF-8" />\n'
-            '  <meta name="viewport" content="width=device-width, initial-scale=1.0" />\n'
-            f"  <title>{page_title}</title>\n"
-            '  <link rel="stylesheet" href="style.css" />\n'
-            "</head>\n"
-            "<body>\n"
-            f"{body_html}\n"
-            '  <script src="app.js"></script>\n'
-            "</body>\n"
-            "</html>\n"
-        )
+
+        head_extra_lines = []
+        for meta_name, meta_content in getattr(head_page, "meta", []):
+            head_extra_lines.append(
+                f'  <meta name="{html.escape(meta_name)}" content="{html.escape(meta_content)}" />'
+            )
+        if getattr(head_page, "favicon", None):
+            head_extra_lines.append(f'  <link rel="icon" href="{html.escape(head_page.favicon)}" />')
+        head_extra_html = ("\n" + "\n".join(head_extra_lines)) if head_extra_lines else ""
 
         js_lines = ["// Generated by AXOM LANG"]
         for stmt in logic_stmts:
@@ -163,36 +198,134 @@ class WebTranspiler:
         declared_el_vars = set()
         for el_id, attr, expr in self._bindings:
             js_expr = self._emit_js_expr(expr)
-            var = f"_el_{el_id.replace('-', '_')}"
+            var = f"_el_{self._safe_js_ident(el_id)}"
             if var not in declared_el_vars:
-                js_lines.append(f'  const {var} = document.getElementById("{el_id}");')
+                js_lines.append(f"  const {var} = document.getElementById({json.dumps(el_id)});")
                 declared_el_vars.add(var)
             js_lines.append(f"  if ({var}) {var}.{attr} = {js_expr};")
 
-        for el_id, var_name in self._input_bindings:
-            var = f"_inp_{el_id.replace('-', '_')}"
-            js_lines.append(f'  const {var} = document.getElementById("{el_id}");')
+        for el_id, var_name, sync_value in self._input_bindings:
+            if not sync_value:
+                continue
+            var = f"_inp_{self._safe_js_ident(el_id)}"
+            js_lines.append(f"  const {var} = document.getElementById({json.dumps(el_id)});")
             js_lines.append(f"  if ({var} && {var}.value !== String({var_name})) {var}.value = {var_name};")
+
+        for el_id, var_name, options_expr in self._select_bindings:
+            var = f"_sel_{self._safe_js_ident(el_id)}"
+            opts_js = self._emit_js_expr(options_expr)
+            js_lines.append(f"  const {var} = document.getElementById({json.dumps(el_id)});")
+            js_lines.append(f"  if ({var}) {{")
+            js_lines.append(f"    const _opts = {opts_js};")
+            js_lines.append(f"    const _sig = JSON.stringify(_opts);")
+            js_lines.append(f"    if ({var}.dataset.axomOpts !== _sig) {{")
+            js_lines.append(f"      {var}.dataset.axomOpts = _sig;")
+            js_lines.append(f'      {var}.innerHTML = "";')
+            js_lines.append(f"      for (const _opt of _opts) {{")
+            js_lines.append(f'        const _o = document.createElement("option");')
+            js_lines.append(f"        _o.value = String(_opt);")
+            js_lines.append(f"        _o.textContent = String(_opt);")
+            js_lines.append(f"        {var}.appendChild(_o);")
+            js_lines.append(f"      }}")
+            js_lines.append(f"    }}")
+            js_lines.append(f"    if ({var}.value !== String({var_name})) {var}.value = String({var_name});")
+            js_lines.append(f"  }}")
+
+        for el_id, var_name in self._checkbox_bindings:
+            var = f"_chk_{self._safe_js_ident(el_id)}"
+            js_lines.append(f"  const {var} = document.getElementById({json.dumps(el_id)});")
+            js_lines.append(f"  if ({var}) {var}.checked = Boolean({var_name});")
+
+        for el_id, var_name, value_expr in self._radio_bindings:
+            var = f"_rad_{self._safe_js_ident(el_id)}"
+            val_js = self._emit_js_expr(value_expr)
+            js_lines.append(f"  const {var} = document.getElementById({json.dumps(el_id)});")
+            js_lines.append(f"  if ({var}) {var}.checked = ({var_name} === {val_js});")
 
         for loop_id, loop_node in self._loop_blocks:
             js_lines.append(self._emit_loop_render_js(loop_id, loop_node))
+
+        for if_id, if_node in self._if_blocks:
+            cond_js = self._emit_js_expr(if_node.condition)
+            c_var = f"_if_{self._safe_js_ident(if_id)}"
+            then_var = f"{c_var}_then"
+            js_lines.append(f"  const {c_var} = Boolean({cond_js});")
+            js_lines.append(f"  const {then_var} = document.getElementById({json.dumps(f'{if_id}-then')});")
+            js_lines.append(f"  if ({then_var}) {then_var}.style.display = {c_var} ? 'block' : 'none';")
+            if if_node.else_body is not None:
+                else_var = f"{c_var}_else"
+                js_lines.append(f"  const {else_var} = document.getElementById({json.dumps(f'{if_id}-else')});")
+                js_lines.append(f"  if ({else_var}) {else_var}.style.display = {c_var} ? 'none' : 'block';")
         js_lines.append("}")
 
-        for el_id, var_name in self._input_bindings:
+        for el_id, var_name, _ in self._input_bindings:
             js_lines.append(
-                f'document.getElementById("{el_id}")?.addEventListener("input", (e) => {{ '
+                f"document.getElementById({json.dumps(el_id)})?.addEventListener(\"input\", (e) => {{ "
                 f"{var_name} = e.target.value; _axomRender(); }});"
             )
 
+        for el_id, var_name, _ in self._select_bindings:
+            js_lines.append(
+                f"document.getElementById({json.dumps(el_id)})?.addEventListener(\"change\", (e) => {{ "
+                f"{var_name} = e.target.value; _axomRender(); }});"
+            )
+
+        for el_id, var_name in self._checkbox_bindings:
+            js_lines.append(
+                f"document.getElementById({json.dumps(el_id)})?.addEventListener(\"change\", (e) => {{ "
+                f"{var_name} = e.target.checked; _axomRender(); }});"
+            )
+
+        for el_id, var_name, value_expr in self._radio_bindings:
+            val_js = self._emit_js_expr(value_expr)
+            js_lines.append(
+                f"document.getElementById({json.dumps(el_id)})?.addEventListener(\"change\", (e) => {{ "
+                f"if (e.target.checked) {{ {var_name} = {val_js}; _axomRender(); }} }});"
+            )
+
         for el_id, stmts in self._click_handlers:
-            fn_name = f"_onClick_{el_id.replace('-', '_')}"
+            fn_name = f"_onClick_{self._safe_js_ident(el_id)}"
             js_lines.append(f"\nfunction {fn_name}() {{")
             for s in stmts:
                 js_lines.append(self._emit_js_stmt(s, indent=2))
             js_lines.append("  _axomRender();")
             js_lines.append("}")
             js_lines.append(
-                f'document.getElementById("{el_id}")?.addEventListener("click", {fn_name});'
+                f"document.getElementById({json.dumps(el_id)})?.addEventListener(\"click\", {fn_name});"
+            )
+
+        for el_id, stmts in self._submit_handlers:
+            fn_name = f"_onSubmit_{self._safe_js_ident(el_id)}"
+            js_lines.append(f"\nfunction {fn_name}(e) {{")
+            js_lines.append("  e.preventDefault();")
+            for s in stmts:
+                js_lines.append(self._emit_js_stmt(s, indent=2))
+            js_lines.append("  _axomRender();")
+            js_lines.append("}")
+            js_lines.append(
+                f"document.getElementById({json.dumps(el_id)})?.addEventListener(\"submit\", {fn_name});"
+            )
+
+        for el_id, stmts in self._change_handlers:
+            fn_name = f"_onChange_{self._safe_js_ident(el_id)}"
+            js_lines.append(f"\nfunction {fn_name}() {{")
+            for s in stmts:
+                js_lines.append(self._emit_js_stmt(s, indent=2))
+            js_lines.append("  _axomRender();")
+            js_lines.append("}")
+            js_lines.append(
+                f"document.getElementById({json.dumps(el_id)})?.addEventListener(\"change\", {fn_name});"
+            )
+
+        for el_id, stmts in self._keypress_handlers:
+            fn_name = f"_onKeyPress_{self._safe_js_ident(el_id)}"
+            js_lines.append(f"\nfunction {fn_name}(e) {{")
+            for s in stmts:
+                js_lines.append(self._emit_js_stmt(s, indent=2))
+            js_lines.append("  _axomRender();")
+            js_lines.append("}")
+            js_lines.append(
+                f"document.getElementById({json.dumps(el_id)})?.addEventListener(\"keypress\", {fn_name});"
             )
 
         js_lines.append("\n_axomRender();")
@@ -243,13 +376,40 @@ class WebTranspiler:
                 "}, 800);"
             )
 
-        return WebBundle(
-            html=html_output,
-            css="\n\n".join(self._css_rules) + "\n",
-            js="\n".join(js_lines) + "\n",
+        css_output = "\n\n".join(self._css_rules) + "\n"
+        js_output = "\n".join(js_lines) + "\n"
+
+        if single_file:
+            style_block = f"  <style>\n{css_output.rstrip()}\n  </style>"
+            script_block = f"  <script>\n{js_output.rstrip()}\n  </script>"
+        else:
+            style_block = '  <link rel="stylesheet" href="style.css" />'
+            script_block = '  <script src="app.js"></script>'
+
+        html_output = (
+            "<!DOCTYPE html>\n"
+            '<html lang="en">\n'
+            "<head>\n"
+            '  <meta charset="UTF-8" />\n'
+            '  <meta name="viewport" content="width=device-width, initial-scale=1.0" />\n'
+            f"  <title>{page_title}</title>"
+            f"{head_extra_html}\n"
+            f"{style_block}\n"
+            "</head>\n"
+            "<body>\n"
+            f"{body_html}\n"
+            f"{script_block}\n"
+            "</body>\n"
+            "</html>\n"
         )
 
-    def _render_ui_node(self, node: Any, indent: int = 2) -> str:
+        return WebBundle(
+            html=html_output,
+            css=css_output,
+            js=js_output,
+        )
+
+    def _render_ui_node(self, node: Any, indent: int = 2, in_form: bool = False) -> str:
         pad = " " * indent
 
         if isinstance(node, ComponentCallNode):
@@ -262,68 +422,280 @@ class WebTranspiler:
                 )
             env_map = dict(zip(comp.params, node.args))
             expanded = [self._substitute_ui(child, env_map) for child in comp.body]
-            return "\n".join(self._render_ui_node(c, indent) for c in expanded)
+            return "\n".join(self._render_ui_node(c, indent, in_form=in_form) for c in expanded)
 
         if isinstance(node, HeadingNode):
-            el_id = self._next_id("heading")
+            el_id = self._resolve_id(node.attrs, "heading")
+            level = node.level if isinstance(getattr(node, "level", 1), int) else 1
+            level = max(1, min(6, level))
             self._bindings.append((el_id, "textContent", node.text))
             if node.styles:
                 self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
-            return f'{pad}<h1 id="{el_id}">{html.escape(self._static_preview(node.text))}</h1>'
+            attr_str = self._format_attrs(el_id, node.attrs)
+            return f"{pad}<h{level} {attr_str}>{html.escape(self._static_preview(node.text))}</h{level}>"
 
         if isinstance(node, ParagraphNode):
-            el_id = self._next_id("para")
+            el_id = self._resolve_id(node.attrs, "para")
             self._bindings.append((el_id, "textContent", node.text))
             if node.styles:
                 self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
-            return f'{pad}<p id="{el_id}">{html.escape(self._static_preview(node.text))}</p>'
+            attr_str = self._format_attrs(el_id, node.attrs)
+            return f"{pad}<p {attr_str}>{html.escape(self._static_preview(node.text))}</p>"
+
+        if isinstance(node, TextStyleNode):
+            el_id = self._resolve_id(node.attrs, node.tag)
+            self._bindings.append((el_id, "textContent", node.text))
+            if node.styles:
+                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
+            attr_str = self._format_attrs(el_id, node.attrs)
+            return f"{pad}<{node.tag} {attr_str}>{html.escape(self._static_preview(node.text))}</{node.tag}>"
+
+        if isinstance(node, VoidTagNode):
+            el_id = self._resolve_id(node.attrs, node.tag)
+            if node.styles:
+                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
+            attr_str = self._format_attrs(el_id, node.attrs)
+            return f"{pad}<{node.tag} {attr_str} />"
 
         if isinstance(node, ButtonNode):
-            el_id = self._next_id("btn")
+            el_id = self._resolve_id(node.attrs, "btn")
             self._bindings.append((el_id, "textContent", node.label))
             if node.styles:
                 self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
             if node.on_click:
                 self._click_handlers.append((el_id, node.on_click))
-            return f'{pad}<button id="{el_id}" type="button">{html.escape(self._static_preview(node.label))}</button>'
+            btn_type = "submit" if (in_form and not node.on_click) else "button"
+            attr_str = self._format_attrs(el_id, node.attrs)
+            return f'{pad}<button {attr_str} type="{btn_type}">{html.escape(self._static_preview(node.label))}</button>'
 
         if isinstance(node, InputNode):
-            el_id = self._next_id("input")
+            el_id = self._resolve_id(node.attrs, "input")
+            input_type = getattr(node, "input_type", "text") or "text"
             if node.styles:
                 self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
             if node.bind_var:
-                self._input_bindings.append((el_id, node.bind_var))
+                self._input_bindings.append((el_id, node.bind_var, input_type != "file"))
+            if getattr(node, "on_change", None):
+                self._change_handlers.append((el_id, node.on_change))
+            if getattr(node, "on_key_press", None):
+                self._keypress_handlers.append((el_id, node.on_key_press))
             placeholder = html.escape(self._static_preview(node.placeholder))
-            return f'{pad}<input id="{el_id}" type="text" placeholder="{placeholder}" />'
+            attr_str = self._format_attrs(el_id, node.attrs)
+            return f'{pad}<input {attr_str} type="{html.escape(input_type)}" placeholder="{placeholder}" />'
+
+        if isinstance(node, FormNode):
+            el_id = self._resolve_id(node.attrs, "form")
+            if node.styles:
+                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
+            if node.on_submit:
+                self._submit_handlers.append((el_id, node.on_submit))
+            attr_str = self._format_attrs(el_id, node.attrs)
+            inner = "\n".join(self._render_ui_node(c, indent + 2, in_form=True) for c in node.children)
+            if inner:
+                return f"{pad}<form {attr_str}>\n{inner}\n{pad}</form>"
+            return f"{pad}<form {attr_str}></form>"
+
+        if isinstance(node, LabelNode):
+            el_id = self._resolve_id(node.attrs, "label")
+            self._bindings.append((el_id, "textContent", node.text))
+            if node.styles:
+                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
+            attr_str = self._format_attrs(el_id, node.attrs)
+            return f"{pad}<label {attr_str}>{html.escape(self._static_preview(node.text))}</label>"
+
+        if isinstance(node, TextareaNode):
+            el_id = self._resolve_id(node.attrs, "textarea")
+            if node.styles:
+                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
+            if node.bind_var:
+                self._input_bindings.append((el_id, node.bind_var, True))
+            if getattr(node, "on_change", None):
+                self._change_handlers.append((el_id, node.on_change))
+            if getattr(node, "on_key_press", None):
+                self._keypress_handlers.append((el_id, node.on_key_press))
+            placeholder = html.escape(self._static_preview(node.placeholder))
+            attr_str = self._format_attrs(el_id, node.attrs)
+            return f'{pad}<textarea {attr_str} placeholder="{placeholder}"></textarea>'
+
+        if isinstance(node, SelectNode):
+            el_id = self._resolve_id(node.attrs, "select")
+            if node.styles:
+                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
+            self._select_bindings.append((el_id, node.bind_var, node.options))
+            if getattr(node, "on_change", None):
+                self._change_handlers.append((el_id, node.on_change))
+            attr_str = self._format_attrs(el_id, node.attrs)
+            return f"{pad}<select {attr_str}></select>"
+
+        if isinstance(node, CheckboxNode):
+            el_id = self._resolve_id(node.attrs, "checkbox")
+            label_id = f"{el_id}-label"
+            self._bindings.append((label_id, "textContent", node.label))
+            if node.styles:
+                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
+            self._checkbox_bindings.append((el_id, node.bind_var))
+            if getattr(node, "on_change", None):
+                self._change_handlers.append((el_id, node.on_change))
+            attr_str = self._format_attrs(el_id, node.attrs)
+            preview = html.escape(self._static_preview(node.label))
+            return (
+                f'{pad}<label class="axom-check">'
+                f'<input {attr_str} type="checkbox" /> '
+                f'<span id="{html.escape(label_id)}">{preview}</span>'
+                f"</label>"
+            )
+
+        if isinstance(node, RadioNode):
+            el_id = self._resolve_id(node.attrs, "radio")
+            label_id = f"{el_id}-label"
+            self._bindings.append((label_id, "textContent", node.label))
+            if node.styles:
+                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
+            self._radio_bindings.append((el_id, node.bind_var, node.value))
+            attr_str = self._format_attrs(el_id, node.attrs)
+            preview = html.escape(self._static_preview(node.label))
+            return (
+                f'{pad}<label class="axom-check">'
+                f'<input {attr_str} type="radio" name="{html.escape(node.bind_var)}" /> '
+                f'<span id="{html.escape(label_id)}">{preview}</span>'
+                f"</label>"
+            )
 
         if isinstance(node, ImageNode):
-            el_id = self._next_id("img")
+            el_id = self._resolve_id(node.attrs, "img")
             self._bindings.append((el_id, "src", node.src))
             if node.alt is not None:
                 self._bindings.append((el_id, "alt", node.alt))
             if node.styles:
                 self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
-            return f'{pad}<img id="{el_id}" src="{html.escape(self._static_preview(node.src))}" alt="" />'
+            attr_str = self._format_attrs(el_id, node.attrs)
+            return f'{pad}<img {attr_str} src="{html.escape(self._static_preview(node.src))}" alt="" />'
 
         if isinstance(node, LinkNode):
-            el_id = self._next_id("link")
+            el_id = self._resolve_id(node.attrs, "link")
             self._bindings.append((el_id, "textContent", node.label))
             self._bindings.append((el_id, "href", node.href))
             if node.styles:
                 self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
-            return f'{pad}<a id="{el_id}" href="#">{html.escape(self._static_preview(node.label))}</a>'
+            attr_str = self._format_attrs(el_id, node.attrs)
+            return f'{pad}<a {attr_str} href="#">{html.escape(self._static_preview(node.label))}</a>'
 
         if isinstance(node, BoxNode):
-            el_id = self._next_id("box")
+            el_id = self._resolve_id(node.attrs, "box")
             if node.styles:
                 self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
+            attr_str = self._format_attrs(el_id, node.attrs, default_class="axom-box")
+            inner = "\n".join(self._render_ui_node(c, indent + 2, in_form=in_form) for c in node.children)
+            if inner:
+                return f"{pad}<div {attr_str}>\n{inner}\n{pad}</div>"
+            return f"{pad}<div {attr_str}></div>"
+
+        if isinstance(node, SemanticBoxNode):
+            el_id = self._resolve_id(node.attrs, node.tag)
+            if node.styles:
+                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
+            attr_str = self._format_attrs(el_id, node.attrs)
+            inner = "\n".join(self._render_ui_node(c, indent + 2, in_form=in_form) for c in node.children)
+            if inner:
+                return f"{pad}<{node.tag} {attr_str}>\n{inner}\n{pad}</{node.tag}>"
+            return f"{pad}<{node.tag} {attr_str}></{node.tag}>"
+
+        if isinstance(node, ListNode):
+            tag = "ol" if node.ordered else "ul"
+            el_id = self._resolve_id(node.attrs, tag)
+            if node.styles:
+                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
+            attr_str = self._format_attrs(el_id, node.attrs)
             inner = "\n".join(self._render_ui_node(c, indent + 2) for c in node.children)
-            return f'{pad}<div id="{el_id}" class="axom-box">\n{inner}\n{pad}</div>'
+            if inner:
+                return f"{pad}<{tag} {attr_str}>\n{inner}\n{pad}</{tag}>"
+            return f"{pad}<{tag} {attr_str}></{tag}>"
+
+        if isinstance(node, ListItemNode):
+            el_id = self._resolve_id(node.attrs, "item")
+            self._bindings.append((el_id, "textContent", node.text))
+            if node.styles:
+                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
+            attr_str = self._format_attrs(el_id, node.attrs)
+            return f"{pad}<li {attr_str}>{html.escape(self._static_preview(node.text))}</li>"
+
+        if isinstance(node, TableNode):
+            el_id = self._resolve_id(node.attrs, "table")
+            if node.styles:
+                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
+            attr_str = self._format_attrs(el_id, node.attrs)
+            rendered_children = []
+            for c in node.children:
+                if isinstance(c, UIForInNode):
+                    loop_id = self._next_id("loop")
+                    self._loop_blocks.append((loop_id, c))
+                    rendered_children.append(f'{" " * (indent + 2)}<tbody id="{loop_id}" class="axom-loop"></tbody>')
+                else:
+                    rendered_children.append(self._render_ui_node(c, indent + 2))
+            inner = "\n".join(rendered_children)
+            if inner:
+                return f"{pad}<table {attr_str}>\n{inner}\n{pad}</table>"
+            return f"{pad}<table {attr_str}></table>"
+
+        if isinstance(node, TableRowNode):
+            el_id = self._resolve_id(node.attrs, "row")
+            if node.styles:
+                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
+            attr_str = self._format_attrs(el_id, node.attrs)
+            inner = "\n".join(self._render_ui_node(c, indent + 2) for c in node.children)
+            if inner:
+                return f"{pad}<tr {attr_str}>\n{inner}\n{pad}</tr>"
+            return f"{pad}<tr {attr_str}></tr>"
+
+        if isinstance(node, TableCellNode):
+            tag = "th" if node.is_header else "td"
+            el_id = self._resolve_id(node.attrs, tag)
+            self._bindings.append((el_id, "textContent", node.text))
+            if node.styles:
+                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
+            attr_str = self._format_attrs(el_id, node.attrs)
+            return f"{pad}<{tag} {attr_str}>{html.escape(self._static_preview(node.text))}</{tag}>"
+
+        if isinstance(node, MediaNode):
+            el_id = self._resolve_id(node.attrs, node.tag)
+            self._bindings.append((el_id, "src", node.src))
+            if node.styles:
+                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
+            attr_str = self._format_attrs(el_id, node.attrs)
+            src_preview = html.escape(self._static_preview(node.src))
+            if node.tag in ("video", "audio"):
+                controls_attr = " controls" if node.controls else ""
+                return f'{pad}<{node.tag} {attr_str} src="{src_preview}"{controls_attr}></{node.tag}>'
+            if node.tag == "iframe":
+                if node.title is not None:
+                    self._bindings.append((el_id, "title", node.title))
+                title_preview = html.escape(self._static_preview(node.title)) if node.title is not None else ""
+                return f'{pad}<iframe {attr_str} src="{src_preview}" title="{title_preview}"></iframe>'
+            raise TranspileError(f"Unsupported media tag: {node.tag}")
 
         if isinstance(node, UIForInNode):
             loop_id = self._next_id("loop")
             self._loop_blocks.append((loop_id, node))
             return f'{pad}<div id="{loop_id}" class="axom-loop"></div>'
+
+        if isinstance(node, UIIfNode):
+            if_id = self._next_id("if")
+            self._if_blocks.append((if_id, node))
+            then_inner = "\n".join(self._render_ui_node(c, indent + 2, in_form=in_form) for c in node.then_body)
+            then_html = (
+                f'{pad}<div id="{if_id}-then" class="axom-if-then" style="display:none;">\n{then_inner}\n{pad}</div>'
+                if then_inner
+                else f'{pad}<div id="{if_id}-then" class="axom-if-then" style="display:none;"></div>'
+            )
+            if node.else_body is not None:
+                else_inner = "\n".join(self._render_ui_node(c, indent + 2, in_form=in_form) for c in node.else_body)
+                else_html = (
+                    f'{pad}<div id="{if_id}-else" class="axom-if-else" style="display:none;">\n{else_inner}\n{pad}</div>'
+                    if else_inner
+                    else f'{pad}<div id="{if_id}-else" class="axom-if-else" style="display:none;"></div>'
+                )
+                return f"{then_html}\n{else_html}"
+            return then_html
 
         raise TranspileError(f"Unsupported UI node: {type(node).__name__}")
 
@@ -343,8 +715,10 @@ class WebTranspiler:
 
     def _emit_loop_child_js(self, child: Any, parent_var: str, var_name: str) -> List[str]:
         if isinstance(child, HeadingNode):
+            level = child.level if isinstance(getattr(child, "level", 1), int) else 1
+            level = max(1, min(6, level))
             return [
-                f'      const {var_name} = document.createElement("h1");',
+                f'      const {var_name} = document.createElement("h{level}");',
                 f"      {var_name}.textContent = {self._emit_js_expr(child.text)};",
                 f"      {parent_var}.appendChild({var_name});",
             ]
@@ -352,6 +726,17 @@ class WebTranspiler:
             return [
                 f'      const {var_name} = document.createElement("p");',
                 f"      {var_name}.textContent = {self._emit_js_expr(child.text)};",
+                f"      {parent_var}.appendChild({var_name});",
+            ]
+        if isinstance(child, TextStyleNode):
+            return [
+                f'      const {var_name} = document.createElement("{child.tag}");',
+                f"      {var_name}.textContent = {self._emit_js_expr(child.text)};",
+                f"      {parent_var}.appendChild({var_name});",
+            ]
+        if isinstance(child, VoidTagNode):
+            return [
+                f'      const {var_name} = document.createElement("{child.tag}");',
                 f"      {parent_var}.appendChild({var_name});",
             ]
         if isinstance(child, LinkNode):
@@ -370,12 +755,39 @@ class WebTranspiler:
                 out.extend(self._emit_loop_child_js(sub, var_name, f"{var_name}_{i}"))
             out.append(f"      {parent_var}.appendChild({var_name});")
             return out
+        if isinstance(child, SemanticBoxNode):
+            out = [f'      const {var_name} = document.createElement("{child.tag}");']
+            for i, sub in enumerate(child.children):
+                out.extend(self._emit_loop_child_js(sub, var_name, f"{var_name}_{i}"))
+            out.append(f"      {parent_var}.appendChild({var_name});")
+            return out
+        if isinstance(child, ListItemNode):
+            return [
+                f'      const {var_name} = document.createElement("li");',
+                f"      {var_name}.textContent = {self._emit_js_expr(child.text)};",
+                f"      {parent_var}.appendChild({var_name});",
+            ]
+        if isinstance(child, TableRowNode):
+            out = [f'      const {var_name} = document.createElement("tr");']
+            for i, sub in enumerate(child.children):
+                out.extend(self._emit_loop_child_js(sub, var_name, f"{var_name}_{i}"))
+            out.append(f"      {parent_var}.appendChild({var_name});")
+            return out
+        if isinstance(child, TableCellNode):
+            tag = "th" if child.is_header else "td"
+            return [
+                f'      const {var_name} = document.createElement("{tag}");',
+                f"      {var_name}.textContent = {self._emit_js_expr(child.text)};",
+                f"      {parent_var}.appendChild({var_name});",
+            ]
         raise TranspileError(f"Unsupported element inside 'har ... mein' UI loop: {type(child).__name__}")
 
     def _substitute_ui(self, node: Any, env: Dict[str, Any]) -> Any:
         if isinstance(node, HeadingNode):
             return replace(node, text=self._substitute_expr(node.text, env))
         if isinstance(node, ParagraphNode):
+            return replace(node, text=self._substitute_expr(node.text, env))
+        if isinstance(node, TextStyleNode):
             return replace(node, text=self._substitute_expr(node.text, env))
         if isinstance(node, ButtonNode):
             return replace(node, label=self._substitute_expr(node.label, env))
@@ -393,6 +805,53 @@ class WebTranspiler:
             )
         if isinstance(node, BoxNode):
             return replace(node, children=[self._substitute_ui(c, env) for c in node.children])
+        if isinstance(node, SemanticBoxNode):
+            return replace(node, children=[self._substitute_ui(c, env) for c in node.children])
+        if isinstance(node, ListNode):
+            return replace(node, children=[self._substitute_ui(c, env) for c in node.children])
+        if isinstance(node, ListItemNode):
+            return replace(node, text=self._substitute_expr(node.text, env))
+        if isinstance(node, TableNode):
+            return replace(node, children=[self._substitute_ui(c, env) for c in node.children])
+        if isinstance(node, TableRowNode):
+            return replace(node, children=[self._substitute_ui(c, env) for c in node.children])
+        if isinstance(node, TableCellNode):
+            return replace(node, text=self._substitute_expr(node.text, env))
+        if isinstance(node, MediaNode):
+            return replace(
+                node,
+                src=self._substitute_expr(node.src, env),
+                title=self._substitute_expr(node.title, env) if node.title is not None else None,
+            )
+        if isinstance(node, FormNode):
+            return replace(node, children=[self._substitute_ui(c, env) for c in node.children])
+        if isinstance(node, LabelNode):
+            return replace(node, text=self._substitute_expr(node.text, env))
+        if isinstance(node, InputNode):
+            return replace(node, placeholder=self._substitute_expr(node.placeholder, env))
+        if isinstance(node, TextareaNode):
+            return replace(node, placeholder=self._substitute_expr(node.placeholder, env))
+        if isinstance(node, SelectNode):
+            return replace(node, options=self._substitute_expr(node.options, env))
+        if isinstance(node, CheckboxNode):
+            return replace(node, label=self._substitute_expr(node.label, env))
+        if isinstance(node, RadioNode):
+            return replace(
+                node,
+                value=self._substitute_expr(node.value, env),
+                label=self._substitute_expr(node.label, env),
+            )
+        if isinstance(node, UIIfNode):
+            return replace(
+                node,
+                condition=self._substitute_expr(node.condition, env),
+                then_body=[self._substitute_ui(c, env) for c in node.then_body],
+                else_body=(
+                    [self._substitute_ui(c, env) for c in node.else_body]
+                    if node.else_body is not None
+                    else None
+                ),
+            )
         return node
 
     def _substitute_expr(self, expr: Any, env: Dict[str, Any]) -> Any:
@@ -413,6 +872,39 @@ class WebTranspiler:
                 index=self._substitute_expr(expr.index, env),
             )
         return expr
+
+    def _safe_js_ident(self, raw: str) -> str:
+        return re.sub(r"[^a-zA-Z0-9_]", "_", raw)
+
+    def _attr_value(self, attrs: Optional[Dict[str, Any]], key: str) -> str:
+        if not attrs:
+            return ""
+        val = attrs.get(key)
+        if isinstance(val, Literal):
+            return "" if val.value is None else str(val.value)
+        if isinstance(val, str):
+            return val
+        return ""
+
+    def _resolve_id(self, attrs: Optional[Dict[str, Any]], prefix: str) -> str:
+        custom_id = self._attr_value(attrs, "id")
+        return custom_id if custom_id else self._next_id(prefix)
+
+    def _format_attrs(
+        self,
+        el_id: str,
+        attrs: Optional[Dict[str, Any]],
+        default_class: str = "",
+    ) -> str:
+        parts = [f'id="{html.escape(el_id)}"']
+        custom_cls = self._attr_value(attrs, "class")
+        cls = f"{default_class} {custom_cls}".strip() if default_class else custom_cls
+        if cls:
+            parts.append(f'class="{html.escape(cls)}"')
+        target = self._attr_value(attrs, "target")
+        if target:
+            parts.append(f'target="{html.escape(target)}"')
+        return " ".join(parts)
 
     def _static_preview(self, expr: Any) -> str:
         if isinstance(expr, Literal) and isinstance(expr.value, str):

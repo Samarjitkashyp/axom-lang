@@ -1,6 +1,6 @@
 """Recursive descent parser for AXOM LANG v0.1."""
 
-from typing import Any, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 from axom.lexer import Token
 from axom.ast_nodes import (
     AssignStmt,
@@ -8,10 +8,12 @@ from axom.ast_nodes import (
     BoxNode,
     ButtonNode,
     CallExpr,
+    CheckboxNode,
     ComponentCallNode,
     ComponentDecl,
     ExprStmt,
     ForInStmt,
+    FormNode,
     FuncDecl,
     HeadingNode,
     Identifier,
@@ -19,19 +21,54 @@ from axom.ast_nodes import (
     ImageNode,
     IndexExpr,
     InputNode,
+    LabelNode,
     LinkNode,
+    ListItemNode,
     ListLiteral,
+    ListNode,
     Literal,
+    MediaNode,
     PageNode,
     ParagraphNode,
     PrintStmt,
     Program,
+    RadioNode,
     ReturnStmt,
     RouteDecl,
+    SelectNode,
+    SemanticBoxNode,
+    TableCellNode,
+    TableNode,
+    TableRowNode,
+    TextStyleNode,
+    TextareaNode,
     UIForInNode,
+    UIIfNode,
     UnaryOp,
     VarDecl,
+    VoidTagNode,
     WhileStmt,
+)
+
+TEXT_STYLE_TAGS = {
+    "BOLD": "strong",
+    "ITALIC": "em",
+    "CODE": "code",
+}
+
+VOID_TAGS = {
+    "DIVIDER": "hr",
+    "LINE_BREAK": "br",
+}
+
+SEMANTIC_CONTAINER_KINDS = (
+    "HEADER",
+    "FOOTER",
+    "NAV",
+    "MAIN",
+    "SECTION",
+    "ARTICLE",
+    "ASIDE",
 )
 
 
@@ -73,6 +110,11 @@ class Parser:
         if self._check(kind):
             return self._advance()
         raise ParseError(message, self._current())
+
+    def _expect_param_name(self) -> Token:
+        if self._current().kind in ("IDENT", "LABEL"):
+            return self._advance()
+        raise ParseError("Expected parameter name", self._current())
 
     def _consume_optional_semicolon(self) -> None:
         self._match("SEMICOLON")
@@ -144,7 +186,7 @@ class Parser:
         params: List[str] = []
         if not self._check("RPAREN"):
             while True:
-                p = self._expect("IDENT", "Expected parameter name")
+                p = self._expect_param_name()
                 params.append(str(p.value))
                 if not self._match("COMMA"):
                     break
@@ -212,7 +254,7 @@ class Parser:
         if self._match("LPAREN"):
             if not self._check("RPAREN"):
                 while True:
-                    p = self._expect("IDENT", "Expected parameter name")
+                    p = self._expect_param_name()
                     params.append(str(p.value))
                     if not self._match("COMMA"):
                         break
@@ -237,6 +279,21 @@ class Parser:
                 self._expect("EQUAL", "Expected '=' after 'title'")
                 title_tok = self._expect("STRING", "Expected string value for page title")
                 page.title = str(title_tok.value)
+                self._consume_optional_semicolon()
+            elif tok.kind == "META":
+                self._advance()
+                self._expect("LPAREN", "Expected '(' after 'meta'")
+                name_tok = self._expect("STRING", "Expected string meta name as first argument to meta()")
+                self._expect("COMMA", "Expected ',' between meta name and content")
+                content_tok = self._expect("STRING", "Expected string meta content as second argument to meta()")
+                self._expect("RPAREN", "Expected ')' after meta arguments")
+                page.meta.append((str(name_tok.value), str(content_tok.value)))
+                self._consume_optional_semicolon()
+            elif tok.kind == "FAVICON":
+                self._advance()
+                self._expect("EQUAL", "Expected '=' after 'favicon'")
+                fav_tok = self._expect("STRING", "Expected string URL for favicon")
+                page.favicon = str(fav_tok.value)
                 self._consume_optional_semicolon()
             elif tok.kind == "STYLE":
                 page.styles.extend(self._parse_style_block())
@@ -272,34 +329,141 @@ class Parser:
             self._advance()
             self._expect("LPAREN", "Expected '(' after 'heading'")
             text = self._parse_expression()
-            self._expect("RPAREN", "Expected ')' after heading text")
+            level = 1
+            if self._match("COMMA"):
+                lvl_tok = self._expect("NUMBER", "Expected heading level (1-6) after ','")
+                if not isinstance(lvl_tok.value, int) or not (1 <= lvl_tok.value <= 6):
+                    raise ParseError("Heading level must be an integer between 1 and 6", lvl_tok)
+                level = lvl_tok.value
+            self._expect("RPAREN", "Expected ')' after heading arguments")
             styles: List[Tuple[str, Any]] = []
+            attrs: Dict[str, Any] = {}
             if self._check("LBRACE"):
-                styles = self._parse_inline_ui_styles()
-            return HeadingNode(text=text, styles=styles, line=tok.line)
+                styles, attrs, extra_level, _, _, _, _ = self._parse_inline_ui_styles(allow_level=True)
+                if extra_level is not None:
+                    level = extra_level
+            return HeadingNode(text=text, level=level, styles=styles, attrs=attrs, line=tok.line)
 
         if tok.kind == "PARAGRAPH":
             self._advance()
             self._expect("LPAREN", "Expected '(' after 'paragraph'")
             text = self._parse_expression()
             self._expect("RPAREN", "Expected ')' after paragraph text")
-            styles = []
-            if self._check("LBRACE"):
-                styles = self._parse_inline_ui_styles()
-            return ParagraphNode(text=text, styles=styles, line=tok.line)
+            styles, attrs = self._parse_optional_styles()
+            return ParagraphNode(text=text, styles=styles, attrs=attrs, line=tok.line)
 
-        if tok.kind == "BOX":
+        if tok.kind in TEXT_STYLE_TAGS:
             self._advance()
-            self._expect("LBRACE", "Expected '{' after 'box'")
-            children: List[Any] = []
-            styles: List[Tuple[str, Any]] = []
-            while not self._check("RBRACE") and not self._check("EOF"):
-                if self._check("STYLE"):
-                    styles.extend(self._parse_style_block())
-                else:
-                    children.append(self._parse_ui_element())
-            self._expect("RBRACE", "Expected '}' to close box")
-            return BoxNode(children=children, styles=styles, line=tok.line)
+            self._expect("LPAREN", f"Expected '(' after '{tok.value}'")
+            text = self._parse_expression()
+            self._expect("RPAREN", f"Expected ')' after {tok.value} text")
+            styles, attrs = self._parse_optional_styles()
+            return TextStyleNode(
+                tag=TEXT_STYLE_TAGS[tok.kind],
+                text=text,
+                styles=styles,
+                attrs=attrs,
+                line=tok.line,
+            )
+
+        if tok.kind in VOID_TAGS:
+            self._advance()
+            self._expect("LPAREN", f"Expected '(' after '{tok.value}'")
+            self._expect("RPAREN", f"Expected ')' after '{tok.value}('")
+            styles, attrs = self._parse_optional_styles()
+            return VoidTagNode(
+                tag=VOID_TAGS[tok.kind],
+                styles=styles,
+                attrs=attrs,
+                line=tok.line,
+            )
+
+        if tok.kind == "BOX" or tok.kind in SEMANTIC_CONTAINER_KINDS:
+            self._advance()
+            children, styles, attrs, _, _ = self._parse_ui_container_block(str(tok.value))
+            if tok.kind == "BOX":
+                return BoxNode(children=children, styles=styles, attrs=attrs, line=tok.line)
+            return SemanticBoxNode(
+                tag=str(tok.value),
+                children=children,
+                styles=styles,
+                attrs=attrs,
+                line=tok.line,
+            )
+
+        if tok.kind == "FORM":
+            self._advance()
+            children, styles, attrs, _, on_submit = self._parse_ui_container_block("form", allow_on_submit=True)
+            return FormNode(children=children, on_submit=on_submit, styles=styles, attrs=attrs, line=tok.line)
+
+        if tok.kind == "LIST":
+            self._advance()
+            ordered = False
+            if self._match("LPAREN"):
+                if not self._check("RPAREN"):
+                    mode_tok = self._expect("STRING", "Expected 'ordered' or 'unordered' in list(...)")
+                    if mode_tok.value == "ordered":
+                        ordered = True
+                    elif mode_tok.value == "unordered":
+                        ordered = False
+                    else:
+                        raise ParseError("Expected 'ordered' or 'unordered' in list(...)", mode_tok)
+                self._expect("RPAREN", "Expected ')' after list argument")
+            children, styles, attrs, block_ordered, _ = self._parse_ui_container_block("list", allow_ordered=True)
+            if block_ordered is not None:
+                ordered = block_ordered
+            return ListNode(ordered=ordered, children=children, styles=styles, attrs=attrs, line=tok.line)
+
+        if tok.kind == "ITEM":
+            self._advance()
+            self._expect("LPAREN", "Expected '(' after 'item'")
+            text = self._parse_expression()
+            self._expect("RPAREN", "Expected ')' after item text")
+            styles, attrs = self._parse_optional_styles()
+            return ListItemNode(text=text, styles=styles, attrs=attrs, line=tok.line)
+
+        if tok.kind == "TABLE":
+            self._advance()
+            children, styles, attrs, _, _ = self._parse_ui_container_block("table")
+            return TableNode(children=children, styles=styles, attrs=attrs, line=tok.line)
+
+        if tok.kind == "ROW":
+            self._advance()
+            children, styles, attrs, _, _ = self._parse_ui_container_block("row")
+            return TableRowNode(children=children, styles=styles, attrs=attrs, line=tok.line)
+
+        if tok.kind in ("HEADER_CELL", "CELL"):
+            is_header = tok.kind == "HEADER_CELL"
+            self._advance()
+            self._expect("LPAREN", f"Expected '(' after '{tok.value}'")
+            text = self._parse_expression()
+            self._expect("RPAREN", f"Expected ')' after {tok.value} text")
+            styles, attrs = self._parse_optional_styles()
+            return TableCellNode(text=text, is_header=is_header, styles=styles, attrs=attrs, line=tok.line)
+
+        if tok.kind in ("VIDEO", "AUDIO", "IFRAME"):
+            tag = str(tok.value)
+            self._advance()
+            self._expect("LPAREN", f"Expected '(' after '{tag}'")
+            src = self._parse_expression()
+            title = None
+            if tok.kind == "IFRAME" and self._match("COMMA"):
+                title = self._parse_expression()
+            self._expect("RPAREN", f"Expected ')' after {tag} arguments")
+            styles, attrs, _, controls, _, _, _ = (
+                self._parse_inline_ui_styles(allow_controls=True)
+                if self._check("LBRACE")
+                else ([], {}, None, True, None, [], [])
+            )
+            return MediaNode(
+                tag=tag,
+                src=src,
+                title=title,
+                controls=controls,
+                styles=styles,
+                attrs=attrs,
+                line=tok.line,
+            )
 
         if tok.kind == "BUTTON":
             self._advance()
@@ -308,6 +472,7 @@ class Parser:
             self._expect("RPAREN", "Expected ')' after button label")
             on_click: List[Any] = []
             styles: List[Tuple[str, Any]] = []
+            attrs: Dict[str, Any] = {}
             if self._check("LBRACE"):
                 self._advance()
                 while not self._check("RBRACE") and not self._check("EOF"):
@@ -316,28 +481,136 @@ class Parser:
                     elif self._check("ON_CLICK"):
                         self._advance()
                         on_click = self._parse_block()
+                    elif self._current().kind in ("ID", "CLASS"):
+                        attr_tok = self._advance()
+                        self._expect("EQUAL", f"Expected '=' after '{attr_tok.value}'")
+                        attrs[str(attr_tok.value)] = self._parse_expression()
+                        self._consume_optional_semicolon()
+                    elif self._current().kind == "IDENT" and self._peek(1).kind == "EQUAL":
+                        key_tok = self._advance()
+                        self._advance()  # '='
+                        styles.append((str(key_tok.value), self._parse_expression()))
+                        self._consume_optional_semicolon()
                     else:
                         raise ParseError(
                             f"Unexpected '{self._current().value}' inside button block",
                             self._current(),
                         )
                 self._expect("RBRACE", "Expected '}' to close button block")
-            return ButtonNode(label=label, on_click=on_click, styles=styles, line=tok.line)
+            return ButtonNode(label=label, on_click=on_click, styles=styles, attrs=attrs, line=tok.line)
 
         if tok.kind == "INPUT":
             self._advance()
-            self._expect("LPAREN", "Expected '(' after 'input'")
-            first = self._parse_expression()
-            bind_var: Optional[str] = None
-            placeholder: Any = first
-            if self._match("COMMA"):
-                if not isinstance(first, Identifier):
-                    raise ParseError("First argument to input(var, placeholder) must be a variable name", tok)
-                bind_var = first.name
-                placeholder = self._parse_expression()
-            self._expect("RPAREN", "Expected ')' after input arguments")
-            styles = self._parse_inline_ui_styles() if self._check("LBRACE") else []
-            return InputNode(placeholder=placeholder, bind_var=bind_var, styles=styles, line=tok.line)
+            bind_var, placeholder = self._parse_bound_placeholder("input", tok)
+            styles, attrs, _, _, input_type, on_change, on_key_press = (
+                self._parse_inline_ui_styles(
+                    allow_type=True,
+                    allow_on_change=True,
+                    allow_on_key_press=True,
+                )
+                if self._check("LBRACE")
+                else ([], {}, None, True, None, [], [])
+            )
+            return InputNode(
+                placeholder=placeholder,
+                bind_var=bind_var,
+                input_type=input_type or "text",
+                on_change=on_change,
+                on_key_press=on_key_press,
+                styles=styles,
+                attrs=attrs,
+                line=tok.line,
+            )
+
+        if tok.kind == "LABEL":
+            self._advance()
+            self._expect("LPAREN", "Expected '(' after 'label'")
+            text = self._parse_expression()
+            self._expect("RPAREN", "Expected ')' after label text")
+            styles, attrs = self._parse_optional_styles()
+            return LabelNode(text=text, styles=styles, attrs=attrs, line=tok.line)
+
+        if tok.kind == "TEXTAREA":
+            self._advance()
+            bind_var, placeholder = self._parse_bound_placeholder("textarea", tok)
+            styles, attrs, _, _, _, on_change, on_key_press = (
+                self._parse_inline_ui_styles(
+                    allow_on_change=True,
+                    allow_on_key_press=True,
+                )
+                if self._check("LBRACE")
+                else ([], {}, None, True, None, [], [])
+            )
+            return TextareaNode(
+                placeholder=placeholder,
+                bind_var=bind_var,
+                on_change=on_change,
+                on_key_press=on_key_press,
+                styles=styles,
+                attrs=attrs,
+                line=tok.line,
+            )
+
+        if tok.kind == "SELECT":
+            self._advance()
+            self._expect("LPAREN", "Expected '(' after 'select'")
+            var_tok = self._expect("IDENT", "First argument to select(var, options) must be a variable name")
+            self._expect("COMMA", "Expected ',' between select variable and options")
+            options = self._parse_expression()
+            self._expect("RPAREN", "Expected ')' after select arguments")
+            styles, attrs, _, _, _, on_change, _ = (
+                self._parse_inline_ui_styles(allow_on_change=True)
+                if self._check("LBRACE")
+                else ([], {}, None, True, None, [], [])
+            )
+            return SelectNode(
+                bind_var=str(var_tok.value),
+                options=options,
+                on_change=on_change,
+                styles=styles,
+                attrs=attrs,
+                line=tok.line,
+            )
+
+        if tok.kind == "CHECKBOX":
+            self._advance()
+            self._expect("LPAREN", "Expected '(' after 'checkbox'")
+            var_tok = self._expect("IDENT", "First argument to checkbox(var, label) must be a variable name")
+            self._expect("COMMA", "Expected ',' between checkbox variable and label")
+            label = self._parse_expression()
+            self._expect("RPAREN", "Expected ')' after checkbox arguments")
+            styles, attrs, _, _, _, on_change, _ = (
+                self._parse_inline_ui_styles(allow_on_change=True)
+                if self._check("LBRACE")
+                else ([], {}, None, True, None, [], [])
+            )
+            return CheckboxNode(
+                bind_var=str(var_tok.value),
+                label=label,
+                on_change=on_change,
+                styles=styles,
+                attrs=attrs,
+                line=tok.line,
+            )
+
+        if tok.kind == "RADIO":
+            self._advance()
+            self._expect("LPAREN", "Expected '(' after 'radio'")
+            var_tok = self._expect("IDENT", "First argument to radio(var, value, label) must be a variable name")
+            self._expect("COMMA", "Expected ',' after radio variable")
+            value = self._parse_expression()
+            self._expect("COMMA", "Expected ',' between radio value and label")
+            label = self._parse_expression()
+            self._expect("RPAREN", "Expected ')' after radio arguments")
+            styles, attrs = self._parse_optional_styles()
+            return RadioNode(
+                bind_var=str(var_tok.value),
+                value=value,
+                label=label,
+                styles=styles,
+                attrs=attrs,
+                line=tok.line,
+            )
 
         if tok.kind == "IMAGE":
             self._advance()
@@ -347,8 +620,8 @@ class Parser:
             if self._match("COMMA"):
                 alt = self._parse_expression()
             self._expect("RPAREN", "Expected ')' after image arguments")
-            styles = self._parse_inline_ui_styles() if self._check("LBRACE") else []
-            return ImageNode(src=src, alt=alt, styles=styles, line=tok.line)
+            styles, attrs = self._parse_optional_styles()
+            return ImageNode(src=src, alt=alt, styles=styles, attrs=attrs, line=tok.line)
 
         if tok.kind == "LINK":
             self._advance()
@@ -357,8 +630,15 @@ class Parser:
             self._expect("COMMA", "Expected ',' between link label and URL")
             href = self._parse_expression()
             self._expect("RPAREN", "Expected ')' after link arguments")
-            styles = self._parse_inline_ui_styles() if self._check("LBRACE") else []
-            return LinkNode(label=label, href=href, styles=styles, line=tok.line)
+            styles, attrs, _, _, _, _, _ = (
+                self._parse_inline_ui_styles(allow_target=True)
+                if self._check("LBRACE")
+                else ([], {}, None, True, None, [], [])
+            )
+            return LinkNode(label=label, href=href, styles=styles, attrs=attrs, line=tok.line)
+
+        if tok.kind == "AGAR":
+            return self._parse_ui_if()
 
         if tok.kind == "HAR":
             self._advance()
@@ -386,12 +666,153 @@ class Parser:
 
         raise ParseError(f"Expected UI element (heading, paragraph, box, button, input, image, link), got '{tok.value}'", tok)
 
-    def _parse_inline_ui_styles(self) -> List[Tuple[str, Any]]:
-        self._advance()  # '{'
+    def _parse_bool_flag(self, flag_name: str) -> bool:
+        if self._match("SAHI"):
+            return True
+        if self._match("GALAT"):
+            return False
+        raise ParseError(f"Expected 'sahi' or 'galat' after '{flag_name} ='", self._current())
+
+    def _parse_bound_placeholder(self, elem_name: str, tok: Token) -> Tuple[Optional[str], Any]:
+        self._expect("LPAREN", f"Expected '(' after '{elem_name}'")
+        first = self._parse_expression()
+        bind_var: Optional[str] = None
+        placeholder: Any = first
+        if self._match("COMMA"):
+            if not isinstance(first, Identifier):
+                raise ParseError(f"First argument to {elem_name}(var, placeholder) must be a variable name", tok)
+            bind_var = first.name
+            placeholder = self._parse_expression()
+        self._expect("RPAREN", f"Expected ')' after {elem_name} arguments")
+        return bind_var, placeholder
+
+    def _parse_ui_block(self, context: str) -> List[Any]:
+        self._expect("LBRACE", f"Expected '{{' to start {context}")
+        elements: List[Any] = []
+        while not self._check("RBRACE") and not self._check("EOF"):
+            elements.append(self._parse_ui_element())
+        self._expect("RBRACE", f"Expected '}}' to close {context}")
+        return elements
+
+    def _parse_ui_if(self) -> UIIfNode:
+        kw = self._advance()  # agar
+        condition = self._parse_expression()
+        then_body = self._parse_ui_block("UI conditional block")
+        else_body: Optional[List[Any]] = None
+        if self._match("WARNA"):
+            if self._check("AGAR"):
+                else_body = [self._parse_ui_if()]
+            else:
+                else_body = self._parse_ui_block("UI else block")
+        return UIIfNode(condition=condition, then_body=then_body, else_body=else_body, line=kw.line)
+
+    def _parse_optional_styles(self) -> Tuple[List[Tuple[str, Any]], Dict[str, Any]]:
+        if not self._check("LBRACE"):
+            return [], {}
+        styles, attrs, _, _, _, _, _ = self._parse_inline_ui_styles()
+        return styles, attrs
+
+    def _parse_ui_container_block(
+        self, tag_name: str, allow_ordered: bool = False, allow_on_submit: bool = False
+    ) -> Tuple[List[Any], List[Tuple[str, Any]], Dict[str, Any], Optional[bool], List[Any]]:
+        self._expect("LBRACE", f"Expected '{{' after '{tag_name}'")
+        children: List[Any] = []
         styles: List[Tuple[str, Any]] = []
+        attrs: Dict[str, Any] = {}
+        ordered: Optional[bool] = None
+        on_submit: List[Any] = []
         while not self._check("RBRACE") and not self._check("EOF"):
             if self._check("STYLE"):
                 styles.extend(self._parse_style_block())
+            elif allow_on_submit and self._check("ON_SUBMIT"):
+                self._advance()
+                on_submit = self._parse_block()
+            elif self._current().kind in ("ID", "CLASS"):
+                attr_tok = self._advance()
+                self._expect("EQUAL", f"Expected '=' after '{attr_tok.value}'")
+                attrs[str(attr_tok.value)] = self._parse_expression()
+                self._consume_optional_semicolon()
+            elif (
+                allow_ordered
+                and self._current().kind == "IDENT"
+                and self._current().value == "ordered"
+                and self._peek(1).kind == "EQUAL"
+            ):
+                self._advance()  # 'ordered'
+                self._advance()  # '='
+                ordered = self._parse_bool_flag("ordered")
+                self._consume_optional_semicolon()
+            elif self._current().kind == "IDENT" and self._peek(1).kind == "EQUAL":
+                key_tok = self._advance()
+                self._advance()  # '='
+                styles.append((str(key_tok.value), self._parse_expression()))
+                self._consume_optional_semicolon()
+            else:
+                children.append(self._parse_ui_element())
+        self._expect("RBRACE", f"Expected '}}' to close {tag_name}")
+        return children, styles, attrs, ordered, on_submit
+
+    def _parse_inline_ui_styles(
+        self,
+        allow_level: bool = False,
+        allow_target: bool = False,
+        allow_controls: bool = False,
+        allow_type: bool = False,
+        allow_on_change: bool = False,
+        allow_on_key_press: bool = False,
+    ) -> Tuple[List[Tuple[str, Any]], Dict[str, Any], Optional[int], bool, Optional[str], List[Any], List[Any]]:
+        self._advance()  # '{'
+        styles: List[Tuple[str, Any]] = []
+        attrs: Dict[str, Any] = {}
+        level: Optional[int] = None
+        controls: bool = True
+        input_type: Optional[str] = None
+        on_change: List[Any] = []
+        on_key_press: List[Any] = []
+        allowed_attrs = ("ID", "CLASS", "TARGET") if allow_target else ("ID", "CLASS")
+        while not self._check("RBRACE") and not self._check("EOF"):
+            if self._check("STYLE"):
+                styles.extend(self._parse_style_block())
+            elif allow_on_change and self._check("ON_CHANGE"):
+                self._advance()
+                on_change = self._parse_block()
+            elif allow_on_key_press and self._check("ON_KEY_PRESS"):
+                self._advance()
+                on_key_press = self._parse_block()
+            elif self._current().kind in allowed_attrs:
+                attr_tok = self._advance()
+                self._expect("EQUAL", f"Expected '=' after '{attr_tok.value}'")
+                attrs[str(attr_tok.value)] = self._parse_expression()
+                self._consume_optional_semicolon()
+            elif allow_level and self._check("LEVEL"):
+                self._advance()
+                self._expect("EQUAL", "Expected '=' after 'level'")
+                lvl_tok = self._expect("NUMBER", "Expected heading level (1-6) after 'level ='")
+                if not isinstance(lvl_tok.value, int) or not (1 <= lvl_tok.value <= 6):
+                    raise ParseError("Heading level must be an integer between 1 and 6", lvl_tok)
+                level = lvl_tok.value
+                self._consume_optional_semicolon()
+            elif (
+                allow_controls
+                and self._current().kind == "IDENT"
+                and self._current().value == "controls"
+                and self._peek(1).kind == "EQUAL"
+            ):
+                self._advance()  # 'controls'
+                self._advance()  # '='
+                controls = self._parse_bool_flag("controls")
+                self._consume_optional_semicolon()
+            elif (
+                allow_type
+                and self._current().kind == "IDENT"
+                and self._current().value == "type"
+                and self._peek(1).kind == "EQUAL"
+            ):
+                self._advance()  # 'type'
+                self._advance()  # '='
+                type_tok = self._expect("STRING", "Expected string literal after 'type ='")
+                input_type = str(type_tok.value)
+                self._consume_optional_semicolon()
             else:
                 key_tok = self._expect("IDENT", "Expected style property name")
                 self._expect("EQUAL", "Expected '=' after style property")
@@ -399,7 +820,7 @@ class Parser:
                 styles.append((str(key_tok.value), val))
                 self._consume_optional_semicolon()
         self._expect("RBRACE", "Expected '}' to close style block")
-        return styles
+        return styles, attrs, level, controls, input_type, on_change, on_key_press
 
     # --- Expressions (Precedence Climbing) ---
 
@@ -481,6 +902,10 @@ class Parser:
         if tok.kind == "KHALI":
             self._advance()
             return Literal(value=None, line=tok.line)
+
+        if tok.kind == "LABEL" and self._peek(1).kind != "LPAREN":
+            self._advance()
+            return Identifier(name=str(tok.value), line=tok.line)
 
         if tok.kind == "IDENT":
             self._advance()

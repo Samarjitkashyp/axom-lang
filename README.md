@@ -1,6 +1,6 @@
-# AXOM LANG v0.3
+# AXOM LANG v0.4
 
-Hinglish programming language jo terminal scripts aur multi-page interactive websites (HTML + CSS + JS) dono bana sakti hai.
+Hinglish programming language jo terminal scripts aur multi-page interactive websites (HTML + CSS + JS) dono bana sakti hai — semantic HTML, lists/tables/media, interactive forms, conditional UI (`agar`/`warna`), aur `--single-file` bundling ke saath.
 
 ## Commands
 
@@ -15,6 +15,9 @@ Hinglish programming language jo terminal scripts aur multi-page interactive web
 # Single-page ya Multi-page website build karo
 .\axom build examples\home.ax
 .\axom build examples\multipage.ax
+
+# Single-file self-contained HTML bundle build karo (sirf index.html)
+.\axom build examples\home.ax --single-file
 
 # Live-reload dev server chalao (http://127.0.0.1:3000)
 .\axom dev examples\multipage.ax

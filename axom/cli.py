@@ -28,18 +28,24 @@ def cmd_run(file_path: Path) -> int:
     return 0
 
 
-def cmd_build(file_path: Path, out_dir: Path, dev_mode: bool = False) -> int:
+def cmd_build(
+    file_path: Path, out_dir: Path, dev_mode: bool = False, single_file: bool = False
+) -> int:
     program = _parse_file(file_path)
-    bundle = WebTranspiler().transpile(program, dev_mode=dev_mode)
+    bundle = WebTranspiler().transpile(
+        program, dev_mode=dev_mode, single_file=single_file
+    )
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "index.html").write_text(bundle.html, encoding="utf-8")
-    (out_dir / "style.css").write_text(bundle.css, encoding="utf-8")
-    (out_dir / "app.js").write_text(bundle.js, encoding="utf-8")
+    if not single_file:
+        (out_dir / "style.css").write_text(bundle.css, encoding="utf-8")
+        (out_dir / "app.js").write_text(bundle.js, encoding="utf-8")
     if not dev_mode:
         print(f"AXOM build successful -> {out_dir}")
         print(f"  - {out_dir / 'index.html'}")
-        print(f"  - {out_dir / 'style.css'}")
-        print(f"  - {out_dir / 'app.js'}")
+        if not single_file:
+            print(f"  - {out_dir / 'style.css'}")
+            print(f"  - {out_dir / 'app.js'}")
     return 0
 
 
@@ -115,6 +121,11 @@ def main(argv=None) -> int:
     build_p = subparsers.add_parser("build", help="Compile a .ax page into HTML/CSS/JS")
     build_p.add_argument("file", help="Path to .ax file")
     build_p.add_argument("--out", default="dist", help="Output directory (default: dist)")
+    build_p.add_argument(
+        "--single-file",
+        action="store_true",
+        help="Bundle HTML, CSS, and JS into a single index.html",
+    )
 
     dev_p = subparsers.add_parser("dev", help="Start live-reload dev server for a .ax page")
     dev_p.add_argument("file", help="Path to .ax file")
@@ -132,7 +143,9 @@ def main(argv=None) -> int:
         if args.command == "run":
             return cmd_run(Path(args.file))
         if args.command == "build":
-            return cmd_build(Path(args.file), Path(args.out))
+            return cmd_build(
+                Path(args.file), Path(args.out), single_file=args.single_file
+            )
         if args.command == "dev":
             return cmd_dev(Path(args.file), Path(args.out), port=args.port)
         parser.print_help()

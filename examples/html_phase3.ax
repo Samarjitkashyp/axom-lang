@@ -1,0 +1,68 @@
+pakdo email = ""
+pakdo password = ""
+pakdo bio = ""
+pakdo country = "India"
+pakdo countries = ["India", "USA", "Japan", "Germany"]
+pakdo agree = galat
+pakdo plan = "free"
+pakdo statusMsg = "Please fill out the registration form."
+
+page Home {
+    title = "Axom Phase 3: Interactive Forms"
+    body {
+        header {
+            heading("Axom Phase 3: Interactive Forms")
+            paragraph(statusMsg) {
+                id = "status-text"
+            }
+        }
+
+        main {
+            form {
+                id = "signup-form"
+                class = "registration-form"
+                onSubmit {
+                    statusMsg = "Submitted: " + email + " | Country: " + country + " | Plan: " + plan
+                }
+
+                label("Email Address")
+                input(email, "you@example.com") {
+                    id = "email-input"
+                    type = "email"
+                }
+
+                label("Password")
+                input(password, "Enter password") {
+                    id = "password-input"
+                    type = "password"
+                }
+
+                label("Short Bio")
+                textarea(bio, "Tell us about yourself...") {
+                    id = "bio-input"
+                }
+
+                label("Country")
+                select(country, countries) {
+                    id = "country-select"
+                }
+
+                checkbox(agree, "I agree to the terms and conditions") {
+                    id = "agree-checkbox"
+                }
+
+                label("Subscription Plan")
+                radio(plan, "free", "Free Plan") {
+                    id = "plan-free"
+                }
+                radio(plan, "pro", "Pro Plan") {
+                    id = "plan-pro"
+                }
+
+                button("Create Account") {
+                    id = "submit-btn"
+                }
+            }
+        }
+    }
+}

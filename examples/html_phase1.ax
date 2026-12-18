@@ -1,0 +1,69 @@
+pakdo siteTitle = "Axom Semantic HTML"
+pakdo author = "Axom Team"
+
+page Home {
+    title = "Phase 1 Semantic HTML"
+    body {
+        header {
+            id = "site-header"
+            class = "top-banner"
+            heading(siteTitle) {
+                id = "main-title"
+                class = "hero-heading"
+            }
+            nav {
+                id = "main-nav"
+                class = "nav-bar"
+                link("Docs", "https://example.com/docs") {
+                    id = "docs-link"
+                    class = "nav-link"
+                    target = "_blank"
+                }
+            }
+        }
+
+        main {
+            id = "content"
+            class = "page-main"
+
+            section {
+                id = "intro-section"
+                class = "card-section"
+                heading("Overview", 2) {
+                    class = "section-title"
+                }
+                paragraph("Semantic HTML makes pages clear and accessible.")
+                bold("Important:")
+                lineBreak()
+                italic("All semantic containers and inline tags are supported.")
+                lineBreak()
+                code("axom.py build examples/html_phase1.ax")
+                divider() {
+                    class = "section-divider"
+                }
+            }
+
+            article {
+                id = "featured-article"
+                class = "post-card"
+                heading("Release Notes", 3)
+                paragraph("Written by " + author)
+            }
+
+            aside {
+                id = "sidebar"
+                class = "side-notes"
+                heading("Quick Links", 4)
+                link("Home", "/") {
+                    class = "side-link"
+                }
+            }
+        }
+
+        footer {
+            id = "site-footer"
+            class = "bottom-bar"
+            paragraph("Built with Axom Lang")
+        }
+    }
+}

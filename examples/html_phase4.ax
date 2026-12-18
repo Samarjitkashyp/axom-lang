@@ -1,0 +1,94 @@
+pakdo query = ""
+pakdo notes = ""
+pakdo theme = "light"
+pakdo themes = ["light", "dark"]
+pakdo showDetails = sahi
+pakdo lastEvent = "Ready"
+pakdo keyCount = 0
+
+component StatusBanner(labelText) {
+    agar showDetails {
+        section {
+            class = "banner-on"
+            paragraph("Component details enabled: " + labelText)
+        }
+    } warna {
+        paragraph("Component details hidden.")
+    }
+}
+
+page Home {
+    title = "Axom Phase 4: Conditional UI & Metadata"
+    meta("description", "AXOM LANG Phase 4 demo with conditional UI, events, and metadata")
+    meta("author", "AXOM")
+    favicon = "https://example.com/favicon.ico"
+
+    body {
+        header {
+            heading("Axom Phase 4 Demo")
+            paragraph("Event: " + lastEvent + " | Key presses: " + keyCount) {
+                id = "event-status"
+            }
+        }
+
+        main {
+            StatusBanner(theme)
+
+            section {
+                id = "controls"
+                label("Search Query")
+                input(query, "Type and press a key...") {
+                    id = "query-input"
+                    onChange {
+                        lastEvent = "Query changed to: " + query
+                    }
+                    onKeyPress {
+                        keyCount = keyCount + 1
+                    }
+                }
+
+                label("Notes")
+                textarea(notes, "Write notes...") {
+                    id = "notes-input"
+                    onChange {
+                        lastEvent = "Notes updated"
+                    }
+                    onKeyPress {
+                        keyCount = keyCount + 1
+                    }
+                }
+
+                label("Theme")
+                select(theme, themes) {
+                    id = "theme-select"
+                    onChange {
+                        lastEvent = "Theme switched to " + theme
+                    }
+                }
+
+                checkbox(showDetails, "Show extra details") {
+                    id = "details-checkbox"
+                    onChange {
+                        lastEvent = "Details toggled"
+                    }
+                }
+            }
+
+            section {
+                id = "conditional-panel"
+                agar showDetails {
+                    heading("Details Panel", 2)
+                    agar theme == "dark" {
+                        paragraph("Dark theme is active.")
+                    } warna agar theme == "light" {
+                        paragraph("Light theme is active.")
+                    } warna {
+                        paragraph("Custom theme is active.")
+                    }
+                } warna {
+                    paragraph("Details are currently hidden. Check the box above to reveal them.")
+                }
+            }
+        }
+    }
+}

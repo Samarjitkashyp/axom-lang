@@ -80,7 +80,7 @@
       "patterns": [
         {
           "name": "entity.name.tag.axom",
-          "match": "\\b(title|style|body|heading|paragraph|button|input|image|link|box|onClick)\\b"
+          "match": "\\b(title|meta|favicon|style|body|heading|paragraph|button|input|image|link|box|header|footer|nav|main|section|article|aside|bold|italic|code|divider|lineBreak|list|item|table|row|headerCell|cell|video|audio|iframe|form|label|textarea|select|checkbox|radio|onClick|onSubmit|onChange|onKeyPress)\\b"
         }
       ]
     },

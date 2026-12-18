@@ -3,10 +3,11 @@
 import tempfile
 import unittest
 from pathlib import Path
+from axom.ast_nodes import PageNode, UIIfNode
 from axom.cli import cmd_build
 from axom.interpreter import Interpreter
 from axom.lexer import Lexer
-from axom.parser import Parser
+from axom.parser import ParseError, Parser
 from axom.transpiler import WebTranspiler
 
 
@@ -115,6 +116,455 @@ class TestAxomLang(unittest.TestCase):
             self.assertTrue((out_dir / "index.html").exists())
             self.assertTrue((out_dir / "style.css").exists())
             self.assertTrue((out_dir / "app.js").exists())
+
+    def test_phase1_semantic_html_and_inline_tags(self):
+        code = """
+        pakdo brand = "Axom"
+        page Home {
+            title = "Semantic Page"
+            body {
+                header {
+                    id = "hdr"
+                    class = "site-header"
+                    heading(brand)
+                    nav {
+                        class = "top-nav"
+                        link("Docs", "https://example.com") {
+                            id = "ext-docs"
+                            class = "nav-link"
+                            target = "_blank"
+                        }
+                    }
+                }
+                main {
+                    section {
+                        heading("Section Title", 2)
+                        bold("Strong text")
+                        lineBreak()
+                        italic("Emphasized text")
+                        code("let x = 1")
+                        divider() {
+                            id = "sep"
+                            class = "hr-line"
+                        }
+                    }
+                    article {
+                        heading("Article Title") {
+                            level = 4
+                        }
+                        paragraph("Body")
+                    }
+                    aside {
+                        heading("Note", 6)
+                    }
+                }
+                footer {
+                    id = "ftr"
+                    paragraph("End")
+                }
+            }
+        }
+        """
+        program = Parser(Lexer(code).tokenize()).parse()
+        bundle = WebTranspiler().transpile(program)
+        for tag in ("header", "nav", "main", "section", "article", "aside", "footer"):
+            self.assertIn(f"<{tag} ", bundle.html)
+            self.assertIn(f"</{tag}>", bundle.html)
+        self.assertIn("<h1 ", bundle.html)
+        self.assertIn("<h2 ", bundle.html)
+        self.assertIn("<h4 ", bundle.html)
+        self.assertIn("<h6 ", bundle.html)
+        self.assertIn("<strong ", bundle.html)
+        self.assertIn("<em ", bundle.html)
+        self.assertIn("<code ", bundle.html)
+        self.assertIn("<br ", bundle.html)
+        self.assertIn("<hr ", bundle.html)
+        self.assertIn('id="hdr"', bundle.html)
+        self.assertIn('class="site-header"', bundle.html)
+        self.assertIn('id="ext-docs"', bundle.html)
+        self.assertIn('class="nav-link"', bundle.html)
+        self.assertIn('target="_blank"', bundle.html)
+        self.assertIn('id="sep"', bundle.html)
+        self.assertIn('class="hr-line"', bundle.html)
+        self.assertIn('id="ftr"', bundle.html)
+
+    def test_phase1_heading_level_validation_and_component_substitution(self):
+        code = """
+        component Card(titleText) {
+            section {
+                class = "card"
+                heading(titleText, 3)
+                bold("Label: " + titleText)
+            }
+        }
+        page Home {
+            body {
+                Card("Hello")
+            }
+        }
+        """
+        program = Parser(Lexer(code).tokenize()).parse()
+        bundle = WebTranspiler().transpile(program)
+        self.assertIn("<section ", bundle.html)
+        self.assertIn('class="card"', bundle.html)
+        self.assertIn("<h3 ", bundle.html)
+        self.assertIn("<strong ", bundle.html)
+        self.assertIn("Label: ", bundle.js)
+
+        bad_code = 'page Home { body { heading("Oops", 9) } }'
+        with self.assertRaises(ParseError):
+            Parser(Lexer(bad_code).tokenize()).parse()
+
+    def test_phase2_lists_tables_media_and_loops(self):
+        code = """
+        pakdo items = ["Alpha", "Beta"]
+        pakdo rows = ["Row1", "Row2"]
+        pakdo mediaUrl = "https://example.com/video.mp4"
+        page Home {
+            title = "Phase 2 HTML"
+            body {
+                list {
+                    id = "ul-list"
+                    class = "plain-list"
+                    item("Static Item")
+                }
+                list("ordered") {
+                    id = "ol-list"
+                    har it mein items {
+                        item(it)
+                    }
+                }
+                list {
+                    ordered = sahi
+                    id = "ol-attr"
+                    item("First")
+                }
+                table {
+                    id = "tbl"
+                    class = "grid"
+                    row {
+                        headerCell("Name")
+                        headerCell("Kind")
+                    }
+                    har r mein rows {
+                        row {
+                            cell(r)
+                            cell("Dynamic")
+                        }
+                    }
+                }
+                video(mediaUrl) {
+                    id = "vid"
+                    controls = sahi
+                }
+                audio("https://example.com/song.mp3") {
+                    id = "aud"
+                    controls = galat
+                }
+                iframe("https://example.com/embed", "Preview") {
+                    id = "frm"
+                    class = "embed"
+                }
+            }
+        }
+        """
+        program = Parser(Lexer(code).tokenize()).parse()
+        bundle = WebTranspiler().transpile(program)
+
+        self.assertIn("<ul ", bundle.html)
+        self.assertIn('id="ul-list"', bundle.html)
+        self.assertIn('class="plain-list"', bundle.html)
+        self.assertIn("<li ", bundle.html)
+        self.assertIn("<ol ", bundle.html)
+        self.assertIn('id="ol-list"', bundle.html)
+        self.assertIn('id="ol-attr"', bundle.html)
+
+        self.assertIn("<table ", bundle.html)
+        self.assertIn('id="tbl"', bundle.html)
+        self.assertIn('class="grid"', bundle.html)
+        self.assertIn("<tr ", bundle.html)
+        self.assertIn("<th ", bundle.html)
+        self.assertIn("<tbody ", bundle.html)
+
+        self.assertIn("<video ", bundle.html)
+        self.assertIn('id="vid"', bundle.html)
+        self.assertIn(" controls", bundle.html)
+        self.assertIn("<audio ", bundle.html)
+        self.assertIn('id="aud"', bundle.html)
+        self.assertIn("<iframe ", bundle.html)
+        self.assertIn('id="frm"', bundle.html)
+        self.assertIn('class="embed"', bundle.html)
+
+        self.assertIn("for (const it of items)", bundle.js)
+        self.assertIn('document.createElement("li")', bundle.js)
+        self.assertIn("for (const r of rows)", bundle.js)
+        self.assertIn('document.createElement("tr")', bundle.js)
+        self.assertIn('document.createElement("td")', bundle.js)
+
+    def test_phase2_component_substitution(self):
+        code = """
+        component MediaCard(label, srcUrl) {
+            list {
+                item(label)
+            }
+            table {
+                row {
+                    headerCell("Asset")
+                    cell(label)
+                }
+            }
+            video(srcUrl)
+        }
+        page Home {
+            body {
+                MediaCard("Clip", "https://example.com/clip.mp4")
+            }
+        }
+        """
+        program = Parser(Lexer(code).tokenize()).parse()
+        bundle = WebTranspiler().transpile(program)
+        self.assertIn("<ul ", bundle.html)
+        self.assertIn("<li ", bundle.html)
+        self.assertIn("<table ", bundle.html)
+        self.assertIn("<th ", bundle.html)
+        self.assertIn("<td ", bundle.html)
+        self.assertIn("<video ", bundle.html)
+        self.assertIn("Clip", bundle.js)
+        self.assertIn("https://example.com/clip.mp4", bundle.js)
+
+    def test_phase3_interactive_forms(self):
+        code = """
+        pakdo email = ""
+        pakdo secret = ""
+        pakdo avatar = ""
+        pakdo bio = ""
+        pakdo country = "India"
+        pakdo countries = ["India", "USA"]
+        pakdo agree = galat
+        pakdo plan = "free"
+        pakdo result = ""
+        page Home {
+            title = "Phase 3 Forms"
+            body {
+                form {
+                    id = "reg-form"
+                    class = "form-box"
+                    onSubmit {
+                        result = email + ":" + country + ":" + plan
+                    }
+                    label("Email") {
+                        id = "lbl-email"
+                    }
+                    input(email, "you@example.com") {
+                        id = "inp-email"
+                        type = "email"
+                    }
+                    input(secret, "Password") {
+                        id = "inp-pass"
+                        type = "password"
+                    }
+                    input(avatar, "Upload") {
+                        id = "inp-file"
+                        type = "file"
+                    }
+                    textarea(bio, "Bio") {
+                        id = "txt-bio"
+                    }
+                    select(country, countries) {
+                        id = "sel-country"
+                    }
+                    checkbox(agree, "Accept terms") {
+                        id = "chk-agree"
+                    }
+                    radio(plan, "free", "Free") {
+                        id = "rad-free"
+                    }
+                    radio(plan, "pro", "Pro") {
+                        id = "rad-pro"
+                    }
+                    button("Submit") {
+                        id = "btn-submit"
+                    }
+                }
+            }
+        }
+        """
+        program = Parser(Lexer(code).tokenize()).parse()
+        bundle = WebTranspiler().transpile(program)
+
+        self.assertIn('<form id="reg-form" class="form-box">', bundle.html)
+        self.assertIn('<label id="lbl-email"', bundle.html)
+        self.assertIn('id="inp-email" type="email"', bundle.html)
+        self.assertIn('id="inp-pass" type="password"', bundle.html)
+        self.assertIn('id="inp-file" type="file"', bundle.html)
+        self.assertIn('<textarea id="txt-bio"', bundle.html)
+        self.assertIn('<select id="sel-country"', bundle.html)
+        self.assertIn('class="axom-check"', bundle.html)
+        self.assertIn('id="chk-agree" type="checkbox"', bundle.html)
+        self.assertIn('id="rad-free" type="radio" name="plan"', bundle.html)
+        self.assertIn('id="rad-pro" type="radio" name="plan"', bundle.html)
+        self.assertIn('id="btn-submit" type="submit"', bundle.html)
+
+        self.assertIn('addEventListener("submit"', bundle.js)
+        self.assertIn("e.preventDefault()", bundle.js)
+        self.assertIn('addEventListener("input"', bundle.js)
+        self.assertIn('addEventListener("change"', bundle.js)
+        self.assertIn("Boolean(agree)", bundle.js)
+        self.assertIn('plan === "free"', bundle.js)
+        self.assertNotIn("inp-file.value =", bundle.js)
+
+    def test_phase3_form_component_substitution(self):
+        code = """
+        pakdo userBio = ""
+        pakdo userRole = "dev"
+        pakdo roles = ["dev", "ops"]
+        pakdo ok = sahi
+        component FormFields(lblText) {
+            form {
+                label(lblText)
+                textarea(userBio, "Enter bio")
+                select(userRole, roles)
+                checkbox(ok, "Confirmed")
+                radio(userRole, "dev", "Developer")
+                button("Save")
+            }
+        }
+        page Home {
+            body {
+                FormFields("Profile")
+            }
+        }
+        """
+        program = Parser(Lexer(code).tokenize()).parse()
+        bundle = WebTranspiler().transpile(program)
+        self.assertIn("<form ", bundle.html)
+        self.assertIn("<label ", bundle.html)
+        self.assertIn("<textarea ", bundle.html)
+        self.assertIn("<select ", bundle.html)
+        self.assertIn('type="checkbox"', bundle.html)
+        self.assertIn('type="radio"', bundle.html)
+        self.assertIn('type="submit"', bundle.html)
+        self.assertIn("Profile", bundle.js)
+
+    def test_phase4_meta_favicon_conditional_ui_and_events(self):
+        code = """
+        pakdo name = ""
+        pakdo bio = ""
+        pakdo role = "user"
+        pakdo roles = ["user", "admin"]
+        pakdo active = sahi
+        pakdo log = ""
+
+        component ConditionalNote(msg) {
+            agar active {
+                paragraph("Active: " + msg)
+            } warna {
+                paragraph("Inactive")
+            }
+        }
+
+        page Home {
+            title = "Phase 4 Page"
+            meta("description", "Phase 4 description")
+            meta("keywords", "axom,phase4")
+            favicon = "https://example.com/icon.png"
+            body {
+                ConditionalNote(role)
+                agar active {
+                    heading("Visible", 2)
+                } warna agar role == "admin" {
+                    heading("Admin Fallback", 2)
+                } warna {
+                    paragraph("Hidden")
+                }
+                input(name, "Name") {
+                    id = "p4-input"
+                    onChange {
+                        log = "input-changed"
+                    }
+                    onKeyPress {
+                        log = "input-keypress"
+                    }
+                }
+                textarea(bio, "Bio") {
+                    id = "p4-textarea"
+                    onChange {
+                        log = "textarea-changed"
+                    }
+                    onKeyPress {
+                        log = "textarea-keypress"
+                    }
+                }
+                select(role, roles) {
+                    id = "p4-select"
+                    onChange {
+                        log = "select-changed"
+                    }
+                }
+                checkbox(active, "Active") {
+                    id = "p4-checkbox"
+                    onChange {
+                        log = "checkbox-changed"
+                    }
+                }
+            }
+        }
+        """
+        program = Parser(Lexer(code).tokenize()).parse()
+        page = [s for s in program.statements if isinstance(s, PageNode)][0]
+        self.assertEqual(page.meta, [("description", "Phase 4 description"), ("keywords", "axom,phase4")])
+        self.assertEqual(page.favicon, "https://example.com/icon.png")
+        ui_ifs = [el for el in page.body if isinstance(el, UIIfNode)]
+        self.assertEqual(len(ui_ifs), 1)
+        self.assertIsNotNone(ui_ifs[0].else_body)
+        self.assertIsInstance(ui_ifs[0].else_body[0], UIIfNode)
+
+        bundle = WebTranspiler().transpile(program)
+        self.assertIn('<meta name="description" content="Phase 4 description" />', bundle.html)
+        self.assertIn('<meta name="keywords" content="axom,phase4" />', bundle.html)
+        self.assertIn('<link rel="icon" href="https://example.com/icon.png" />', bundle.html)
+        self.assertIn('class="axom-if-then"', bundle.html)
+        self.assertIn('class="axom-if-else"', bundle.html)
+        self.assertIn('style="display:none;"', bundle.html)
+        self.assertIn("style.display =", bundle.js)
+        self.assertIn('addEventListener("change", _onChange_', bundle.js)
+        self.assertIn('addEventListener("keypress", _onKeyPress_', bundle.js)
+        self.assertIn("input-changed", bundle.js)
+        self.assertIn("input-keypress", bundle.js)
+        self.assertIn("textarea-changed", bundle.js)
+        self.assertIn("textarea-keypress", bundle.js)
+        self.assertIn("select-changed", bundle.js)
+        self.assertIn("checkbox-changed", bundle.js)
+
+    def test_phase4_single_file_build(self):
+        code = """
+        page Home {
+            title = "Single File"
+            meta("description", "Bundled")
+            favicon = "fav.ico"
+            body {
+                heading("One HTML")
+            }
+        }
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            ax_file = tmp_path / "single.ax"
+            ax_file.write_text(code, encoding="utf-8")
+            out_dir = tmp_path / "dist"
+            exit_code = cmd_build(ax_file, out_dir, single_file=True)
+            self.assertEqual(exit_code, 0)
+            index_html = out_dir / "index.html"
+            self.assertTrue(index_html.exists())
+            self.assertFalse((out_dir / "style.css").exists())
+            self.assertFalse((out_dir / "app.js").exists())
+            content = index_html.read_text(encoding="utf-8")
+            self.assertIn("<style>", content)
+            self.assertIn("<script>", content)
+            self.assertNotIn('href="style.css"', content)
+            self.assertNotIn('src="app.js"', content)
+            self.assertIn('<meta name="description" content="Bundled" />', content)
+            self.assertIn('<link rel="icon" href="fav.ico" />', content)
 
 
 if __name__ == "__main__":
