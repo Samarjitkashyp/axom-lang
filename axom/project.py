@@ -125,6 +125,7 @@ def create_project(project_dir: Path, name: str) -> None:
     root = Path(project_dir)
     for layer in PROJECT_LAYERS:
         (root / layer).mkdir(parents=True, exist_ok=True)
+    (root / "tasveerein").mkdir(parents=True, exist_ok=True)
 
     (root / "axom.json").write_text(
         json.dumps({"name": name, "lang": "axom"}, indent=2) + "\n",

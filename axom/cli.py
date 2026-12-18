@@ -3,6 +3,7 @@
 import argparse
 import functools
 import http.server
+import shutil
 import sys
 import threading
 import time
@@ -14,6 +15,22 @@ from axom.lexer import LexerError
 from axom.parser import ParseError
 from axom.project import create_project, load_program
 from axom.transpiler import TranspileError, WebTranspiler
+
+
+ASSET_DIRS = ("tasveerein", "images", "assets", "public")
+
+
+def _copy_static_assets(target_path: Path, out_dir: Path) -> List[str]:
+    base_dir = target_path if target_path.is_dir() else target_path.parent
+    copied: List[str] = []
+    for folder_name in ASSET_DIRS:
+        src_dir = base_dir / folder_name
+        if src_dir.is_dir():
+            dest_dir = out_dir / folder_name
+            if src_dir.resolve() != dest_dir.resolve():
+                shutil.copytree(src_dir, dest_dir, dirs_exist_ok=True)
+                copied.append(folder_name)
+    return copied
 
 
 def _build_target(
@@ -28,12 +45,15 @@ def _build_target(
     if not single_file:
         (out_dir / "style.css").write_text(bundle.css, encoding="utf-8")
         (out_dir / "app.js").write_text(bundle.js, encoding="utf-8")
+    copied_assets = _copy_static_assets(target_path, out_dir)
     if not dev_mode:
         print(f"AXOM build successful -> {out_dir}")
         print(f"  - {out_dir / 'index.html'}")
         if not single_file:
             print(f"  - {out_dir / 'style.css'}")
             print(f"  - {out_dir / 'app.js'}")
+        for asset_dir in copied_assets:
+            print(f"  - {out_dir / asset_dir}/ (assets copied)")
     return watched_files
 
 

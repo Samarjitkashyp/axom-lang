@@ -1453,6 +1453,21 @@ class TestAxomLang(unittest.TestCase):
         self.assertIn("<progress ", bundle.html)
         self.assertIn('target="_blank"', bundle.html)
 
+    def test_static_asset_folders_copied_on_build(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            proj = root / "my_site"
+            create_project(proj, "my_site")
+            self.assertTrue((proj / "tasveerein").is_dir())
+            (proj / "tasveerein" / "pic.png").write_bytes(b"PNGDATA")
+            (proj / "images").mkdir()
+            (proj / "images" / "logo.png").write_bytes(b"LOGODATA")
+            out_dir = root / "dist"
+            code = cmd_build(proj, out_dir)
+            self.assertEqual(code, 0)
+            self.assertEqual((out_dir / "tasveerein" / "pic.png").read_bytes(), b"PNGDATA")
+            self.assertEqual((out_dir / "images" / "logo.png").read_bytes(), b"LOGODATA")
+
 
 if __name__ == "__main__":
     unittest.main()
