@@ -1,0 +1,23 @@
+// AXOM LANG v0.1 - Terminal Script Example
+
+pakdo naam = "Samarjit"
+pakdo score = 85
+
+kaam greet(user) {
+    dikhao("Namaste " + user + "! AXOM LANG mein swagat hai.")
+}
+
+greet(naam)
+
+agar score >= 80 {
+    dikhao("Result: Bahut badhiya! Score = " + score)
+} warna {
+    dikhao("Result: Aur mehnat karo.")
+}
+
+kaam jodo(a, b) {
+    bhejo a + b
+}
+
+pakdo total = jodo(100, 200)
+dikhao("Total = " + total)

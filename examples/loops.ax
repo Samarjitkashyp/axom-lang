@@ -1,0 +1,14 @@
+// AXOM LANG v0.2 - Lists aur Loops Example
+
+pakdo sheher = ["Guwahati", "Delhi", "Mumbai", "Bengaluru"]
+dikhao("Pehla sheher: " + sheher[0])
+
+har city mein sheher {
+    dikhao("Sheher: " + city)
+}
+
+pakdo ginti = 1
+jabtak ginti <= 3 {
+    dikhao("Ginti: " + ginti)
+    ginti = ginti + 1
+}

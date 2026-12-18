@@ -1,0 +1,112 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "AXOM LANG",
+  "scopeName": "source.axom",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#numbers" },
+    { "include": "#keywords" },
+    { "include": "#web-keywords" },
+    { "include": "#constants" },
+    { "include": "#functions" },
+    { "include": "#operators" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.axom",
+          "match": "//.*$"
+        },
+        {
+          "name": "comment.block.axom",
+          "begin": "/\\*",
+          "end": "\\*/"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.axom",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [
+            {
+              "name": "constant.character.escape.axom",
+              "match": "\\\\."
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.single.axom",
+          "begin": "'",
+          "end": "'",
+          "patterns": [
+            {
+              "name": "constant.character.escape.axom",
+              "match": "\\\\."
+            }
+          ]
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.axom",
+          "match": "\\b\\d+(\\.\\d+)?\\b"
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.axom",
+          "match": "\\b(agar|warna|jabtak|har|mein|bhejo|and|or|not)\\b"
+        },
+        {
+          "name": "keyword.declaration.axom",
+          "match": "\\b(pakdo|kaam|page|component|route)\\b"
+        },
+        {
+          "name": "support.function.builtin.axom",
+          "match": "\\b(dikhao|alert)\\b"
+        }
+      ]
+    },
+    "web-keywords": {
+      "patterns": [
+        {
+          "name": "entity.name.tag.axom",
+          "match": "\\b(title|style|body|heading|paragraph|button|input|image|link|box|onClick)\\b"
+        }
+      ]
+    },
+    "constants": {
+      "patterns": [
+        {
+          "name": "constant.language.axom",
+          "match": "\\b(sahi|galat|khali)\\b"
+        }
+      ]
+    },
+    "functions": {
+      "patterns": [
+        {
+          "name": "entity.name.function.axom",
+          "match": "\\b([A-Za-z_][A-Za-z0-9_]*)\\s*(?=\\()"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.axom",
+          "match": "(=>|==|!=|>=|<=|>|<|=|\\+|-|\\*|/|%|!)"
+        }
+      ]
+    }
+  }
+}

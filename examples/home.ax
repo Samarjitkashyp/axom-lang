@@ -1,0 +1,71 @@
+// AXOM LANG v0.2 - Interactive Website with Components, Input & Loops
+
+pakdo naam = "Dost"
+pakdo count = 0
+pakdo features = ["Hinglish Syntax", "Reusable Components", "Live Dev Server"]
+
+component Header(titleText, subtitleText) {
+    box {
+        style {
+            margin = "0 0 20px 0"
+        }
+        heading(titleText) {
+            color = "#1d4ed8"
+        }
+        paragraph(subtitleText) {
+            color = "#475569"
+        }
+    }
+}
+
+page Home {
+    title = "Meri AXOM Website v0.2"
+
+    style {
+        background = "#f8fafc"
+        color = "#0f172a"
+        maxWidth = "720px"
+        margin = "40px auto"
+    }
+
+    body {
+        Header("Namaste " + naam + "!", "Yeh website AXOM LANG v0.2 mein bani hai.")
+
+        box {
+            style {
+                background = "#ffffff"
+                padding = "24px"
+                radius = "12px"
+                shadow = "0 4px 16px rgba(0,0,0,0.08)"
+            }
+
+            input(naam, "Apna naam likho...")
+
+            heading("Counter: " + count) {
+                fontSize = "1.5rem"
+            }
+
+            button("Count Badhao (+1)") {
+                onClick {
+                    count = count + 1
+                }
+            }
+        }
+
+        box {
+            style {
+                background = "#ffffff"
+                padding = "20px"
+                radius = "12px"
+                margin = "20px 0"
+            }
+            heading("Features:") {
+                fontSize = "1.25rem"
+            }
+            har feat mein features {
+                paragraph("- " + feat)
+            }
+            link("AXOM Examples", "#top")
+        }
+    }
+}
