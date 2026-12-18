@@ -58,6 +58,7 @@ from axom.ast_nodes import (
     TableRowNode,
     TextStyleNode,
     TextareaNode,
+    TimerStmt,
     TokensDecl,
     UIForInNode,
     UIIfNode,
@@ -1257,6 +1258,11 @@ class WebTranspiler:
             it = self._emit_js_expr(stmt.iterable)
             body = "\n".join(self._emit_js_stmt(s, indent + 2) for s in stmt.body)
             return f"{pad}for (const {stmt.var_name} of {it}) {{\n{body}\n{pad}}}"
+        if isinstance(stmt, TimerStmt):
+            js_fn = "setTimeout" if stmt.kind == "timeout" else "setInterval"
+            delay = self._emit_js_expr(stmt.delay_ms)
+            body = "\n".join(self._emit_js_stmt(s, indent + 2) for s in stmt.body)
+            return f"{pad}{js_fn}(() => {{\n{body}\n{pad}  _axomRender();\n{pad}}}, {delay});"
         if isinstance(stmt, ExprStmt):
             return f"{pad}{self._emit_js_expr(stmt.expr)};"
         raise TranspileError(f"Unsupported JS statement: {type(stmt).__name__}")
@@ -1316,5 +1322,21 @@ class WebTranspiler:
                 return "Math.random()"
             if expr.callee == "round":
                 return f"Math.round({args[0]})"
+            if expr.callee == "saveData":
+                return f"localStorage.setItem(String({args[0]}), JSON.stringify({args[1]}))"
+            if expr.callee == "loadData":
+                fb = args[1] if len(args) > 1 else "null"
+                return (
+                    f"((() => {{ try {{ const _v = localStorage.getItem(String({args[0]})); "
+                    f"return _v !== null ? JSON.parse(_v) : {fb}; }} catch (_) {{ return {fb}; }} }})())"
+                )
+            if expr.callee == "deleteData":
+                return f"localStorage.removeItem(String({args[0]}))"
+            if expr.callee == "navigate":
+                return f"(typeof _axomNavigate === 'function' ? _axomNavigate({args[0]}, true) : (location.href = {args[0]}))"
+            if expr.callee == "scrollToTop":
+                return "window.scrollTo({ top: 0, behavior: 'smooth' })"
+            if expr.callee == "copyText":
+                return f"navigator.clipboard?.writeText(String({args[0]}))"
             return f"{expr.callee}({', '.join(args)})"
         raise TranspileError(f"Unsupported JS expression: {type(expr).__name__}")

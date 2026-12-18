@@ -64,7 +64,7 @@
       "patterns": [
         {
           "name": "keyword.control.axom",
-          "match": "\\b(agar|warna|jabtak|har|mein|bhejo|and|or|not)\\b"
+          "match": "\\b(agar|warna|jabtak|har|mein|bhejo|afterDelay|every|and|or|not)\\b"
         },
         {
           "name": "keyword.declaration.axom",

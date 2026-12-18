@@ -995,6 +995,42 @@ class TestAxomLang(unittest.TestCase):
         self.assertIn("String(user.naam).toUpperCase()", bundle.js)
         self.assertIn("todos.length", bundle.js)
 
+    def test_js_phase2_storage_timers_and_browser_helpers(self):
+        code = """
+        pakdo user = loadData("u", "Guest")
+        pakdo ticks = 0
+        every(1000) {
+            ticks = ticks + 1
+        }
+        afterDelay(500) {
+            saveData("u", user)
+        }
+        page Demo {
+            title = "JS Phase 2"
+            body {
+                heading("Ticks: " + ticks)
+                button("Copy") {
+                    onClick {
+                        copyText("hi")
+                        scrollToTop()
+                        navigate("/next")
+                        deleteData("u")
+                    }
+                }
+            }
+        }
+        """
+        program = Parser(Lexer(code).tokenize()).parse()
+        bundle = WebTranspiler().transpile(program)
+        self.assertIn("localStorage.getItem", bundle.js)
+        self.assertIn("localStorage.setItem", bundle.js)
+        self.assertIn("localStorage.removeItem", bundle.js)
+        self.assertIn("setInterval(() => {", bundle.js)
+        self.assertIn("setTimeout(() => {", bundle.js)
+        self.assertIn("navigator.clipboard?.writeText", bundle.js)
+        self.assertIn("window.scrollTo", bundle.js)
+        self.assertIn("_axomNavigate", bundle.js)
+
 
 if __name__ == "__main__":
     unittest.main()

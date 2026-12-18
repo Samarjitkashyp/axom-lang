@@ -1,0 +1,55 @@
+// AXOM LANG v0.13 - JS Phase 2 (LocalStorage, Timers & Browser Helpers)
+
+pakdo savedName = loadData("axom_user", "Dost")
+pakdo seconds = 0
+pakdo statusMsg = "Timer chal raha hai..."
+
+every(1000) {
+    seconds = seconds + 1
+}
+
+afterDelay(3000) {
+    statusMsg = "3 second ho gaye! Welcome " + savedName
+}
+
+page StorageTimerApp {
+    title = "AXOM Storage & Timers"
+
+    style {
+        maxWidth = "680px"
+        margin = "40px auto"
+    }
+
+    body {
+        heading("Namaste " + savedName + "!") {
+            color = "#1d4ed8"
+        }
+        paragraph(statusMsg)
+        paragraph("Live Seconds: " + seconds)
+
+        input(savedName, "Apna naam likho...")
+
+        button("Naam Save Karo") {
+            onClick {
+                saveData("axom_user", savedName)
+                statusMsg = "Naam browser mein save ho gaya!"
+            }
+        }
+        button("Copy Greeting") {
+            marginLeft = "8px"
+            onClick {
+                copyText("Namaste " + savedName + " from AXOM!")
+                statusMsg = "Text clipboard par copy ho gaya!"
+            }
+        }
+        button("Clear Storage") {
+            background = "#dc2626"
+            marginLeft = "8px"
+            onClick {
+                deleteData("axom_user")
+                savedName = "Dost"
+                statusMsg = "Saved data delete ho gaya."
+            }
+        }
+    }
+}

@@ -55,6 +55,7 @@ from axom.ast_nodes import (
     TableRowNode,
     TextStyleNode,
     TextareaNode,
+    TimerStmt,
     TokensDecl,
     UIForInNode,
     UIIfNode,
@@ -183,6 +184,8 @@ class Parser:
             return self._parse_while_stmt()
         if tok.kind == "HAR":
             return self._parse_for_in_stmt()
+        if tok.kind in ("AFTER_DELAY", "EVERY"):
+            return self._parse_timer_stmt()
         if tok.kind == "DIKHAO":
             return self._parse_print_stmt()
         if tok.kind == "BHEJO":
@@ -264,6 +267,15 @@ class Parser:
         iterable = self._parse_expression()
         body = self._parse_block()
         return ForInStmt(var_name=str(var_tok.value), iterable=iterable, body=body, line=kw.line)
+
+    def _parse_timer_stmt(self) -> TimerStmt:
+        kw = self._advance()  # afterDelay or every
+        kind = "timeout" if kw.kind == "AFTER_DELAY" else "interval"
+        self._expect("LPAREN", f"Expected '(' after '{kw.value}'")
+        delay_ms = self._parse_expression()
+        self._expect("RPAREN", f"Expected ')' after {kw.value} delay")
+        body = self._parse_block()
+        return TimerStmt(kind=kind, delay_ms=delay_ms, body=body, line=kw.line)
 
     def _parse_print_stmt(self) -> PrintStmt:
         kw = self._advance()  # dikhao

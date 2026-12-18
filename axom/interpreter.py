@@ -28,6 +28,7 @@ from axom.ast_nodes import (
     ReturnStmt,
     RouteDecl,
     StyleDecl,
+    TimerStmt,
     TokensDecl,
     UnaryOp,
     VarDecl,
@@ -84,6 +85,7 @@ class Interpreter:
     def __init__(self, output_fn=print):
         self.globals = Environment()
         self.functions: Dict[str, FuncDecl] = {}
+        self.storage: Dict[str, Any] = {}
         self.output_fn = output_fn
 
     def run(self, program: Program) -> None:
@@ -163,6 +165,13 @@ class Interpreter:
             for item in items:
                 child_env = Environment(parent=env)
                 child_env.define(stmt.var_name, item)
+                for s in stmt.body:
+                    self._exec(s, child_env)
+            return
+
+        if isinstance(stmt, TimerStmt):
+            if stmt.kind == "timeout":
+                child_env = Environment(parent=env)
                 for s in stmt.body:
                     self._exec(s, child_env)
             return
@@ -278,8 +287,18 @@ class Interpreter:
 
         if isinstance(expr, CallExpr):
             builtin_args = [self._eval(a, env) for a in expr.args] if expr.callee in (
-                "length", "upper", "lower", "trim", "random", "round"
+                "length", "upper", "lower", "trim", "random", "round",
+                "saveData", "loadData", "deleteData"
             ) else None
+            if expr.callee == "saveData":
+                self.storage[str(builtin_args[0])] = builtin_args[1]
+                return builtin_args[1]
+            if expr.callee == "loadData":
+                fallback = builtin_args[1] if len(builtin_args) > 1 else None
+                return self.storage.get(str(builtin_args[0]), fallback)
+            if expr.callee == "deleteData":
+                self.storage.pop(str(builtin_args[0]), None)
+                return None
             if expr.callee == "length":
                 return len(builtin_args[0])
             if expr.callee == "upper":

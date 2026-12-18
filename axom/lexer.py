@@ -30,6 +30,8 @@ KEYWORDS = {
     "jabtak": "JABTAK",
     "har": "HAR",
     "mein": "MEIN",
+    "afterDelay": "AFTER_DELAY",
+    "every": "EVERY",
     "sahi": "SAHI",
     "galat": "GALAT",
     "khali": "KHALI",

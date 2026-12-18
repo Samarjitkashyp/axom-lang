@@ -71,6 +71,14 @@ class ForInStmt:
 
 
 @dataclass
+class TimerStmt:
+    kind: str  # "timeout" or "interval"
+    delay_ms: Any
+    body: List[Any]
+    line: int
+
+
+@dataclass
 class FuncDecl:
     name: str
     params: List[str]
