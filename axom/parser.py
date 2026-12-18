@@ -16,6 +16,7 @@ from axom.ast_nodes import (
     ForInStmt,
     FormNode,
     FuncDecl,
+    GridNode,
     HeadingNode,
     Identifier,
     IfStmt,
@@ -29,15 +30,18 @@ from axom.ast_nodes import (
     ListNode,
     Literal,
     MediaNode,
+    ModalNode,
     PageNode,
     ParagraphNode,
     PrintStmt,
     Program,
+    ProgressNode,
     RadioNode,
     ReturnStmt,
     RouteDecl,
     SelectNode,
     SemanticBoxNode,
+    StyleDecl,
     SvgNode,
     TableCellNode,
     TableNode,
@@ -89,6 +93,9 @@ class Parser:
     def __init__(self, tokens: List[Token]):
         self.tokens = tokens
         self.pos = 0
+        self._last_use_styles: List[str] = []
+        self._last_hover_styles: List[Tuple[str, Any]] = []
+        self._last_mobile_styles: List[Tuple[str, Any]] = []
 
     def _peek(self, offset: int = 0) -> Token:
         idx = self.pos + offset
@@ -139,6 +146,8 @@ class Parser:
 
         if tok.kind == "PAGE":
             return self._parse_page()
+        if tok.kind == "STYLE":
+            return self._parse_style_decl()
         if tok.kind == "ROUTE":
             return self._parse_route()
         if tok.kind == "COMPONENT":
@@ -246,6 +255,43 @@ class Parser:
 
     # --- Web UI Parsing ---
 
+    def _parse_style_decl(self) -> StyleDecl:
+        kw = self._advance()  # style
+        name_tok = self._expect("IDENT", "Expected style name after 'style'")
+        self._expect("LBRACE", "Expected '{' after style name")
+        styles: List[Tuple[str, Any]] = []
+        hover_styles: List[Tuple[str, Any]] = []
+        mobile_styles: List[Tuple[str, Any]] = []
+        while not self._check("RBRACE") and not self._check("EOF"):
+            if self._match("HOVER"):
+                hover_styles.extend(self._parse_prop_block("hover"))
+            elif self._match("MOBILE"):
+                mobile_styles.extend(self._parse_prop_block("mobile"))
+            else:
+                key_tok = self._expect("IDENT", "Expected style property name")
+                self._expect("EQUAL", "Expected '=' after style property")
+                styles.append((str(key_tok.value), self._parse_expression()))
+                self._consume_optional_semicolon()
+        self._expect("RBRACE", "Expected '}' to close style declaration")
+        return StyleDecl(
+            name=str(name_tok.value),
+            styles=styles,
+            hover_styles=hover_styles,
+            mobile_styles=mobile_styles,
+            line=kw.line,
+        )
+
+    def _parse_prop_block(self, name: str) -> List[Tuple[str, Any]]:
+        self._expect("LBRACE", f"Expected '{{' after '{name}'")
+        props: List[Tuple[str, Any]] = []
+        while not self._check("RBRACE") and not self._check("EOF"):
+            key_tok = self._expect("IDENT", f"Expected property name inside '{name}'")
+            self._expect("EQUAL", f"Expected '=' after property inside '{name}'")
+            props.append((str(key_tok.value), self._parse_expression()))
+            self._consume_optional_semicolon()
+        self._expect("RBRACE", f"Expected '}}' to close '{name}' block")
+        return props
+
     def _parse_route(self) -> RouteDecl:
         kw = self._advance()  # route
         path_tok = self._expect("STRING", "Expected route path string (e.g. \"/\") after 'route'")
@@ -349,7 +395,16 @@ class Parser:
                 styles, attrs, extra_level, _, _, _, _ = self._parse_inline_ui_styles(allow_level=True)
                 if extra_level is not None:
                     level = extra_level
-            return HeadingNode(text=text, level=level, styles=styles, attrs=attrs, line=tok.line)
+            return HeadingNode(
+                text=text,
+                level=level,
+                styles=styles,
+                hover_styles=self._last_hover_styles,
+                mobile_styles=self._last_mobile_styles,
+                use_styles=self._last_use_styles,
+                attrs=attrs,
+                line=tok.line,
+            )
 
         if tok.kind == "PARAGRAPH":
             self._advance()
@@ -357,7 +412,15 @@ class Parser:
             text = self._parse_expression()
             self._expect("RPAREN", "Expected ')' after paragraph text")
             styles, attrs = self._parse_optional_styles()
-            return ParagraphNode(text=text, styles=styles, attrs=attrs, line=tok.line)
+            return ParagraphNode(
+                text=text,
+                styles=styles,
+                hover_styles=self._last_hover_styles,
+                mobile_styles=self._last_mobile_styles,
+                use_styles=self._last_use_styles,
+                attrs=attrs,
+                line=tok.line,
+            )
 
         if tok.kind in TEXT_STYLE_TAGS:
             self._advance()
@@ -389,14 +452,76 @@ class Parser:
             self._advance()
             children, styles, attrs, _, _ = self._parse_ui_container_block(str(tok.value))
             if tok.kind == "BOX":
-                return BoxNode(children=children, styles=styles, attrs=attrs, line=tok.line)
+                return BoxNode(
+                    children=children,
+                    styles=styles,
+                    hover_styles=self._last_hover_styles,
+                    mobile_styles=self._last_mobile_styles,
+                    use_styles=self._last_use_styles,
+                    attrs=attrs,
+                    line=tok.line,
+                )
             return SemanticBoxNode(
                 tag=str(tok.value),
                 children=children,
                 styles=styles,
+                hover_styles=self._last_hover_styles,
+                mobile_styles=self._last_mobile_styles,
+                use_styles=self._last_use_styles,
                 attrs=attrs,
                 line=tok.line,
             )
+
+        if tok.kind == "GRID":
+            self._advance()
+            columns: Any = 2
+            gap: Any = "16px"
+            if self._match("LPAREN"):
+                if not self._check("RPAREN"):
+                    columns = self._parse_expression()
+                    if self._match("COMMA"):
+                        gap = self._parse_expression()
+                self._expect("RPAREN", "Expected ')' after grid arguments")
+            children, styles, attrs, _, _ = self._parse_ui_container_block("grid")
+            return GridNode(
+                columns=columns,
+                gap=gap,
+                children=children,
+                styles=styles,
+                hover_styles=self._last_hover_styles,
+                mobile_styles=self._last_mobile_styles,
+                use_styles=self._last_use_styles,
+                attrs=attrs,
+                line=tok.line,
+            )
+
+        if tok.kind == "MODAL":
+            self._advance()
+            self._expect("LPAREN", "Expected '(' after 'modal'")
+            is_open = self._parse_expression()
+            self._expect("RPAREN", "Expected ')' after modal condition")
+            children, styles, attrs, _, _ = self._parse_ui_container_block("modal")
+            return ModalNode(
+                is_open=is_open,
+                children=children,
+                styles=styles,
+                hover_styles=self._last_hover_styles,
+                mobile_styles=self._last_mobile_styles,
+                use_styles=self._last_use_styles,
+                attrs=attrs,
+                line=tok.line,
+            )
+
+        if tok.kind == "PROGRESS":
+            self._advance()
+            self._expect("LPAREN", "Expected '(' after 'progress'")
+            val = self._parse_expression()
+            max_val: Any = 100
+            if self._match("COMMA"):
+                max_val = self._parse_expression()
+            self._expect("RPAREN", "Expected ')' after progress arguments")
+            styles, attrs = self._parse_optional_styles()
+            return ProgressNode(value=val, max_val=max_val, styles=styles, attrs=attrs, line=tok.line)
 
         if tok.kind == "FORM":
             self._advance()
@@ -516,11 +641,26 @@ class Parser:
             on_click: List[Any] = []
             styles: List[Tuple[str, Any]] = []
             attrs: Dict[str, Any] = {}
+            use_styles: List[str] = []
+            hover_styles: List[Tuple[str, Any]] = []
+            mobile_styles: List[Tuple[str, Any]] = []
             if self._check("LBRACE"):
                 self._advance()
                 while not self._check("RBRACE") and not self._check("EOF"):
                     if self._check("STYLE"):
                         styles.extend(self._parse_style_block())
+                    elif self._match("USE"):
+                        use_tok = self._expect("IDENT", "Expected style name after 'use'")
+                        use_styles.append(str(use_tok.value))
+                        self._consume_optional_semicolon()
+                    elif self._match("HOVER"):
+                        hover_styles.extend(self._parse_prop_block("hover"))
+                    elif self._match("MOBILE"):
+                        mobile_styles.extend(self._parse_prop_block("mobile"))
+                    elif self._match("TOOLTIP"):
+                        self._expect("EQUAL", "Expected '=' after 'tooltip'")
+                        attrs["title"] = self._parse_expression()
+                        self._consume_optional_semicolon()
                     elif self._check("ON_CLICK"):
                         self._advance()
                         on_click = self._parse_block()
@@ -532,7 +672,12 @@ class Parser:
                     elif self._current().kind == "IDENT" and self._peek(1).kind == "EQUAL":
                         key_tok = self._advance()
                         self._advance()  # '='
-                        styles.append((str(key_tok.value), self._parse_expression()))
+                        key_name = str(key_tok.value)
+                        val = self._parse_expression()
+                        if key_name.startswith(("aria_", "data_")):
+                            attrs[key_name.replace("_", "-")] = val
+                        else:
+                            styles.append((key_name, val))
                         self._consume_optional_semicolon()
                     else:
                         raise ParseError(
@@ -540,7 +685,16 @@ class Parser:
                             self._current(),
                         )
                 self._expect("RBRACE", "Expected '}' to close button block")
-            return ButtonNode(label=label, on_click=on_click, styles=styles, attrs=attrs, line=tok.line)
+            return ButtonNode(
+                label=label,
+                on_click=on_click,
+                styles=styles,
+                hover_styles=hover_styles,
+                mobile_styles=mobile_styles,
+                use_styles=use_styles,
+                attrs=attrs,
+                line=tok.line,
+            )
 
         if tok.kind == "INPUT":
             self._advance()
@@ -751,6 +905,9 @@ class Parser:
 
     def _parse_optional_styles(self) -> Tuple[List[Tuple[str, Any]], Dict[str, Any]]:
         if not self._check("LBRACE"):
+            self._last_use_styles = []
+            self._last_hover_styles = []
+            self._last_mobile_styles = []
             return [], {}
         styles, attrs, _, _, _, _, _ = self._parse_inline_ui_styles()
         return styles, attrs
@@ -762,11 +919,26 @@ class Parser:
         children: List[Any] = []
         styles: List[Tuple[str, Any]] = []
         attrs: Dict[str, Any] = {}
+        use_styles: List[str] = []
+        hover_styles: List[Tuple[str, Any]] = []
+        mobile_styles: List[Tuple[str, Any]] = []
         ordered: Optional[bool] = None
         on_submit: List[Any] = []
         while not self._check("RBRACE") and not self._check("EOF"):
             if self._check("STYLE"):
                 styles.extend(self._parse_style_block())
+            elif self._match("USE"):
+                use_tok = self._expect("IDENT", "Expected style name after 'use'")
+                use_styles.append(str(use_tok.value))
+                self._consume_optional_semicolon()
+            elif self._match("HOVER"):
+                hover_styles.extend(self._parse_prop_block("hover"))
+            elif self._match("MOBILE"):
+                mobile_styles.extend(self._parse_prop_block("mobile"))
+            elif self._match("TOOLTIP"):
+                self._expect("EQUAL", "Expected '=' after 'tooltip'")
+                attrs["title"] = self._parse_expression()
+                self._consume_optional_semicolon()
             elif allow_on_submit and self._check("ON_SUBMIT"):
                 self._advance()
                 on_submit = self._parse_block()
@@ -798,6 +970,9 @@ class Parser:
             else:
                 children.append(self._parse_ui_element())
         self._expect("RBRACE", f"Expected '}}' to close {tag_name}")
+        self._last_use_styles = use_styles
+        self._last_hover_styles = hover_styles
+        self._last_mobile_styles = mobile_styles
         return children, styles, attrs, ordered, on_submit
 
     def _parse_inline_ui_styles(
@@ -812,6 +987,9 @@ class Parser:
         self._advance()  # '{'
         styles: List[Tuple[str, Any]] = []
         attrs: Dict[str, Any] = {}
+        use_styles: List[str] = []
+        hover_styles: List[Tuple[str, Any]] = []
+        mobile_styles: List[Tuple[str, Any]] = []
         level: Optional[int] = None
         controls: bool = True
         input_type: Optional[str] = None
@@ -821,6 +999,18 @@ class Parser:
         while not self._check("RBRACE") and not self._check("EOF"):
             if self._check("STYLE"):
                 styles.extend(self._parse_style_block())
+            elif self._match("USE"):
+                use_tok = self._expect("IDENT", "Expected style name after 'use'")
+                use_styles.append(str(use_tok.value))
+                self._consume_optional_semicolon()
+            elif self._match("HOVER"):
+                hover_styles.extend(self._parse_prop_block("hover"))
+            elif self._match("MOBILE"):
+                mobile_styles.extend(self._parse_prop_block("mobile"))
+            elif self._match("TOOLTIP"):
+                self._expect("EQUAL", "Expected '=' after 'tooltip'")
+                attrs["title"] = self._parse_expression()
+                self._consume_optional_semicolon()
             elif allow_on_change and self._check("ON_CHANGE"):
                 self._advance()
                 on_change = self._parse_block()
@@ -872,6 +1062,9 @@ class Parser:
                     styles.append((key_name, val))
                 self._consume_optional_semicolon()
         self._expect("RBRACE", "Expected '}' to close style block")
+        self._last_use_styles = use_styles
+        self._last_hover_styles = hover_styles
+        self._last_mobile_styles = mobile_styles
         return styles, attrs, level, controls, input_type, on_change, on_key_press
 
     # --- Expressions (Precedence Climbing) ---

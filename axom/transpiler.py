@@ -19,6 +19,7 @@ from axom.ast_nodes import (
     ForInStmt,
     FormNode,
     FuncDecl,
+    GridNode,
     HeadingNode,
     Identifier,
     IfStmt,
@@ -32,15 +33,18 @@ from axom.ast_nodes import (
     ListNode,
     Literal,
     MediaNode,
+    ModalNode,
     PageNode,
     ParagraphNode,
     PrintStmt,
     Program,
+    ProgressNode,
     RadioNode,
     ReturnStmt,
     RouteDecl,
     SelectNode,
     SemanticBoxNode,
+    StyleDecl,
     SvgNode,
     TableCellNode,
     TableNode,
@@ -100,6 +104,8 @@ class WebTranspiler:
         self._radio_bindings: List[Tuple[str, str, Any]] = []  # (el_id, var_name, value_expr)
         self._loop_blocks: List[Tuple[str, UIForInNode]] = []
         self._if_blocks: List[Tuple[str, UIIfNode]] = []
+        self._modal_bindings: List[Tuple[str, Any]] = []
+        self._named_styles: Dict[str, StyleDecl] = {}
         self._components: Dict[str, ComponentDecl] = {}
 
     def _next_id(self, prefix: str = "axom-el") -> str:
@@ -114,6 +120,8 @@ class WebTranspiler:
         for s in program.statements:
             if isinstance(s, ComponentDecl):
                 self._components[s.name] = s
+            elif isinstance(s, StyleDecl):
+                self._named_styles[s.name] = s
 
         routes = [s for s in program.statements if isinstance(s, RouteDecl)]
         pages_by_name = {p.name: p for p in pages}
@@ -122,7 +130,7 @@ class WebTranspiler:
                 raise TranspileError(f"Route '{r.path}' points to undefined page '{r.page_name}'.")
 
         logic_stmts = [
-            s for s in program.statements if not isinstance(s, (PageNode, ComponentDecl, RouteDecl))
+            s for s in program.statements if not isinstance(s, (PageNode, ComponentDecl, RouteDecl, StyleDecl))
         ]
 
         # Base CSS reset + clean defaults
@@ -154,8 +162,23 @@ class WebTranspiler:
             "textarea { min-height: 100px; resize: vertical; }\n"
             ".axom-check { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; cursor: pointer; font-weight: 400; }\n"
             ".axom-check input { width: auto; max-width: none; margin-bottom: 0; display: inline-block; }\n"
-            ".axom-box { margin: 16px 0; }"
+            ".axom-box { margin: 16px 0; }\n"
+            ".axom-grid { display: grid; margin: 16px 0; }\n"
+            "@media (max-width: 768px) { .axom-grid { grid-template-columns: 1fr !important; } }\n"
+            "dialog.axom-modal { margin: auto; padding: 24px; border: none; border-radius: 12px; max-width: 520px; width: 90%; box-shadow: 0 20px 40px rgba(0,0,0,0.2); }\n"
+            "dialog.axom-modal::backdrop { background: rgba(15, 23, 42, 0.55); }\n"
+            "progress { width: 100%; max-width: 360px; height: 14px; display: block; margin-bottom: 12px; }"
         )
+
+        for style_name, style_decl in self._named_styles.items():
+            sel = f".axom-style-{style_name}"
+            if style_decl.styles:
+                self._css_rules.append(self._build_css_rule(sel, style_decl.styles))
+            if style_decl.hover_styles:
+                self._css_rules.append(self._build_css_rule(f"{sel}:hover", style_decl.hover_styles))
+            if style_decl.mobile_styles:
+                inner_rule = self._build_css_rule(sel, style_decl.mobile_styles)
+                self._css_rules.append(f"@media (max-width: 768px) {{\n{inner_rule}\n}}")
 
         if routes:
             body_sections = []
@@ -258,6 +281,12 @@ class WebTranspiler:
                 else_var = f"{c_var}_else"
                 js_lines.append(f"  const {else_var} = document.getElementById({json.dumps(f'{if_id}-else')});")
                 js_lines.append(f"  if ({else_var}) {else_var}.style.display = {c_var} ? 'none' : 'block';")
+
+        for modal_id, open_expr in self._modal_bindings:
+            m_var = f"_modal_{self._safe_js_ident(modal_id)}"
+            open_js = self._emit_js_expr(open_expr)
+            js_lines.append(f"  const {m_var} = document.getElementById({json.dumps(modal_id)});")
+            js_lines.append(f"  if ({m_var}) {{ if ({open_js}) {{ if (!{m_var}.open) {m_var}.showModal(); }} else {{ if ({m_var}.open) {m_var}.close(); }} }}")
         js_lines.append("}")
 
         for el_id, var_name, _ in self._input_bindings:
@@ -431,17 +460,15 @@ class WebTranspiler:
             level = node.level if isinstance(getattr(node, "level", 1), int) else 1
             level = max(1, min(6, level))
             self._bindings.append((el_id, "textContent", node.text))
-            if node.styles:
-                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
-            attr_str = self._format_attrs(el_id, node.attrs)
+            self._apply_ui_styles(el_id, node)
+            attr_str = self._format_attrs(el_id, node.attrs, default_class=self._style_classes(node))
             return f"{pad}<h{level} {attr_str}>{html.escape(self._static_preview(node.text))}</h{level}>"
 
         if isinstance(node, ParagraphNode):
             el_id = self._resolve_id(node.attrs, "para")
             self._bindings.append((el_id, "textContent", node.text))
-            if node.styles:
-                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
-            attr_str = self._format_attrs(el_id, node.attrs)
+            self._apply_ui_styles(el_id, node)
+            attr_str = self._format_attrs(el_id, node.attrs, default_class=self._style_classes(node))
             return f"{pad}<p {attr_str}>{html.escape(self._static_preview(node.text))}</p>"
 
         if isinstance(node, TextStyleNode):
@@ -462,12 +489,11 @@ class WebTranspiler:
         if isinstance(node, ButtonNode):
             el_id = self._resolve_id(node.attrs, "btn")
             self._bindings.append((el_id, "textContent", node.label))
-            if node.styles:
-                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
+            self._apply_ui_styles(el_id, node)
             if node.on_click:
                 self._click_handlers.append((el_id, node.on_click))
             btn_type = "submit" if (in_form and not node.on_click) else "button"
-            attr_str = self._format_attrs(el_id, node.attrs)
+            attr_str = self._format_attrs(el_id, node.attrs, default_class=self._style_classes(node))
             return f'{pad}<button {attr_str} type="{btn_type}">{html.escape(self._static_preview(node.label))}</button>'
 
         if isinstance(node, InputNode):
@@ -584,9 +610,8 @@ class WebTranspiler:
 
         if isinstance(node, BoxNode):
             el_id = self._resolve_id(node.attrs, "box")
-            if node.styles:
-                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
-            attr_str = self._format_attrs(el_id, node.attrs, default_class="axom-box")
+            self._apply_ui_styles(el_id, node)
+            attr_str = self._format_attrs(el_id, node.attrs, default_class=self._style_classes(node, "axom-box"))
             inner = "\n".join(self._render_ui_node(c, indent + 2, in_form=in_form) for c in node.children)
             if inner:
                 return f"{pad}<div {attr_str}>\n{inner}\n{pad}</div>"
@@ -594,13 +619,43 @@ class WebTranspiler:
 
         if isinstance(node, SemanticBoxNode):
             el_id = self._resolve_id(node.attrs, node.tag)
-            if node.styles:
-                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
-            attr_str = self._format_attrs(el_id, node.attrs)
+            self._apply_ui_styles(el_id, node)
+            attr_str = self._format_attrs(el_id, node.attrs, default_class=self._style_classes(node))
             inner = "\n".join(self._render_ui_node(c, indent + 2, in_form=in_form) for c in node.children)
             if inner:
                 return f"{pad}<{node.tag} {attr_str}>\n{inner}\n{pad}</{node.tag}>"
             return f"{pad}<{node.tag} {attr_str}></{node.tag}>"
+
+        if isinstance(node, GridNode):
+            el_id = self._resolve_id(node.attrs, "grid")
+            cols_val = node.columns.value if isinstance(node.columns, Literal) else node.columns
+            gap_val = node.gap.value if isinstance(node.gap, Literal) else node.gap
+            grid_styles = [
+                ("grid-template-columns", Literal(f"repeat({cols_val}, minmax(0, 1fr))", node.line)),
+                ("gap", Literal(str(gap_val), node.line)),
+            ] + list(node.styles)
+            self._css_rules.append(self._build_css_rule(f"#{el_id}", grid_styles))
+            self._apply_hover_mobile_styles(el_id, node)
+            attr_str = self._format_attrs(el_id, node.attrs, default_class=self._style_classes(node, "axom-grid"))
+            inner = "\n".join(self._render_ui_node(c, indent + 2, in_form=in_form) for c in node.children)
+            return f"{pad}<div {attr_str}>\n{inner}\n{pad}</div>"
+
+        if isinstance(node, ModalNode):
+            el_id = self._resolve_id(node.attrs, "modal")
+            self._apply_ui_styles(el_id, node)
+            self._modal_bindings.append((el_id, node.is_open))
+            attr_str = self._format_attrs(el_id, node.attrs, default_class=self._style_classes(node, "axom-modal"))
+            inner = "\n".join(self._render_ui_node(c, indent + 2, in_form=in_form) for c in node.children)
+            return f"{pad}<dialog {attr_str}>\n{inner}\n{pad}</dialog>"
+
+        if isinstance(node, ProgressNode):
+            el_id = self._resolve_id(node.attrs, "progress")
+            self._bindings.append((el_id, "value", node.value))
+            self._bindings.append((el_id, "max", node.max_val))
+            if node.styles:
+                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
+            attr_str = self._format_attrs(el_id, node.attrs)
+            return f'{pad}<progress {attr_str} value="0" max="100"></progress>'
 
         if isinstance(node, ListNode):
             tag = "ol" if node.ordered else "ul"
@@ -716,6 +771,20 @@ class WebTranspiler:
 
         if isinstance(node, SvgNode):
             return replace(node, content=self._substitute_expr(node.content, env))
+        if isinstance(node, GridNode):
+            return replace(node, children=[self._substitute_ui(c, env) for c in node.children])
+        if isinstance(node, ModalNode):
+            return replace(
+                node,
+                is_open=self._substitute_expr(node.is_open, env),
+                children=[self._substitute_ui(c, env) for c in node.children],
+            )
+        if isinstance(node, ProgressNode):
+            return replace(
+                node,
+                value=self._substitute_expr(node.value, env),
+                max_val=self._substitute_expr(node.max_val, env),
+            )
         if isinstance(node, UIIfNode):
             if_id = self._next_id("if")
             self._if_blocks.append((if_id, node))
@@ -881,6 +950,20 @@ class WebTranspiler:
             )
         if isinstance(node, SvgNode):
             return replace(node, content=self._substitute_expr(node.content, env))
+        if isinstance(node, GridNode):
+            return replace(node, children=[self._substitute_ui(c, env) for c in node.children])
+        if isinstance(node, ModalNode):
+            return replace(
+                node,
+                is_open=self._substitute_expr(node.is_open, env),
+                children=[self._substitute_ui(c, env) for c in node.children],
+            )
+        if isinstance(node, ProgressNode):
+            return replace(
+                node,
+                value=self._substitute_expr(node.value, env),
+                max_val=self._substitute_expr(node.max_val, env),
+            )
         if isinstance(node, UIIfNode):
             return replace(
                 node,
@@ -929,6 +1012,28 @@ class WebTranspiler:
     def _resolve_id(self, attrs: Optional[Dict[str, Any]], prefix: str) -> str:
         custom_id = self._attr_value(attrs, "id")
         return custom_id if custom_id else self._next_id(prefix)
+
+    def _style_classes(self, node: Any, base_class: str = "") -> str:
+        classes = [base_class] if base_class else []
+        for s_name in getattr(node, "use_styles", []):
+            if s_name not in self._named_styles:
+                raise TranspileError(f"Undefined style '{s_name}'. Declare `style {s_name} {{ ... }}` first.")
+            classes.append(f"axom-style-{s_name}")
+        return " ".join(classes)
+
+    def _apply_hover_mobile_styles(self, el_id: str, node: Any) -> None:
+        hover = getattr(node, "hover_styles", [])
+        if hover:
+            self._css_rules.append(self._build_css_rule(f"#{el_id}:hover", hover))
+        mobile = getattr(node, "mobile_styles", [])
+        if mobile:
+            inner_rule = self._build_css_rule(f"#{el_id}", mobile)
+            self._css_rules.append(f"@media (max-width: 768px) {{\n{inner_rule}\n}}")
+
+    def _apply_ui_styles(self, el_id: str, node: Any) -> None:
+        if getattr(node, "styles", None):
+            self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
+        self._apply_hover_mobile_styles(el_id, node)
 
     def _format_attrs(
         self,

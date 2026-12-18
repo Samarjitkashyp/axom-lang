@@ -92,6 +92,9 @@ class HeadingNode:
     text: Any
     level: int = 1
     styles: List[Tuple[str, Any]] = field(default_factory=list)
+    hover_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    mobile_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    use_styles: List[str] = field(default_factory=list)
     attrs: Dict[str, Any] = field(default_factory=dict)
     line: int = 0
 
@@ -100,6 +103,9 @@ class HeadingNode:
 class ParagraphNode:
     text: Any
     styles: List[Tuple[str, Any]] = field(default_factory=list)
+    hover_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    mobile_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    use_styles: List[str] = field(default_factory=list)
     attrs: Dict[str, Any] = field(default_factory=dict)
     line: int = 0
 
@@ -108,6 +114,9 @@ class ParagraphNode:
 class BoxNode:
     children: List[Any] = field(default_factory=list)
     styles: List[Tuple[str, Any]] = field(default_factory=list)
+    hover_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    mobile_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    use_styles: List[str] = field(default_factory=list)
     attrs: Dict[str, Any] = field(default_factory=dict)
     line: int = 0
 
@@ -117,6 +126,9 @@ class SemanticBoxNode:
     tag: str
     children: List[Any] = field(default_factory=list)
     styles: List[Tuple[str, Any]] = field(default_factory=list)
+    hover_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    mobile_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    use_styles: List[str] = field(default_factory=list)
     attrs: Dict[str, Any] = field(default_factory=dict)
     line: int = 0
 
@@ -153,6 +165,49 @@ class SvgNode:
     width: Any = None
     height: Any = None
     view_box: Any = None
+    styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
+    line: int = 0
+
+
+@dataclass
+class StyleDecl:
+    name: str
+    styles: List[Tuple[str, Any]] = field(default_factory=list)
+    hover_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    mobile_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    line: int = 0
+
+
+@dataclass
+class GridNode:
+    columns: Any = 2
+    gap: Any = "16px"
+    children: List[Any] = field(default_factory=list)
+    styles: List[Tuple[str, Any]] = field(default_factory=list)
+    hover_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    mobile_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    use_styles: List[str] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
+    line: int = 0
+
+
+@dataclass
+class ModalNode:
+    is_open: Any
+    children: List[Any] = field(default_factory=list)
+    styles: List[Tuple[str, Any]] = field(default_factory=list)
+    hover_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    mobile_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    use_styles: List[str] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
+    line: int = 0
+
+
+@dataclass
+class ProgressNode:
+    value: Any
+    max_val: Any = 100
     styles: List[Tuple[str, Any]] = field(default_factory=list)
     attrs: Dict[str, Any] = field(default_factory=dict)
     line: int = 0
@@ -216,6 +271,9 @@ class ButtonNode:
     label: Any
     on_click: List[Any] = field(default_factory=list)
     styles: List[Tuple[str, Any]] = field(default_factory=list)
+    hover_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    mobile_styles: List[Tuple[str, Any]] = field(default_factory=list)
+    use_styles: List[str] = field(default_factory=list)
     attrs: Dict[str, Any] = field(default_factory=dict)
     line: int = 0
 

@@ -1,0 +1,76 @@
+// AXOM LANG v0.6 - Named Styles, Hover, Mobile, Grid, Modal & Progress
+
+pakdo progressVal = 40
+pakdo showModal = galat
+
+style CardStyle {
+    background = "#ffffff"
+    padding = "20px"
+    radius = "12px"
+    shadow = "0 4px 12px rgba(0,0,0,0.08)"
+    hover {
+        shadow = "0 8px 24px rgba(0,0,0,0.14)"
+    }
+    mobile {
+        padding = "14px"
+    }
+}
+
+page ModernUI {
+    title = "AXOM LANG v0.6 - Modern UI"
+
+    style {
+        background = "#f8fafc"
+        maxWidth = "900px"
+        margin = "40px auto"
+    }
+
+    body {
+        heading("Modern AXOM UI Showcase") {
+            color = "#1e293b"
+            mobile {
+                fontSize = "1.5rem"
+            }
+        }
+
+        grid(2, "20px") {
+            box {
+                use CardStyle
+                heading("Upload Progress", 3)
+                progress(progressVal, 100)
+                button("Badhao (+20%)") {
+                    tooltip = "Progress 20% badhane ke liye click karo"
+                    hover {
+                        background = "#1d4ed8"
+                    }
+                    onClick {
+                        agar progressVal < 100 {
+                            progressVal = progressVal + 20
+                        }
+                    }
+                }
+            }
+
+            box {
+                use CardStyle
+                heading("Interactive Modal", 3)
+                paragraph("Button dabakar native <dialog> modal kholo.")
+                button("Modal Kholo") {
+                    onClick {
+                        showModal = sahi
+                    }
+                }
+            }
+        }
+
+        modal(showModal) {
+            heading("Namaste from AXOM Modal!", 2)
+            paragraph("Yeh ek native HTML5 <dialog> hai jo state se control hota hai.")
+            button("Band Karo") {
+                onClick {
+                    showModal = galat
+                }
+            }
+        }
+    }
+}

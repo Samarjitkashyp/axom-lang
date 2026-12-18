@@ -19,6 +19,7 @@ from axom.ast_nodes import (
     Program,
     ReturnStmt,
     RouteDecl,
+    StyleDecl,
     UnaryOp,
     VarDecl,
     WhileStmt,
@@ -87,7 +88,7 @@ class Interpreter:
                 stmt.line,
             )
 
-        if isinstance(stmt, (ComponentDecl, RouteDecl)):
+        if isinstance(stmt, (ComponentDecl, RouteDecl, StyleDecl)):
             return
 
         if isinstance(stmt, VarDecl):

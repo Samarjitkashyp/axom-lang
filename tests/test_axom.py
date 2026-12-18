@@ -609,6 +609,60 @@ class TestAxomLang(unittest.TestCase):
         self.assertIn("<rect width='50' height='50' /></svg>", bundle.html)
         self.assertIn('<canvas id="board" data-mode="2d" width="320" height="180"></canvas>', bundle.html)
 
+    def test_phase6_named_styles_hover_mobile_grid_modal_progress(self):
+        code = """
+        pakdo pct = 50
+        pakdo openDlg = galat
+
+        style Card {
+            background = "#ffffff"
+            padding = "16px"
+            hover {
+                background = "#f1f5f9"
+            }
+            mobile {
+                padding = "8px"
+            }
+        }
+
+        page Modern {
+            title = "Modern"
+            body {
+                grid(3, "20px") {
+                    box {
+                        use Card
+                        progress(pct, 100)
+                        button("Open") {
+                            tooltip = "Open modal"
+                            hover {
+                                background = "#1e40af"
+                            }
+                            onClick {
+                                openDlg = sahi
+                            }
+                        }
+                    }
+                }
+                modal(openDlg) {
+                    heading("Popup", 2)
+                }
+            }
+        }
+        """
+        program = Parser(Lexer(code).tokenize()).parse()
+        bundle = WebTranspiler().transpile(program)
+        self.assertIn(".axom-style-Card {", bundle.css)
+        self.assertIn(".axom-style-Card:hover {", bundle.css)
+        self.assertIn("@media (max-width: 768px)", bundle.css)
+        self.assertIn("grid-template-columns: repeat(3, minmax(0, 1fr));", bundle.css)
+        self.assertIn('class="axom-box axom-style-Card"', bundle.html)
+        self.assertIn('class="axom-grid"', bundle.html)
+        self.assertIn('<progress ', bundle.html)
+        self.assertIn('<dialog ', bundle.html)
+        self.assertIn('title="Open modal"', bundle.html)
+        self.assertIn("showModal()", bundle.js)
+        self.assertIn(".value = pct;", bundle.js)
+
 
 if __name__ == "__main__":
     unittest.main()

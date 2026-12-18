@@ -66,6 +66,13 @@ KEYWORDS = {
     "figcaption": "FIGCAPTION",
     "canvas": "CANVAS",
     "svg": "SVG",
+    "use": "USE",
+    "hover": "HOVER",
+    "mobile": "MOBILE",
+    "grid": "GRID",
+    "modal": "MODAL",
+    "progress": "PROGRESS",
+    "tooltip": "TOOLTIP",
     # Inline & void tags
     "bold": "BOLD",
     "italic": "ITALIC",
