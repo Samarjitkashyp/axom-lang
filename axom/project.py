@@ -134,19 +134,23 @@ def create_project(project_dir: Path, name: str) -> None:
     (root / "sajawat" / "theme.ax").write_text(
         """// AXOM Sajawat — Design Tokens aur Reusable Styles
 
-tokens {
+rangKhazana {
     primary = "#2563eb"
     surface = "#ffffff"
     ink = "#0f172a"
     muted = "#64748b"
 }
 
-style CardStyle {
-    background = "var(--surface)"
-    color = "var(--ink)"
-    padding = "24px"
-    borderRadius = "14px"
-    shadow = "0 4px 16px rgba(0,0,0,0.08)"
+roop CardStyle {
+    pichhe = "var(--surface)"
+    rang = "var(--ink)"
+    andarJagah = "24px"
+    golai = "14px"
+    chhaya = "0 4px 16px rgba(0,0,0,0.08)"
+    badlaav = "transform 0.2s ease, box-shadow 0.2s ease"
+    uparAanePar {
+        chhaya = "0 8px 24px rgba(0,0,0,0.14)"
+    }
 }
 """,
         encoding="utf-8",

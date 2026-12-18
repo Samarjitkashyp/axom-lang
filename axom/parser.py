@@ -382,25 +382,25 @@ class Parser:
                 continue
             if self._match("HOVER"):
                 hover_styles.extend(self._parse_prop_block("hover"))
-            elif self._match("FOCUS") or (self._current().kind == "IDENT" and self._current().value == "focus" and self._peek(1).kind == "LBRACE"):
+            elif self._match("FOCUS") or (self._current().kind == "IDENT" and self._current().value in ("focus", "dhyanPar") and self._peek(1).kind == "LBRACE"):
                 if self._current().kind == "IDENT":
                     self._advance()
                 focus_styles.extend(self._parse_prop_block("focus"))
-            elif self._match("ACTIVE") or (self._current().kind == "IDENT" and self._current().value == "active" and self._peek(1).kind == "LBRACE"):
+            elif self._match("ACTIVE") or (self._current().kind == "IDENT" and self._current().value in ("active", "dabteWaqt") and self._peek(1).kind == "LBRACE"):
                 if self._current().kind == "IDENT":
                     self._advance()
                 active_styles.extend(self._parse_prop_block("active"))
-            elif self._match("DISABLED") or (self._current().kind == "IDENT" and self._current().value == "disabled" and self._peek(1).kind == "LBRACE"):
+            elif self._match("DISABLED") or (self._current().kind == "IDENT" and self._current().value in ("disabled", "bandPar") and self._peek(1).kind == "LBRACE"):
                 if self._current().kind == "IDENT":
                     self._advance()
                 disabled_styles.extend(self._parse_prop_block("disabled"))
-            elif self._current().kind == "IDENT" and self._current().value == "dark" and self._peek(1).kind == "LBRACE":
+            elif self._current().kind == "IDENT" and self._current().value in ("dark", "raat") and self._peek(1).kind == "LBRACE":
                 self._advance()
                 dark_styles.extend(self._parse_prop_block("dark"))
-            elif self._current().kind == "IDENT" and self._current().value == "tablet" and self._peek(1).kind == "LBRACE":
+            elif self._current().kind == "IDENT" and self._current().value in ("tablet", "beechScreen") and self._peek(1).kind == "LBRACE":
                 self._advance()
                 tablet_styles.extend(self._parse_prop_block("tablet"))
-            elif self._current().kind == "IDENT" and self._current().value == "desktop" and self._peek(1).kind == "LBRACE":
+            elif self._current().kind == "IDENT" and self._current().value in ("desktop", "badaScreen") and self._peek(1).kind == "LBRACE":
                 self._advance()
                 desktop_styles.extend(self._parse_prop_block("desktop"))
             elif self._match("MOBILE"):
@@ -433,10 +433,15 @@ class Parser:
         name = str(tok.value)
         simple_map = {
             "before": "::before",
+            "pehle": "::before",
             "after": "::after",
+            "baad": "::after",
             "placeholder": "::placeholder",
+            "halkaText": "::placeholder",
             "firstChild": ":first-child",
+            "pehla": ":first-child",
             "lastChild": ":last-child",
+            "aakhri": ":last-child",
         }
         if name in simple_map and self._peek(1).kind == "LBRACE":
             self._advance()
@@ -512,7 +517,8 @@ class Parser:
         steps: List[Tuple[str, List[Tuple[str, Any]]]] = []
         while not self._check("RBRACE") and not self._check("EOF"):
             if self._current().kind in ("IDENT", "STRING"):
-                step_name = str(self._advance().value)
+                raw_step = str(self._advance().value)
+                step_name = {"shuru": "from", "ant": "to"}.get(raw_step, raw_step)
             elif self._current().kind == "NUMBER":
                 num_tok = self._advance()
                 if self._match("PERCENT"):
@@ -947,22 +953,22 @@ class Parser:
                         self._consume_optional_semicolon()
                     elif self._match("HOVER"):
                         hover_styles.extend(self._parse_prop_block("hover"))
-                    elif self._current().kind == "IDENT" and self._current().value == "focus" and self._peek(1).kind == "LBRACE":
+                    elif self._current().kind == "IDENT" and self._current().value in ("focus", "dhyanPar") and self._peek(1).kind == "LBRACE":
                         self._advance()
                         focus_styles.extend(self._parse_prop_block("focus"))
-                    elif self._current().kind == "IDENT" and self._current().value == "active" and self._peek(1).kind == "LBRACE":
+                    elif self._current().kind == "IDENT" and self._current().value in ("active", "dabteWaqt") and self._peek(1).kind == "LBRACE":
                         self._advance()
                         active_styles.extend(self._parse_prop_block("active"))
-                    elif self._current().kind == "IDENT" and self._current().value == "disabled" and self._peek(1).kind == "LBRACE":
+                    elif self._current().kind == "IDENT" and self._current().value in ("disabled", "bandPar") and self._peek(1).kind == "LBRACE":
                         self._advance()
                         disabled_styles.extend(self._parse_prop_block("disabled"))
-                    elif self._current().kind == "IDENT" and self._current().value == "dark" and self._peek(1).kind == "LBRACE":
+                    elif self._current().kind == "IDENT" and self._current().value in ("dark", "raat") and self._peek(1).kind == "LBRACE":
                         self._advance()
                         dark_styles.extend(self._parse_prop_block("dark"))
-                    elif self._current().kind == "IDENT" and self._current().value == "tablet" and self._peek(1).kind == "LBRACE":
+                    elif self._current().kind == "IDENT" and self._current().value in ("tablet", "beechScreen") and self._peek(1).kind == "LBRACE":
                         self._advance()
                         tablet_styles.extend(self._parse_prop_block("tablet"))
-                    elif self._current().kind == "IDENT" and self._current().value == "desktop" and self._peek(1).kind == "LBRACE":
+                    elif self._current().kind == "IDENT" and self._current().value in ("desktop", "badaScreen") and self._peek(1).kind == "LBRACE":
                         self._advance()
                         desktop_styles.extend(self._parse_prop_block("desktop"))
                     elif self._match("MOBILE"):
@@ -1307,22 +1313,22 @@ class Parser:
                 self._consume_optional_semicolon()
             elif self._match("HOVER"):
                 hover_styles.extend(self._parse_prop_block("hover"))
-            elif self._current().kind == "IDENT" and self._current().value == "focus" and self._peek(1).kind == "LBRACE":
+            elif self._current().kind == "IDENT" and self._current().value in ("focus", "dhyanPar") and self._peek(1).kind == "LBRACE":
                 self._advance()
                 focus_styles.extend(self._parse_prop_block("focus"))
-            elif self._current().kind == "IDENT" and self._current().value == "active" and self._peek(1).kind == "LBRACE":
+            elif self._current().kind == "IDENT" and self._current().value in ("active", "dabteWaqt") and self._peek(1).kind == "LBRACE":
                 self._advance()
                 active_styles.extend(self._parse_prop_block("active"))
-            elif self._current().kind == "IDENT" and self._current().value == "disabled" and self._peek(1).kind == "LBRACE":
+            elif self._current().kind == "IDENT" and self._current().value in ("disabled", "bandPar") and self._peek(1).kind == "LBRACE":
                 self._advance()
                 disabled_styles.extend(self._parse_prop_block("disabled"))
-            elif self._current().kind == "IDENT" and self._current().value == "dark" and self._peek(1).kind == "LBRACE":
+            elif self._current().kind == "IDENT" and self._current().value in ("dark", "raat") and self._peek(1).kind == "LBRACE":
                 self._advance()
                 dark_styles.extend(self._parse_prop_block("dark"))
-            elif self._current().kind == "IDENT" and self._current().value == "tablet" and self._peek(1).kind == "LBRACE":
+            elif self._current().kind == "IDENT" and self._current().value in ("tablet", "beechScreen") and self._peek(1).kind == "LBRACE":
                 self._advance()
                 tablet_styles.extend(self._parse_prop_block("tablet"))
-            elif self._current().kind == "IDENT" and self._current().value == "desktop" and self._peek(1).kind == "LBRACE":
+            elif self._current().kind == "IDENT" and self._current().value in ("desktop", "badaScreen") and self._peek(1).kind == "LBRACE":
                 self._advance()
                 desktop_styles.extend(self._parse_prop_block("desktop"))
             elif self._match("MOBILE"):
@@ -1413,22 +1419,22 @@ class Parser:
                 self._consume_optional_semicolon()
             elif self._match("HOVER"):
                 hover_styles.extend(self._parse_prop_block("hover"))
-            elif self._current().kind == "IDENT" and self._current().value == "focus" and self._peek(1).kind == "LBRACE":
+            elif self._current().kind == "IDENT" and self._current().value in ("focus", "dhyanPar") and self._peek(1).kind == "LBRACE":
                 self._advance()
                 focus_styles.extend(self._parse_prop_block("focus"))
-            elif self._current().kind == "IDENT" and self._current().value == "active" and self._peek(1).kind == "LBRACE":
+            elif self._current().kind == "IDENT" and self._current().value in ("active", "dabteWaqt") and self._peek(1).kind == "LBRACE":
                 self._advance()
                 active_styles.extend(self._parse_prop_block("active"))
-            elif self._current().kind == "IDENT" and self._current().value == "disabled" and self._peek(1).kind == "LBRACE":
+            elif self._current().kind == "IDENT" and self._current().value in ("disabled", "bandPar") and self._peek(1).kind == "LBRACE":
                 self._advance()
                 disabled_styles.extend(self._parse_prop_block("disabled"))
-            elif self._current().kind == "IDENT" and self._current().value == "dark" and self._peek(1).kind == "LBRACE":
+            elif self._current().kind == "IDENT" and self._current().value in ("dark", "raat") and self._peek(1).kind == "LBRACE":
                 self._advance()
                 dark_styles.extend(self._parse_prop_block("dark"))
-            elif self._current().kind == "IDENT" and self._current().value == "tablet" and self._peek(1).kind == "LBRACE":
+            elif self._current().kind == "IDENT" and self._current().value in ("tablet", "beechScreen") and self._peek(1).kind == "LBRACE":
                 self._advance()
                 tablet_styles.extend(self._parse_prop_block("tablet"))
-            elif self._current().kind == "IDENT" and self._current().value == "desktop" and self._peek(1).kind == "LBRACE":
+            elif self._current().kind == "IDENT" and self._current().value in ("desktop", "badaScreen") and self._peek(1).kind == "LBRACE":
                 self._advance()
                 desktop_styles.extend(self._parse_prop_block("desktop"))
             elif self._match("MOBILE"):

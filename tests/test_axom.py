@@ -1287,6 +1287,84 @@ class TestAxomLang(unittest.TestCase):
         self.assertIn('addEventListener("keypress"', bundle.js)
         self.assertIn('addEventListener("click"', bundle.js)
 
+    def test_pure_hinglish_css_rewrite(self):
+        code = """
+        rangKhazana {
+            neela = "#2563eb"
+        }
+        chal Upar {
+            shuru {
+                chhupna = "0"
+            }
+            ant {
+                chhupna = "1"
+            }
+        }
+        roop Card {
+            pichhe = "#ffffff"
+            rang = "var(--neela)"
+            andarJagah = "20px"
+            golai = "12px"
+            chhaya = "0 4px 12px rgba(0,0,0,0.1)"
+            chalchitra = "Upar 0.4s ease"
+            uparAanePar {
+                ghoomna = "scale(1.03)"
+            }
+            raat {
+                pichhe = "#0f172a"
+            }
+            chhotaScreen {
+                andarJagah = "12px"
+            }
+            pehle {
+                content = "'★'"
+            }
+        }
+        page DesiCss {
+            title = "Desi CSS"
+            body {
+                jaal(2, "16px") {
+                    box {
+                        lagao Card
+                        heading("Hello", 2) {
+                            likhaiMota = "700"
+                            seedha = "center"
+                        }
+                        button("Tap") {
+                            dabteWaqt {
+                                ghoomna = "scale(0.95)"
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        """
+        program = Parser(Lexer(code).tokenize()).parse()
+        bundle = WebTranspiler().transpile(program)
+        self.assertIn(":root {", bundle.css)
+        self.assertIn("--neela: #2563eb;", bundle.css)
+        self.assertIn("@keyframes Upar {", bundle.css)
+        self.assertIn("from {", bundle.css)
+        self.assertIn("to {", bundle.css)
+        self.assertIn("opacity: 0;", bundle.css)
+        self.assertIn(".axom-style-Card {", bundle.css)
+        self.assertIn("background: #ffffff;", bundle.css)
+        self.assertIn("color: var(--neela);", bundle.css)
+        self.assertIn("padding: 20px;", bundle.css)
+        self.assertIn("border-radius: 12px;", bundle.css)
+        self.assertIn("box-shadow: 0 4px 12px rgba(0,0,0,0.1);", bundle.css)
+        self.assertIn("animation: Upar 0.4s ease;", bundle.css)
+        self.assertIn(".axom-style-Card:hover {", bundle.css)
+        self.assertIn("transform: scale(1.03);", bundle.css)
+        self.assertIn("@media (prefers-color-scheme: dark)", bundle.css)
+        self.assertIn("@media (max-width: 768px)", bundle.css)
+        self.assertIn(".axom-style-Card::before {", bundle.css)
+        self.assertIn("grid-template-columns: repeat(2, minmax(0, 1fr));", bundle.css)
+        self.assertIn("font-weight: 700;", bundle.css)
+        self.assertIn("text-align: center;", bundle.css)
+        self.assertIn(":active {", bundle.css)
+
 
 if __name__ == "__main__":
     unittest.main()

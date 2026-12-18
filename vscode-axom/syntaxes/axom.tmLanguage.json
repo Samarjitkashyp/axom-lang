@@ -80,7 +80,7 @@
       "patterns": [
         {
           "name": "entity.name.tag.axom",
-          "match": "\\b(title|meta|favicon|style|use|hover|focus|active|disabled|before|after|placeholder|firstChild|lastChild|nthChild|media|container|supports|layer|selector|attr|animate|tokens|googleFont|dark|tablet|desktop|mobile|tooltip|grid|modal|progress|body|heading|paragraph|button|input|image|link|box|header|footer|nav|main|section|article|aside|blockquote|details|summary|figure|figcaption|canvas|svg|bold|italic|code|divider|lineBreak|list|item|table|row|headerCell|cell|video|audio|iframe|form|label|textarea|select|checkbox|radio|onLoad|khulnePar|onClick|dabanePar|onSubmit|bhejnePar|onChange|badalnePar|onKeyPress|likhnePar)\\b"
+          "match": "\\b(title|meta|favicon|style|roop|use|lagao|hover|uparAanePar|focus|dhyanPar|active|dabteWaqt|disabled|bandPar|before|pehle|after|baad|placeholder|halkaText|firstChild|pehla|lastChild|aakhri|nthChild|media|container|supports|layer|selector|attr|animate|chal|shuru|ant|tokens|rangKhazana|googleFont|dark|raat|tablet|beechScreen|desktop|badaScreen|mobile|chhotaScreen|tooltip|grid|jaal|modal|progress|body|heading|paragraph|button|input|image|link|box|header|footer|nav|main|section|article|aside|blockquote|details|summary|figure|figcaption|canvas|svg|bold|italic|code|divider|lineBreak|list|item|table|row|headerCell|cell|video|audio|iframe|form|label|textarea|select|checkbox|radio|onLoad|khulnePar|onClick|dabanePar|onSubmit|bhejnePar|onChange|badalnePar|onKeyPress|likhnePar)\\b"
         }
       ]
     },

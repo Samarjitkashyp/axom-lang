@@ -1,0 +1,85 @@
+// AXOM LANG v0.18 - 100% Unique Hinglish CSS (No Bootstrap/Tailwind/CSS look)
+
+rangKhazana {
+    neela = "#2563eb"
+    safed = "#ffffff"
+    kaala = "#0f172a"
+}
+
+chal UparAao {
+    shuru {
+        chhupna = "0"
+        ghoomna = "translateY(12px)"
+    }
+    ant {
+        chhupna = "1"
+        ghoomna = "translateY(0)"
+    }
+}
+
+roop ShahiCard {
+    pichhe = "var(--safed)"
+    rang = "var(--kaala)"
+    andarJagah = "24px"
+    golai = "14px"
+    chhaya = "0 6px 20px rgba(0,0,0,0.08)"
+    chalchitra = "UparAao 0.5s ease-out"
+    badlaav = "transform 0.25s ease, box-shadow 0.25s ease"
+
+    uparAanePar {
+        ghoomna = "translateY(-4px)"
+        chhaya = "0 12px 28px rgba(0,0,0,0.14)"
+    }
+    raat {
+        pichhe = "#1e293b"
+        rang = "#f8fafc"
+    }
+    chhotaScreen {
+        andarJagah = "16px"
+    }
+}
+
+page HinglishCssPage {
+    title = "AXOM Pure Hinglish CSS"
+
+    style {
+        pichheRang = "#f1f5f9"
+        zyadaChaudai = "840px"
+        baharJagah = "40px auto"
+    }
+
+    body {
+        jaal(2, "20px") {
+            box {
+                lagao ShahiCard
+                heading("Pure Hinglish CSS", 2) {
+                    rang = "var(--neela)"
+                    likhaiMota = "700"
+                    pehle {
+                        content = "'✨ '"
+                    }
+                }
+                paragraph("Na Bootstrap, na Tailwind — sirf apna roop, rangKhazana, aur jaal!") {
+                    chhupna = "0.85"
+                    lineUnchai = "1.6"
+                }
+            }
+
+            box {
+                lagao ShahiCard
+                heading("Interactive Hinglish Button", 2)
+                button("Upar Aao") {
+                    pichhe = "var(--neela)"
+                    golai = "10px"
+                    badlaav = "transform 0.15s ease"
+                    uparAanePar {
+                        ghoomna = "scale(1.05)"
+                    }
+                    dabteWaqt {
+                        ghoomna = "scale(0.96)"
+                    }
+                }
+            }
+        }
+    }
+}
