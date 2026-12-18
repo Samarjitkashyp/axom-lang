@@ -909,6 +909,39 @@ class TestAxomLang(unittest.TestCase):
         self.assertIn("@supports (display: grid) {", bundle.css)
         self.assertIn("@layer utilities {", bundle.css)
 
+    def test_image_and_link_direct_hover_and_use_styles(self):
+        code = """
+        style ZoomImg {
+            transition = "transform 0.3s ease"
+            hover {
+                transform = "scale(1.08)"
+            }
+        }
+        page Gallery {
+            title = "Gallery"
+            body {
+                link("Visit", "https://example.com") {
+                    color = "#059669"
+                    target = "_blank"
+                    hover {
+                        color = "#047857"
+                    }
+                }
+                image("photo.jpg", "Photo") {
+                    use ZoomImg
+                    width = "300px"
+                }
+            }
+        }
+        """
+        program = Parser(Lexer(code).tokenize()).parse()
+        bundle = WebTranspiler().transpile(program)
+        self.assertIn('class="axom-style-ZoomImg"', bundle.html)
+        self.assertIn('target="_blank"', bundle.html)
+        self.assertIn(".axom-style-ZoomImg:hover {", bundle.css)
+        self.assertIn("transform: scale(1.08);", bundle.css)
+        self.assertIn("color: #047857;", bundle.css)
+
 
 if __name__ == "__main__":
     unittest.main()

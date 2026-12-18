@@ -720,18 +720,16 @@ class WebTranspiler:
             self._bindings.append((el_id, "src", node.src))
             if node.alt is not None:
                 self._bindings.append((el_id, "alt", node.alt))
-            if node.styles:
-                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
-            attr_str = self._format_attrs(el_id, node.attrs)
+            self._apply_ui_styles(el_id, node)
+            attr_str = self._format_attrs(el_id, node.attrs, default_class=self._style_classes(node))
             return f'{pad}<img {attr_str} src="{html.escape(self._static_preview(node.src))}" alt="" />'
 
         if isinstance(node, LinkNode):
             el_id = self._resolve_id(node.attrs, "link")
             self._bindings.append((el_id, "textContent", node.label))
             self._bindings.append((el_id, "href", node.href))
-            if node.styles:
-                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
-            attr_str = self._format_attrs(el_id, node.attrs)
+            self._apply_ui_styles(el_id, node)
+            attr_str = self._format_attrs(el_id, node.attrs, default_class=self._style_classes(node))
             return f'{pad}<a {attr_str} href="#">{html.escape(self._static_preview(node.label))}</a>'
 
         if isinstance(node, BoxNode):

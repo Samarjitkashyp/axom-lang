@@ -1048,7 +1048,23 @@ class Parser:
                 alt = self._parse_expression()
             self._expect("RPAREN", "Expected ')' after image arguments")
             styles, attrs = self._parse_optional_styles()
-            return ImageNode(src=src, alt=alt, styles=styles, attrs=attrs, line=tok.line)
+            return ImageNode(
+                src=src,
+                alt=alt,
+                styles=styles,
+                hover_styles=self._last_hover_styles,
+                focus_styles=self._last_focus_styles,
+                active_styles=self._last_active_styles,
+                disabled_styles=self._last_disabled_styles,
+                dark_styles=self._last_dark_styles,
+                tablet_styles=self._last_tablet_styles,
+                desktop_styles=self._last_desktop_styles,
+                mobile_styles=self._last_mobile_styles,
+                extra_css=self._last_extra_css,
+                use_styles=self._last_use_styles,
+                attrs=attrs,
+                line=tok.line,
+            )
 
         if tok.kind == "LINK":
             self._advance()
@@ -1057,12 +1073,29 @@ class Parser:
             self._expect("COMMA", "Expected ',' between link label and URL")
             href = self._parse_expression()
             self._expect("RPAREN", "Expected ')' after link arguments")
+            has_block = self._check("LBRACE")
             styles, attrs, _, _, _, _, _ = (
                 self._parse_inline_ui_styles(allow_target=True)
-                if self._check("LBRACE")
+                if has_block
                 else ([], {}, None, True, None, [], [])
             )
-            return LinkNode(label=label, href=href, styles=styles, attrs=attrs, line=tok.line)
+            return LinkNode(
+                label=label,
+                href=href,
+                styles=styles,
+                hover_styles=self._last_hover_styles if has_block else [],
+                focus_styles=self._last_focus_styles if has_block else [],
+                active_styles=self._last_active_styles if has_block else [],
+                disabled_styles=self._last_disabled_styles if has_block else [],
+                dark_styles=self._last_dark_styles if has_block else [],
+                tablet_styles=self._last_tablet_styles if has_block else [],
+                desktop_styles=self._last_desktop_styles if has_block else [],
+                mobile_styles=self._last_mobile_styles if has_block else [],
+                extra_css=self._last_extra_css if has_block else [],
+                use_styles=self._last_use_styles if has_block else [],
+                attrs=attrs,
+                line=tok.line,
+            )
 
         if tok.kind == "AGAR":
             return self._parse_ui_if()
