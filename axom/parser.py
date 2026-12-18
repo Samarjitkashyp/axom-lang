@@ -3,6 +3,8 @@
 from typing import Any, Dict, List, Optional, Tuple
 from axom.lexer import Token
 from axom.ast_nodes import (
+    AccordionItemNode,
+    AccordionNode,
     AnimateDecl,
     AssignStmt,
     AvatarNode,
@@ -14,6 +16,7 @@ from axom.ast_nodes import (
     CanvasNode,
     CheckboxNode,
     ClassDecl,
+    CodeBoxNode,
     ComponentCallNode,
     ComponentDecl,
     ExprStmt,
@@ -41,6 +44,7 @@ from axom.ast_nodes import (
     MediaNode,
     MemberAssignStmt,
     MemberExpr,
+    MenuBoxNode,
     MethodCallExpr,
     ModalNode,
     NewExpr,
@@ -903,6 +907,48 @@ class Parser:
             self._expect("RPAREN", "Expected ')' after chehra arguments")
             styles, attrs = self._parse_optional_styles()
             return AvatarNode(src=src, size=size, styles=styles, attrs=attrs, line=tok.line)
+
+        if tok.kind == "ACCORDION":
+            self._advance()
+            self._expect("LBRACE", "Expected '{' after 'sawaalJawaab'")
+            items: List[AccordionItemNode] = []
+            styles: List[Tuple[str, Any]] = []
+            attrs: Dict[str, Any] = {}
+            while not self._check("RBRACE") and not self._check("EOF"):
+                if self._check("ACCORDION_ITEM"):
+                    q_kw = self._advance()
+                    self._expect("LPAREN", "Expected '(' after 'sawaal'")
+                    q_expr = self._parse_expression()
+                    self._expect("RPAREN", "Expected ')' after sawaal question")
+                    q_children = self._parse_ui_block("sawaal")
+                    items.append(AccordionItemNode(question=q_expr, children=q_children, line=q_kw.line))
+                elif self._check("STYLE"):
+                    styles.extend(self._parse_style_block())
+                elif self._current().kind in ("ID", "CLASS"):
+                    attr_tok = self._advance()
+                    self._expect("EQUAL", f"Expected '=' after '{attr_tok.value}'")
+                    attrs[attr_tok.kind.lower()] = self._parse_expression()
+                    self._consume_optional_semicolon()
+                else:
+                    raise ParseError("Expected 'sawaal(...)' inside 'sawaalJawaab'", self._current())
+            self._expect("RBRACE", "Expected '}' to close 'sawaalJawaab'")
+            return AccordionNode(items=items, styles=styles, attrs=attrs, line=tok.line)
+
+        if tok.kind == "MENU_BOX":
+            self._advance()
+            self._expect("LPAREN", "Expected '(' after 'menuBox'")
+            label = self._parse_expression()
+            self._expect("RPAREN", "Expected ')' after menuBox label")
+            children, styles, attrs, _, _ = self._parse_ui_container_block("menuBox")
+            return MenuBoxNode(label=label, children=children, styles=styles, attrs=attrs, line=tok.line)
+
+        if tok.kind == "CODE_BOX":
+            self._advance()
+            self._expect("LPAREN", "Expected '(' after 'codeBox'")
+            code_expr = self._parse_expression()
+            self._expect("RPAREN", "Expected ')' after codeBox content")
+            styles, attrs = self._parse_optional_styles()
+            return CodeBoxNode(code=code_expr, styles=styles, attrs=attrs, line=tok.line)
 
         if tok.kind == "FORM":
             self._advance()

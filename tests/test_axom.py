@@ -1554,6 +1554,45 @@ class TestAxomLang(unittest.TestCase):
         self.assertIn("function _axomSlide(", bundle.js)
         self.assertIn("axom-tab-btn", bundle.js)
 
+    def test_widgets_plus_faq_menu_codebox_and_jaanch(self):
+        code = """
+        panna Plus {
+            sheershak = "Plus"
+            vishay {
+                menuBox("Actions") {
+                    kadi("Home", "/")
+                }
+                codeBox("pakdo x = 1")
+                sawaalJawaab {
+                    sawaal("Kya hai?") {
+                        likho("AXOM!")
+                    }
+                }
+            }
+        }
+        """
+        program = Parser(Lexer(code).tokenize()).parse()
+        bundle = WebTranspiler().transpile(program)
+        self.assertIn('class="axom-menu"', bundle.html)
+        self.assertIn('class="axom-menu-list"', bundle.html)
+        self.assertIn('class="axom-codebox"', bundle.html)
+        self.assertIn('class="axom-copy-btn"', bundle.html)
+        self.assertIn('class="axom-accordion"', bundle.html)
+        self.assertIn('class="axom-faq"', bundle.html)
+        self.assertIn("axom-menu-btn", bundle.js)
+        self.assertIn("axom-copy-btn", bundle.js)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            ok_file = tmp_path / "ok.ax"
+            ok_file.write_text(code, encoding="utf-8")
+            from axom.cli import cmd_check, main as cli_main
+            self.assertEqual(cmd_check(ok_file), 0)
+
+            bad_file = tmp_path / "bad.ax"
+            bad_file.write_text("pakdo x =", encoding="utf-8")
+            self.assertEqual(cli_main(["jaanch", str(bad_file)]), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

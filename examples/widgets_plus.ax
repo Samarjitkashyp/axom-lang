@@ -1,0 +1,34 @@
+// AXOM LANG v0.22 - sawaalJawaab (FAQ), menuBox (Dropdown) & codeBox (Copyable Code)
+
+panna WidgetsPlus {
+    sheershak = "AXOM Widgets Plus"
+
+    style {
+        zyadaChaudai = "760px"
+        baharJagah = "40px auto"
+    }
+
+    vishay {
+        badaLikho("AXOM Widgets Plus")
+
+        menuBox("Options Kholein ▾") {
+            kadi("Home", "/")
+            dabao("Toast Dikhao") {
+                dabanePar {
+                    sandeshDikhao("Menu se click hua!", "safal")
+                }
+            }
+        }
+
+        codeBox("pakdo naam = \"AXOM\"\ndikhao(\"Namaste \" + naam)")
+
+        sawaalJawaab {
+            sawaal("AXOM LANG kya hai?") {
+                likho("Yeh ek 100% Hinglish web programming language hai.")
+            }
+            sawaal("Kya isme HTML/CSS/JS sab chalta hai?") {
+                likho("Haan! Bina Bootstrap, Tailwind, ya React ke sab built-in hai.")
+            }
+        }
+    }
+}

@@ -8,7 +8,7 @@ import sys
 import threading
 import time
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Optional
 from axom import __version__
 from axom.interpreter import AxomRuntimeError, Interpreter
 from axom.lexer import LexerError
@@ -77,6 +77,34 @@ def cmd_new(project_dir: Path) -> int:
     print(f"  cd {target}")
     print("  axom chalao .")
     return 0
+
+
+def cmd_check(target_path: Path) -> int:
+    program, watched_files = load_program(Path(target_path))
+    has_pages = any(type(s).__name__ == "PageNode" for s in program.statements)
+    if has_pages:
+        WebTranspiler().transpile(program)
+    print(f"AXOM jaanch safal! {len(watched_files)} file(s) mein koi syntax error nahi mila.")
+    return 0
+
+
+def _format_rich_error(err: Exception, target_path: Optional[Path]) -> str:
+    msg = str(err)
+    line_num = getattr(err, "line", None)
+    col_num = getattr(err, "column", None)
+    if hasattr(err, "token"):
+        line_num = getattr(err.token, "line", line_num)
+        col_num = getattr(err.token, "column", col_num)
+    if target_path and target_path.is_file() and line_num:
+        try:
+            lines = target_path.read_text(encoding="utf-8").splitlines()
+            if 1 <= line_num <= len(lines):
+                src_line = lines[line_num - 1]
+                caret = " " * max(0, (col_num or 1) - 1) + "^"
+                return f"{msg}\n  {line_num} | {src_line}\n    | {caret}"
+        except OSError:
+            pass
+    return msg
 
 
 def _snapshot_mtimes(paths: List[Path]) -> Dict[Path, float]:
@@ -192,6 +220,13 @@ def main(argv=None) -> int:
     )
     new_p.add_argument("name", help="Project name / directory")
 
+    check_p = subparsers.add_parser(
+        "check",
+        aliases=["jaanch"],
+        help="Validate .ax file or project without writing dist/",
+    )
+    check_p.add_argument("target", nargs="?", default=".", help="Path to .ax file or project folder (default: .)")
+
     subparsers.add_parser("version", help="Show AXOM LANG version")
 
     args = parser.parse_args(argv)
@@ -210,10 +245,13 @@ def main(argv=None) -> int:
             return cmd_dev(Path(args.target), Path(args.out), port=args.port)
         if args.command in ("new", "naya"):
             return cmd_new(Path(args.name))
+        if args.command in ("check", "jaanch"):
+            return cmd_check(Path(args.target))
         parser.print_help()
         return 0
     except (FileNotFoundError, LexerError, ParseError, AxomRuntimeError, TranspileError) as err:
-        print(str(err), file=sys.stderr)
+        t_path = Path(getattr(args, "target", "")) if getattr(args, "target", None) else None
+        print(_format_rich_error(err, t_path), file=sys.stderr)
         return 1
 
 

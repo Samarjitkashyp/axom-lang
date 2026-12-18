@@ -130,6 +130,10 @@ KEYWORDS = {
     "tasveerSlider": "SLIDER",
     "billa": "BADGE",
     "chehra": "AVATAR",
+    "sawaalJawaab": "ACCORDION",
+    "sawaal": "ACCORDION_ITEM",
+    "menuBox": "MENU_BOX",
+    "codeBox": "CODE_BOX",
     "tooltip": "TOOLTIP",
     "madad": "TOOLTIP",
     # Inline & void tags

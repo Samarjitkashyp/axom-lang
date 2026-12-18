@@ -394,6 +394,38 @@ class AvatarNode:
 
 
 @dataclass
+class AccordionItemNode:
+    question: Any
+    children: List[Any] = field(default_factory=list)
+    line: int = 0
+
+
+@dataclass
+class AccordionNode:
+    items: List[AccordionItemNode] = field(default_factory=list)
+    styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
+    line: int = 0
+
+
+@dataclass
+class MenuBoxNode:
+    label: Any
+    children: List[Any] = field(default_factory=list)
+    styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
+    line: int = 0
+
+
+@dataclass
+class CodeBoxNode:
+    code: Any
+    styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
+    line: int = 0
+
+
+@dataclass
 class ListNode:
     ordered: bool = False
     children: List[Any] = field(default_factory=list)

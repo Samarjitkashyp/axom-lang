@@ -7,6 +7,7 @@ from dataclasses import dataclass, replace
 from typing import Any, Dict, List, Optional, Tuple
 from axom.interpreter import BUILTIN_ALIASES, METHOD_ALIASES
 from axom.ast_nodes import (
+    AccordionNode,
     AnimateDecl,
     AssignStmt,
     AvatarNode,
@@ -18,6 +19,7 @@ from axom.ast_nodes import (
     CanvasNode,
     CheckboxNode,
     ClassDecl,
+    CodeBoxNode,
     ComponentCallNode,
     ComponentDecl,
     ExprStmt,
@@ -44,6 +46,7 @@ from axom.ast_nodes import (
     MediaNode,
     MemberAssignStmt,
     MemberExpr,
+    MenuBoxNode,
     MethodCallExpr,
     ModalNode,
     NewExpr,
@@ -349,7 +352,17 @@ class WebTranspiler:
             ".axom-slider img { width: 100%; border-radius: 12px; display: block; }\n"
             ".axom-slider-nav { display: flex; justify-content: space-between; margin-top: 8px; }\n"
             ".axom-badge { display: inline-block; padding: 4px 12px; font-size: 0.85rem; font-weight: 600; border-radius: 999px; background: #dbeafe; color: #1d4ed8; margin-right: 6px; }\n"
-            ".axom-avatar { border-radius: 50%; object-fit: cover; display: inline-block; }"
+            ".axom-avatar { border-radius: 50%; object-fit: cover; display: inline-block; }\n"
+            ".axom-accordion { margin: 16px 0; display: flex; flex-direction: column; gap: 10px; }\n"
+            ".axom-faq { border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px 16px; background: #ffffff; }\n"
+            ".axom-faq summary { cursor: pointer; font-weight: 600; list-style: none; }\n"
+            ".axom-faq-body { margin-top: 10px; padding-top: 10px; border-top: 1px solid #e2e8f0; }\n"
+            ".axom-menu { position: relative; display: inline-block; margin: 8px 0; }\n"
+            ".axom-menu-list { display: none; position: absolute; top: 100%; left: 0; min-width: 180px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px; box-shadow: 0 10px 24px rgba(0,0,0,0.12); z-index: 50; margin-top: 6px; }\n"
+            ".axom-menu-list.open { display: flex; flex-direction: column; gap: 8px; }\n"
+            ".axom-codebox { position: relative; background: #0f172a; color: #e2e8f0; border-radius: 10px; padding: 16px; margin: 12px 0; font-family: ui-monospace, SFMono-Regular, monospace; overflow-x: auto; }\n"
+            ".axom-codebox pre { margin: 0; white-space: pre-wrap; }\n"
+            ".axom-copy-btn { position: absolute; top: 10px; right: 10px; font-size: 0.8rem; padding: 4px 10px; background: #334155; }"
         )
 
         if self._tokens:
@@ -629,6 +642,18 @@ class WebTranspiler:
             "    const idx = btn.getAttribute('data-tab-idx');\n"
             "    box.querySelectorAll('.axom-tab-btn').forEach((b) => b.classList.toggle('active', b === btn));\n"
             "    box.querySelectorAll('.axom-tab-panel').forEach((p) => p.classList.toggle('active', p.getAttribute('data-tab-idx') === idx));\n"
+            "  });\n"
+            "});\n"
+            "document.querySelectorAll('.axom-menu-btn').forEach((btn) => {\n"
+            "  btn.addEventListener('click', () => {\n"
+            "    const list = btn.parentElement?.querySelector('.axom-menu-list');\n"
+            "    if (list) list.classList.toggle('open');\n"
+            "  });\n"
+            "});\n"
+            "document.querySelectorAll('.axom-copy-btn').forEach((btn) => {\n"
+            "  btn.addEventListener('click', () => {\n"
+            "    const codeEl = btn.parentElement?.querySelector('code');\n"
+            "    if (codeEl) { navigator.clipboard?.writeText(codeEl.textContent || ''); btn.textContent = 'Copied!'; setTimeout(() => { btn.textContent = 'Copy'; }, 1500); }\n"
             "  });\n"
             "});"
         )
@@ -1020,6 +1045,53 @@ class WebTranspiler:
             self._css_rules.append(self._build_css_rule(f"#{el_id}", av_styles))
             attr_str = self._format_attrs(el_id, node.attrs, default_class="axom-avatar")
             return f'{pad}<img {attr_str} src="{html.escape(self._static_preview(node.src))}" alt="Avatar" />'
+
+        if isinstance(node, AccordionNode):
+            el_id = self._resolve_id(node.attrs, "faq")
+            if node.styles:
+                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
+            attr_str = self._format_attrs(el_id, node.attrs, default_class="axom-accordion")
+            items_html = []
+            for idx, item in enumerate(node.items):
+                q_id = f"{el_id}-q-{idx}"
+                self._bindings.append((q_id, "textContent", item.question))
+                inner = "\n".join(self._render_ui_node(c, indent + 6, in_form=in_form) for c in item.children)
+                items_html.append(
+                    f'{pad}  <details class="axom-faq">\n'
+                    f'{pad}    <summary id="{q_id}">{html.escape(self._static_preview(item.question))}</summary>\n'
+                    f'{pad}    <div class="axom-faq-body">\n{inner}\n{pad}    </div>\n'
+                    f"{pad}  </details>"
+                )
+            return f"{pad}<div {attr_str}>\n" + "\n".join(items_html) + f"\n{pad}</div>"
+
+        if isinstance(node, MenuBoxNode):
+            el_id = self._resolve_id(node.attrs, "menu")
+            btn_id = f"{el_id}-btn"
+            self._bindings.append((btn_id, "textContent", node.label))
+            if node.styles:
+                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
+            attr_str = self._format_attrs(el_id, node.attrs, default_class="axom-menu")
+            inner = "\n".join(self._render_ui_node(c, indent + 4, in_form=in_form) for c in node.children)
+            return (
+                f"{pad}<div {attr_str}>\n"
+                f'{pad}  <button id="{btn_id}" type="button" class="axom-menu-btn">{html.escape(self._static_preview(node.label))}</button>\n'
+                f'{pad}  <div class="axom-menu-list">\n{inner}\n{pad}  </div>\n'
+                f"{pad}</div>"
+            )
+
+        if isinstance(node, CodeBoxNode):
+            el_id = self._resolve_id(node.attrs, "codebox")
+            code_id = f"{el_id}-code"
+            self._bindings.append((code_id, "textContent", node.code))
+            if node.styles:
+                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
+            attr_str = self._format_attrs(el_id, node.attrs, default_class="axom-codebox")
+            return (
+                f"{pad}<div {attr_str}>\n"
+                f'{pad}  <button type="button" class="axom-copy-btn">Copy</button>\n'
+                f'{pad}  <pre><code id="{code_id}">{html.escape(self._static_preview(node.code))}</code></pre>\n'
+                f"{pad}</div>"
+            )
 
         if isinstance(node, ListNode):
             tag = "ol" if node.ordered else "ul"
