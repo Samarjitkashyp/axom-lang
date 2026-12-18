@@ -13,13 +13,16 @@ from axom.ast_nodes import (
     BoxNode,
     ButtonNode,
     CallExpr,
+    CameraNode,
     CanvasNode,
     CheckboxNode,
     ClassDecl,
     CodeBoxNode,
     ComponentCallNode,
     ComponentDecl,
+    CountdownNode,
     CounterNode,
+    DropZoneNode,
     ExprStmt,
     FetchStmt,
     ForInStmt,
@@ -60,8 +63,11 @@ from axom.ast_nodes import (
     RouteDecl,
     SelectNode,
     SemanticBoxNode,
+    ShortcutStmt,
+    SignatureNode,
     SkeletonNode,
     SliderNode,
+    StarRatingNode,
     StyleDecl,
     SvgNode,
     TabBoxNode,
@@ -131,6 +137,7 @@ class Parser:
         self._last_extra_css: List[Tuple[str, List[Tuple[str, Any]]]] = []
         self._last_validation: Tuple[bool, Optional[int], Optional[str]] = (False, None, None)
         self._last_show_eye: bool = False
+        self._last_auto_save: bool = False
 
     def _peek(self, offset: int = 0) -> Token:
         idx = self.pos + offset
@@ -189,6 +196,13 @@ class Parser:
             return self._parse_tokens_decl()
         if tok.kind == "GOOGLE_FONT":
             return self._parse_google_font_decl()
+        if tok.kind == "SHORTCUT":
+            self._advance()
+            self._expect("LPAREN", "Expected '(' after 'shortcut'")
+            combo_expr = self._parse_expression()
+            self._expect("RPAREN", "Expected ')' after shortcut combo")
+            body = self._parse_block()
+            return ShortcutStmt(combo=combo_expr, body=body, line=tok.line)
         if tok.kind == "ROUTE":
             return self._parse_route()
         if tok.kind == "COMPONENT":
@@ -421,7 +435,7 @@ class Parser:
                 mobile_styles.extend(self._parse_prop_block("mobile"))
             elif (
                 self._current().kind == "IDENT"
-                and self._current().value in ("zaroori", "kamSeKam", "galatSandesh", "dikhnePar", "aankhDikhao")
+                and self._current().value in ("zaroori", "kamSeKam", "galatSandesh", "dikhnePar", "aankhDikhao", "kachaBachao")
                 and self._peek(1).kind == "EQUAL"
             ):
                 v_tok = self._advance()
@@ -439,6 +453,8 @@ class Parser:
                     attrs["data-axom-reveal"] = self._parse_expression()
                 elif v_name == "aankhDikhao":
                     show_eye_flag = self._parse_bool_flag("aankhDikhao")
+                elif v_name == "kachaBachao":
+                    auto_save_flag = self._parse_bool_flag("kachaBachao")
                 self._consume_optional_semicolon()
             else:
                 key_tok = self._expect("IDENT", "Expected style property name")
@@ -977,6 +993,53 @@ class Parser:
             styles, attrs = self._parse_optional_styles()
             return CounterNode(target=target_expr, duration=duration_expr, styles=styles, attrs=attrs, line=tok.line)
 
+        if tok.kind == "CAMERA_CAPTURE":
+            self._advance()
+            self._expect("LPAREN", "Expected '(' after 'photoKheencho'")
+            var_tok = self._expect("IDENT", "Expected variable name inside photoKheencho(...)")
+            self._expect("RPAREN", "Expected ')' after photoKheencho variable")
+            styles, attrs = self._parse_optional_styles()
+            return CameraNode(bind_var=str(var_tok.value), styles=styles, attrs=attrs, line=tok.line)
+
+        if tok.kind == "SIGNATURE_PAD":
+            self._advance()
+            self._expect("LPAREN", "Expected '(' after 'dastkhatBox'")
+            var_tok = self._expect("IDENT", "Expected variable name inside dastkhatBox(...)")
+            self._expect("RPAREN", "Expected ')' after dastkhatBox variable")
+            styles, attrs = self._parse_optional_styles()
+            return SignatureNode(bind_var=str(var_tok.value), styles=styles, attrs=attrs, line=tok.line)
+
+        if tok.kind == "DROP_ZONE":
+            self._advance()
+            self._expect("LPAREN", "Expected '(' after 'fileDaalo'")
+            var_tok = self._expect("IDENT", "Expected variable name inside fileDaalo(...)")
+            label_expr: Any = "File yahan chhodo ya click karo"
+            if self._match("COMMA"):
+                label_expr = self._parse_expression()
+            self._expect("RPAREN", "Expected ')' after fileDaalo arguments")
+            styles, attrs = self._parse_optional_styles()
+            return DropZoneNode(bind_var=str(var_tok.value), label=label_expr, styles=styles, attrs=attrs, line=tok.line)
+
+        if tok.kind == "COUNTDOWN":
+            self._advance()
+            self._expect("LPAREN", "Expected '(' after 'ulatiGinti'")
+            until_expr = self._parse_expression()
+            self._expect("RPAREN", "Expected ')' after ulatiGinti target")
+            styles, attrs = self._parse_optional_styles()
+            return CountdownNode(until=until_expr, styles=styles, attrs=attrs, line=tok.line)
+
+        if tok.kind == "STAR_RATING":
+            self._advance()
+            self._expect("LPAREN", "Expected '(' after 'sitareDo'")
+            var_tok = self._expect("IDENT", "Expected variable name inside sitareDo(...)")
+            max_stars = 5
+            if self._match("COMMA"):
+                n_tok = self._expect("NUMBER", "Expected number of stars in sitareDo(...)")
+                max_stars = int(n_tok.value)
+            self._expect("RPAREN", "Expected ')' after sitareDo arguments")
+            styles, attrs = self._parse_optional_styles()
+            return StarRatingNode(bind_var=str(var_tok.value), max_stars=max_stars, styles=styles, attrs=attrs, line=tok.line)
+
         if tok.kind == "FORM":
             self._advance()
             children, styles, attrs, _, on_submit = self._parse_ui_container_block("form", allow_on_submit=True)
@@ -1208,6 +1271,7 @@ class Parser:
                 min_len=min_v,
                 error_msg=err_v,
                 show_eye=self._last_show_eye if has_block else False,
+                auto_save=self._last_auto_save if has_block else False,
                 styles=styles,
                 hover_styles=self._last_hover_styles if has_block else [],
                 focus_styles=self._last_focus_styles if has_block else [],
@@ -1250,6 +1314,7 @@ class Parser:
                 min_len=min_v,
                 error_msg=err_v,
                 show_eye=self._last_show_eye if has_block else False,
+                auto_save=self._last_auto_save if has_block else False,
                 styles=styles,
                 attrs=attrs,
                 line=tok.line,
@@ -1589,6 +1654,7 @@ class Parser:
         min_len_val: Optional[int] = None
         err_msg_val: Optional[str] = None
         show_eye_flag: bool = False
+        auto_save_flag: bool = False
         allowed_attrs = ("ID", "CLASS", "TARGET") if allow_target else ("ID", "CLASS")
         while not self._check("RBRACE") and not self._check("EOF"):
             if self._try_parse_extra_css(extra_css):
@@ -1667,7 +1733,7 @@ class Parser:
                 self._consume_optional_semicolon()
             elif (
                 self._current().kind == "IDENT"
-                and self._current().value in ("zaroori", "kamSeKam", "galatSandesh", "dikhnePar", "aankhDikhao")
+                and self._current().value in ("zaroori", "kamSeKam", "galatSandesh", "dikhnePar", "aankhDikhao", "kachaBachao")
                 and self._peek(1).kind == "EQUAL"
             ):
                 v_tok = self._advance()
@@ -1685,6 +1751,8 @@ class Parser:
                     attrs["data-axom-reveal"] = self._parse_expression()
                 elif v_name == "aankhDikhao":
                     show_eye_flag = self._parse_bool_flag("aankhDikhao")
+                elif v_name == "kachaBachao":
+                    auto_save_flag = self._parse_bool_flag("kachaBachao")
                 self._consume_optional_semicolon()
             else:
                 key_tok = self._expect("IDENT", "Expected style property name")
@@ -1709,6 +1777,7 @@ class Parser:
         self._last_extra_css = extra_css
         self._last_validation = (req_flag, min_len_val, err_msg_val)
         self._last_show_eye = show_eye_flag
+        self._last_auto_save = auto_save_flag
         return styles, attrs, level, controls, input_type, on_change, on_key_press
 
     # --- Expressions (Precedence Climbing) ---

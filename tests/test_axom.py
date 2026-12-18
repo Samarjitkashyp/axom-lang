@@ -1659,6 +1659,63 @@ class TestAxomLang(unittest.TestCase):
         self.assertIn("_axomNetWatch()", bundle.js)
         self.assertIn("_axomQrSvg(", bundle.js)
 
+    def test_unique_v24_all_12_frontend_features(self):
+        code = """
+        pakdo pic = ""
+        pakdo sign = ""
+        pakdo doc = ""
+        pakdo stars = 3
+        pakdo draft = ""
+        pakdo pasted = ""
+        pakdo msgs = {"en": "Hello", "hi": "Namaste"}
+        padhaiPatrika()
+        uparJaao()
+        shortcut("Ctrl+K") {
+            jashnManao()
+        }
+        panna Home {
+            sheershak = "V24"
+            vishay {
+                likho(bhasha(msgs))
+                likho(padhneKaSamay(draft))
+                likho(shabdGino(draft))
+                photoKheencho(pic)
+                dastkhatBox(sign)
+                fileDaalo(doc, "Drop here")
+                ulatiGinti("2026-12-31 23:59:59")
+                sitareDo(stars, 5)
+                likhneKa(draft, "Draft...") {
+                    kachaBachao = sahi
+                }
+                dabao("Lang") {
+                    onClick {
+                        bhashaBadlo("hi")
+                        nakalKaro("CODE100")
+                        chipkaao(pasted)
+                    }
+                }
+            }
+        }
+        """
+        program = Parser(Lexer(code).tokenize()).parse()
+        bundle = WebTranspiler().transpile(program)
+        self.assertIn('class="axom-camera"', bundle.html)
+        self.assertIn('class="axom-sign-wrap"', bundle.html)
+        self.assertIn('class="axom-dropzone"', bundle.html)
+        self.assertIn('class="axom-countdown"', bundle.html)
+        self.assertIn('class="axom-stars"', bundle.html)
+        self.assertIn("_axomSetLang(", bundle.js)
+        self.assertIn("_axomLangText(", bundle.js)
+        self.assertIn("_axomConfetti()", bundle.js)
+        self.assertIn("_axomReadTime(", bundle.js)
+        self.assertIn("_axomWordCount(", bundle.js)
+        self.assertIn("_axomCopy(", bundle.js)
+        self.assertIn("_axomPaste(", bundle.js)
+        self.assertIn("_axomScrollTopBtn()", bundle.js)
+        self.assertIn("_axomScrollProgress()", bundle.js)
+        self.assertIn("_axomMatchShortcut(e,", bundle.js)
+        self.assertIn("axom_draft_draft", bundle.js)
+
 
 if __name__ == "__main__":
     unittest.main()

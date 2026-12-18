@@ -142,6 +142,12 @@ KEYWORDS = {
     "tooltip": "TOOLTIP",
     "qrBanao": "QR_CODE",
     "gintiChalaao": "ANIM_COUNTER",
+    "photoKheencho": "CAMERA_CAPTURE",
+    "dastkhatBox": "SIGNATURE_PAD",
+    "fileDaalo": "DROP_ZONE",
+    "ulatiGinti": "COUNTDOWN",
+    "sitareDo": "STAR_RATING",
+    "shortcut": "SHORTCUT",
     "madad": "TOOLTIP",
     # Inline & void tags
     "bold": "BOLD",

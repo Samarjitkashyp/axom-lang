@@ -1,0 +1,49 @@
+pakdo userPhoto = ""
+pakdo signData = ""
+pakdo selectedFile = ""
+pakdo userRating = 4
+pakdo bio = ""
+pakdo copiedVal = ""
+pakdo greetingMap = {"en": "Welcome to AXOM!", "hi": "AXOM mein swagat hai!", "as": "অসম লেঙলৈ স্বাগতম!"}
+
+padhaiPatrika()
+uparJaao()
+
+shortcut("Ctrl+K") {
+  sandeshDikhao("Shortcut Ctrl+K dabaya gaya!", "jaankari")
+}
+
+page UniqueV24 {
+  title = "AXOM v0.24 — 12 Unique Hinglish Features"
+  body {
+    badaLikho("AXOM v0.24 — Next-Gen Hinglish Frontend")
+    likho(bhasha(greetingMap))
+    dabao("English") { onClick { bhashaBadlo("en") } }
+    dabao("Hinglish") { onClick { bhashaBadlo("hi") } }
+    dabao("Assamese") { onClick { bhashaBadlo("as") } }
+
+    dabba {
+      badaLikho("1. Camera & Signature & File Drop", 2)
+      photoKheencho(userPhoto)
+      dastkhatBox(signData)
+      fileDaalo(selectedFile, "Yahan PDF ya Photo chhodo")
+    }
+
+    dabba {
+      badaLikho("2. Countdown, Star Rating & Auto-Save Draft", 2)
+      ulatiGinti("2026-12-31 23:59:59")
+      sitareDo(userRating, 5)
+      likhneKa(bio, "Apne baare mein likho (auto-saved)...") {
+        kachaBachao = sahi
+      }
+      likho(padhneKaSamay(bio))
+    }
+
+    dabba {
+      badaLikho("3. Confetti, Copy & Paste", 2)
+      dabao("Jashn Manao!") { onClick { jashnManao() } }
+      dabao("Code Copy Karo") { onClick { nakalKaro("AXOM2026") } }
+      dabao("Paste Karo") { onClick { chipkaao(copiedVal) } }
+    }
+  }
+}

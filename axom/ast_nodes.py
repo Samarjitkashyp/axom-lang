@@ -444,6 +444,55 @@ class CounterNode:
 
 
 @dataclass
+class CameraNode:
+    bind_var: str
+    styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
+    line: int = 0
+
+
+@dataclass
+class SignatureNode:
+    bind_var: str
+    styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
+    line: int = 0
+
+
+@dataclass
+class DropZoneNode:
+    bind_var: str
+    label: Any = "File yahan chhodo ya click karo"
+    styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
+    line: int = 0
+
+
+@dataclass
+class CountdownNode:
+    until: Any
+    styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
+    line: int = 0
+
+
+@dataclass
+class StarRatingNode:
+    bind_var: str
+    max_stars: int = 5
+    styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
+    line: int = 0
+
+
+@dataclass
+class ShortcutStmt:
+    combo: Any
+    body: List[Any] = field(default_factory=list)
+    line: int = 0
+
+
+@dataclass
 class ListNode:
     ordered: bool = False
     children: List[Any] = field(default_factory=list)
@@ -526,6 +575,7 @@ class InputNode:
     min_len: Optional[int] = None
     error_msg: Optional[str] = None
     show_eye: bool = False
+    auto_save: bool = False
     styles: List[Tuple[str, Any]] = field(default_factory=list)
     hover_styles: List[Tuple[str, Any]] = field(default_factory=list)
     focus_styles: List[Tuple[str, Any]] = field(default_factory=list)
@@ -568,6 +618,7 @@ class TextareaNode:
     min_len: Optional[int] = None
     error_msg: Optional[str] = None
     show_eye: bool = False
+    auto_save: bool = False
     styles: List[Tuple[str, Any]] = field(default_factory=list)
     hover_styles: List[Tuple[str, Any]] = field(default_factory=list)
     focus_styles: List[Tuple[str, Any]] = field(default_factory=list)

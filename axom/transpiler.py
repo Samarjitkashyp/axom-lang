@@ -16,13 +16,16 @@ from axom.ast_nodes import (
     BoxNode,
     ButtonNode,
     CallExpr,
+    CameraNode,
     CanvasNode,
     CheckboxNode,
     ClassDecl,
     CodeBoxNode,
     ComponentCallNode,
     ComponentDecl,
+    CountdownNode,
     CounterNode,
+    DropZoneNode,
     ExprStmt,
     FetchStmt,
     ForInStmt,
@@ -62,8 +65,11 @@ from axom.ast_nodes import (
     RouteDecl,
     SelectNode,
     SemanticBoxNode,
+    ShortcutStmt,
+    SignatureNode,
     SkeletonNode,
     SliderNode,
+    StarRatingNode,
     StyleDecl,
     SvgNode,
     TabBoxNode,
@@ -258,6 +264,9 @@ class WebTranspiler:
         self._validations: List[Tuple[str, str, bool, Optional[int], Optional[str]]] = []
         self._slider_bindings: List[Tuple[str, Any]] = []
         self._qr_bindings: List[Tuple[str, Any, Any]] = []
+        self._star_bindings: List[Tuple[str, str]] = []
+        self._draft_bindings: List[Tuple[str, str]] = []
+        self._extra_js_events: List[str] = []
         self._named_styles: Dict[str, StyleDecl] = {}
         self._animations: Dict[str, AnimateDecl] = {}
         self._tokens: List[Tuple[str, Any]] = []
@@ -371,7 +380,21 @@ class WebTranspiler:
             ".axom-eye-btn { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: transparent; color: #475569; padding: 4px 6px; font-size: 1rem; border-radius: 6px; }\n"
             ".axom-qr { display: inline-block; padding: 8px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; margin: 8px 0; }\n"
             ".axom-counter { font-weight: 700; font-variant-numeric: tabular-nums; display: inline-block; }\n"
-            "#_axom-offline-banner { position: fixed; top: 0; left: 0; right: 0; background: #dc2626; color: #ffffff; text-align: center; padding: 10px 16px; font-weight: 600; z-index: 9999; display: none; }"
+            "#_axom-offline-banner { position: fixed; top: 0; left: 0; right: 0; background: #dc2626; color: #ffffff; text-align: center; padding: 10px 16px; font-weight: 600; z-index: 9999; display: none; }\n"
+            ".axom-camera { display: flex; flex-direction: column; gap: 10px; max-width: 360px; margin: 12px 0; }\n"
+            ".axom-camera video, .axom-cam-preview { width: 100%; border-radius: 10px; border: 1px solid #cbd5e1; }\n"
+            ".axom-sign-wrap { display: inline-flex; flex-direction: column; gap: 8px; margin: 12px 0; }\n"
+            ".axom-sign-canvas { border: 2px dashed #94a3b8; border-radius: 10px; background: #ffffff; touch-action: none; cursor: crosshair; }\n"
+            ".axom-dropzone { border: 2px dashed #3b82f6; border-radius: 12px; padding: 24px; text-align: center; background: #eff6ff; cursor: pointer; margin: 12px 0; transition: background 0.15s ease; }\n"
+            ".axom-dropzone.dragover { background: #dbeafe; }\n"
+            ".axom-countdown { font-weight: 700; font-variant-numeric: tabular-nums; font-size: 1.25rem; display: inline-block; }\n"
+            ".axom-stars { display: inline-flex; gap: 4px; margin: 8px 0; }\n"
+            ".axom-star { background: transparent; color: #cbd5e1; font-size: 1.6rem; padding: 2px 4px; border-radius: 4px; }\n"
+            ".axom-star.active { color: #f59e0b; }\n"
+            "#_axom-read-progress { position: fixed; top: 0; left: 0; height: 4px; width: 0%; background: #2563eb; z-index: 9998; transition: width 0.08s linear; }\n"
+            "#_axom-top-btn { position: fixed; bottom: 24px; right: 24px; display: none; z-index: 9997; border-radius: 999px; padding: 10px 16px; box-shadow: 0 8px 20px rgba(0,0,0,0.2); }\n"
+            "@keyframes axomFall { 0% { transform: translateY(-10vh) rotate(0deg); opacity: 1; } 100% { transform: translateY(105vh) rotate(540deg); opacity: 0; } }\n"
+            ".axom-confetti { position: fixed; top: 0; width: 10px; height: 10px; z-index: 9999; pointer-events: none; animation: axomFall 2.4s linear forwards; }"
         )
 
         if self._tokens:
@@ -466,6 +489,17 @@ class WebTranspiler:
             "function _axomPrint() { window.print(); }",
             "function _axomNetWatch() { let b = document.getElementById('_axom-offline-banner'); if (!b) { b = document.createElement('div'); b.id = '_axom-offline-banner'; b.textContent = 'Internet connection nahi hai'; document.body.appendChild(b); } const upd = () => { b.style.display = navigator.onLine ? 'none' : 'block'; }; window.addEventListener('online', upd); window.addEventListener('offline', upd); upd(); }",
             "function _axomQrSvg(text, size) { const n = 21; const s = String(text || ''); let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } const isFinder = (r, c, fr, fc) => { const dr = r - fr, dc = c - fc; if (dr < 0 || dr > 6 || dc < 0 || dc > 6) return null; return dr === 0 || dr === 6 || dc === 0 || dc === 6 || (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4); }; let rects = ''; for (let r = 0; r < n; r++) { for (let c = 0; c < n; c++) { let on = isFinder(r, c, 0, 0); if (on === null) on = isFinder(r, c, 0, n - 7); if (on === null) on = isFinder(r, c, n - 7, 0); if (on === null) { if ((r === 6 || c === 6) && r >= 8 && c >= 8) on = (r + c) % 2 === 0; else { h ^= (r * 31 + c * 17 + s.length); h = Math.imul(h, 16777619); on = ((h >>> 0) % 2) === 0; } } if (on) rects += `<rect x=\"${c}\" y=\"${r}\" width=\"1\" height=\"1\" fill=\"#0f172a\"/>`; } } const px = String(size || '160px'); return `<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 ${n} ${n}\" width=\"${px}\" height=\"${px}\" shape-rendering=\"crispEdges\"><rect width=\"${n}\" height=\"${n}\" fill=\"#ffffff\"/>${rects}</svg>`; }",
+            "let _axomLang = 'en'; try { _axomLang = localStorage.getItem('axom_lang') || 'en'; } catch (_) {}",
+            "function _axomSetLang(c) { _axomLang = String(c || 'en'); try { localStorage.setItem('axom_lang', _axomLang); } catch (_) {} _axomRender(); }",
+            "function _axomLangText(m) { if (!m || typeof m !== 'object') return String(m || ''); return m[_axomLang] ?? m.en ?? Object.values(m)[0] ?? ''; }",
+            "function _axomConfetti() { const cols = ['#2563eb', '#16a34a', '#f59e0b', '#dc2626', '#9333ea']; for (let i = 0; i < 36; i++) { const d = document.createElement('div'); d.className = 'axom-confetti'; d.style.left = Math.random() * 100 + 'vw'; d.style.background = cols[i % cols.length]; d.style.animationDelay = (Math.random() * 0.4) + 's'; document.body.appendChild(d); setTimeout(() => d.remove(), 2900); } }",
+            "function _axomWordCount(t) { const s = String(t || '').trim(); return s ? s.split(/\\s+/).length : 0; }",
+            "function _axomReadTime(t) { const mins = Math.max(1, Math.ceil(_axomWordCount(t) / 200)); return mins + ' min padhne mein lagenge'; }",
+            "function _axomCopy(t) { if (navigator.clipboard) { navigator.clipboard.writeText(String(t ?? '')); _axomToast('Copy ho gaya!', 'safalta'); } }",
+            "async function _axomPaste(setter) { if (navigator.clipboard && navigator.clipboard.readText) { try { const t = await navigator.clipboard.readText(); setter(t); _axomRender(); } catch (_) {} } }",
+            "function _axomScrollTopBtn() { let b = document.getElementById('_axom-top-btn'); if (!b) { b = document.createElement('button'); b.id = '_axom-top-btn'; b.type = 'button'; b.textContent = 'Upar Jaao'; b.onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' }); document.body.appendChild(b); window.addEventListener('scroll', () => { b.style.display = window.scrollY > 150 ? 'block' : 'none'; }); } }",
+            "function _axomScrollProgress() { let p = document.getElementById('_axom-read-progress'); if (!p) { p = document.createElement('div'); p.id = '_axom-read-progress'; document.body.appendChild(p); const upd = () => { const h = document.documentElement.scrollHeight - window.innerHeight; p.style.width = (h > 0 ? Math.min(100, (window.scrollY / h) * 100) : 0) + '%'; }; window.addEventListener('scroll', upd); upd(); } }",
+            "function _axomMatchShortcut(e, combo) { const parts = String(combo).toLowerCase().split('+').map((s) => s.trim()); const key = parts[parts.length - 1]; const needCtrl = parts.includes('ctrl'); const needAlt = parts.includes('alt'); const needShift = parts.includes('shift'); return e.ctrlKey === needCtrl && e.altKey === needAlt && e.shiftKey === needShift && e.key.toLowerCase() === key; }",
         ]
         for stmt in logic_stmts:
             js_lines.append(self._emit_js_stmt(stmt, indent=0))
@@ -559,6 +593,11 @@ class WebTranspiler:
             size_js = self._emit_js_expr(qr_size) if not isinstance(qr_size, str) else json.dumps(qr_size)
             js_lines.append(f"  const {var} = document.getElementById({json.dumps(el_id)});")
             js_lines.append(f"  if ({var}) {var}.innerHTML = _axomQrSvg({data_js}, {size_js});")
+        for st_id, st_var in self._star_bindings:
+            js_lines.append(
+                f"  document.querySelectorAll('#{st_id} .axom-star').forEach((b) => "
+                f"b.classList.toggle('active', Number(b.dataset.val) <= Number({st_var} || 0)));"
+            )
         js_lines.append("}")
 
         if self._validations:
@@ -587,6 +626,13 @@ class WebTranspiler:
                 f"document.getElementById({json.dumps(el_id)})?.addEventListener(\"input\", (e) => {{ "
                 f"{var_name} = e.target.value; _axomRender(); }});"
             )
+        for d_id, d_var in self._draft_bindings:
+            js_lines.append(
+                f"try {{ const _saved = localStorage.getItem({json.dumps('axom_draft_' + d_var)}); "
+                f"if (_saved !== null) {{ {d_var} = _saved; const _di = document.getElementById({json.dumps(d_id)}); if (_di) _di.value = _saved; }} }} catch (_) {{}}\n"
+                f"document.getElementById({json.dumps(d_id)})?.addEventListener('input', (e) => {{ "
+                f"try {{ localStorage.setItem({json.dumps('axom_draft_' + d_var)}, e.target.value); }} catch (_) {{}} }});"
+            )
 
         for el_id, var_name, _ in self._select_bindings:
             js_lines.append(
@@ -606,6 +652,9 @@ class WebTranspiler:
                 f"document.getElementById({json.dumps(el_id)})?.addEventListener(\"change\", (e) => {{ "
                 f"if (e.target.checked) {{ {var_name} = {val_js}; _axomRender(); }} }});"
             )
+
+        for ev_line in self._extra_js_events:
+            js_lines.append(ev_line)
 
         for el_id, stmts in self._click_handlers:
             fn_name = f"_onClick_{self._safe_js_ident(el_id)}"
@@ -695,7 +744,46 @@ class WebTranspiler:
             "    if (p < 1) requestAnimationFrame(step);\n"
             "  };\n"
             "  requestAnimationFrame(step);\n"
-            "}"
+            "}\n"
+            "document.querySelectorAll('.axom-countdown').forEach((el) => {\n"
+            "  const targetMs = new Date(el.dataset.until || '').getTime();\n"
+            "  const tick = () => {\n"
+            "    const diff = targetMs - Date.now();\n"
+            "    if (!Number.isFinite(targetMs) || diff <= 0) { el.textContent = 'Samay Samapt!'; return; }\n"
+            "    const d = Math.floor(diff / 86400000), h = Math.floor((diff % 86400000) / 3600000), m = Math.floor((diff % 3600000) / 60000), s = Math.floor((diff % 60000) / 1000);\n"
+            "    el.textContent = `${d}d ${String(h).padStart(2,'0')}h ${String(m).padStart(2,'0')}m ${String(s).padStart(2,'0')}s`;\n"
+            "  };\n"
+            "  tick(); setInterval(tick, 1000);\n"
+            "});\n"
+            "document.querySelectorAll('.axom-sign-wrap').forEach((wrap) => {\n"
+            "  const cv = wrap.querySelector('.axom-sign-canvas');\n"
+            "  const clr = wrap.querySelector('.axom-sign-clear');\n"
+            "  if (!cv) return;\n"
+            "  const ctx = cv.getContext('2d'); let draw = false;\n"
+            "  const pos = (e) => { const r = cv.getBoundingClientRect(); const p = e.touches ? e.touches[0] : e; return { x: p.clientX - r.left, y: p.clientY - r.top }; };\n"
+            "  const start = (e) => { draw = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); };\n"
+            "  const move = (e) => { if (!draw) return; const p = pos(e); ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.lineTo(p.x, p.y); ctx.stroke(); };\n"
+            "  const end = () => { if (!draw) return; draw = false; wrap.dispatchEvent(new CustomEvent('axom-sign', { detail: cv.toDataURL('image/png') })); };\n"
+            "  cv.addEventListener('mousedown', start); cv.addEventListener('mousemove', move); window.addEventListener('mouseup', end);\n"
+            "  cv.addEventListener('touchstart', start); cv.addEventListener('touchmove', move); cv.addEventListener('touchend', end);\n"
+            "  clr?.addEventListener('click', () => { ctx.clearRect(0, 0, cv.width, cv.height); wrap.dispatchEvent(new CustomEvent('axom-sign', { detail: '' })); });\n"
+            "});\n"
+            "document.querySelectorAll('.axom-camera').forEach((cam) => {\n"
+            "  const vid = cam.querySelector('video'), img = cam.querySelector('.axom-cam-preview');\n"
+            "  const startBtn = cam.querySelector('.axom-cam-start'), snapBtn = cam.querySelector('.axom-cam-snap');\n"
+            "  let stream = null;\n"
+            "  startBtn?.addEventListener('click', async () => { try { stream = await navigator.mediaDevices.getUserMedia({ video: true }); if (vid) vid.srcObject = stream; } catch (_) { _axomToast('Camera access nahi mila', 'chetavni'); } });\n"
+            "  snapBtn?.addEventListener('click', () => { if (!vid || !vid.videoWidth) return; const c = document.createElement('canvas'); c.width = vid.videoWidth; c.height = vid.videoHeight; c.getContext('2d').drawImage(vid, 0, 0); const url = c.toDataURL('image/png'); if (img) { img.src = url; img.style.display = 'block'; } cam.dispatchEvent(new CustomEvent('axom-snap', { detail: url })); });\n"
+            "});\n"
+            "document.querySelectorAll('.axom-dropzone').forEach((dz) => {\n"
+            "  const inp = dz.querySelector('input[type=file]'), info = dz.querySelector('.axom-drop-info');\n"
+            "  const pick = (f) => { if (!f) return; if (info) info.textContent = `${f.name} (${Math.round(f.size / 1024)} KB)`; dz.dispatchEvent(new CustomEvent('axom-drop', { detail: f.name })); };\n"
+            "  dz.addEventListener('click', () => inp?.click());\n"
+            "  inp?.addEventListener('change', () => pick(inp.files?.[0]));\n"
+            "  dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('dragover'); });\n"
+            "  dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));\n"
+            "  dz.addEventListener('drop', (e) => { e.preventDefault(); dz.classList.remove('dragover'); pick(e.dataTransfer?.files?.[0]); });\n"
+            "});"
         )
         js_lines.append(
             "if (typeof IntersectionObserver !== 'undefined') {\n"
@@ -864,6 +952,8 @@ class WebTranspiler:
             self._apply_ui_styles(el_id, node)
             if node.bind_var:
                 self._input_bindings.append((el_id, node.bind_var, input_type != "file"))
+                if getattr(node, "auto_save", False):
+                    self._draft_bindings.append((el_id, node.bind_var))
             if getattr(node, "on_change", None):
                 self._change_handlers.append((el_id, node.on_change))
             if getattr(node, "on_key_press", None):
@@ -1166,6 +1256,82 @@ class WebTranspiler:
                 f'{pad}<span {attr_str} data-target="{html.escape(str(target_val))}" '
                 f'data-duration="{html.escape(str(dur_val))}">0</span>'
             )
+
+        if isinstance(node, CameraNode):
+            el_id = self._resolve_id(node.attrs, "camera")
+            if node.styles:
+                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
+            attr_str = self._format_attrs(el_id, node.attrs, default_class="axom-camera")
+            self._extra_js_events.append(
+                f"document.getElementById({json.dumps(el_id)})?.addEventListener('axom-snap', (e) => {{ "
+                f"{node.bind_var} = e.detail; _axomRender(); }});"
+            )
+            return (
+                f"{pad}<div {attr_str}>\n"
+                f"{pad}  <video autoplay playsinline muted></video>\n"
+                f'{pad}  <div style="display:flex;gap:8px;"><button type="button" class="axom-cam-start">Camera Kholo</button>'
+                f'<button type="button" class="axom-cam-snap">Photo Kheencho</button></div>\n'
+                f'{pad}  <img class="axom-cam-preview" style="display:none;" alt="Selfie preview" />\n'
+                f"{pad}</div>"
+            )
+
+        if isinstance(node, SignatureNode):
+            el_id = self._resolve_id(node.attrs, "sign")
+            if node.styles:
+                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
+            attr_str = self._format_attrs(el_id, node.attrs, default_class="axom-sign-wrap")
+            self._extra_js_events.append(
+                f"document.getElementById({json.dumps(el_id)})?.addEventListener('axom-sign', (e) => {{ "
+                f"{node.bind_var} = e.detail; _axomRender(); }});"
+            )
+            return (
+                f"{pad}<div {attr_str}>\n"
+                f'{pad}  <canvas class="axom-sign-canvas" width="360" height="160"></canvas>\n'
+                f'{pad}  <button type="button" class="axom-sign-clear">Saaf Karo</button>\n'
+                f"{pad}</div>"
+            )
+
+        if isinstance(node, DropZoneNode):
+            el_id = self._resolve_id(node.attrs, "dropzone")
+            if node.styles:
+                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
+            attr_str = self._format_attrs(el_id, node.attrs, default_class="axom-dropzone")
+            label_txt = html.escape(self._static_preview(node.label) or "File yahan chhodo ya click karo")
+            self._extra_js_events.append(
+                f"document.getElementById({json.dumps(el_id)})?.addEventListener('axom-drop', (e) => {{ "
+                f"{node.bind_var} = e.detail; _axomRender(); }});"
+            )
+            return (
+                f"{pad}<div {attr_str}>\n"
+                f'{pad}  <input type="file" hidden />\n'
+                f"{pad}  <p>{label_txt}</p>\n"
+                f'{pad}  <small class="axom-drop-info"></small>\n'
+                f"{pad}</div>"
+            )
+
+        if isinstance(node, CountdownNode):
+            el_id = self._resolve_id(node.attrs, "countdown")
+            until_val = node.until.value if isinstance(node.until, Literal) else str(node.until)
+            if node.styles:
+                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
+            attr_str = self._format_attrs(el_id, node.attrs, default_class="axom-countdown")
+            return f'{pad}<span {attr_str} data-until="{html.escape(str(until_val))}">--:--:--:--</span>'
+
+        if isinstance(node, StarRatingNode):
+            el_id = self._resolve_id(node.attrs, "stars")
+            self._star_bindings.append((el_id, node.bind_var))
+            if node.styles:
+                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
+            attr_str = self._format_attrs(el_id, node.attrs, default_class="axom-stars")
+            self._extra_js_events.append(
+                f"document.querySelectorAll('#{el_id} .axom-star').forEach((b) => b.addEventListener('click', () => {{ "
+                f"{node.bind_var} = Number(b.dataset.val); _axomRender(); }}));"
+            )
+            btns = "".join(
+                f'<button type="button" class="axom-star" data-val="{i}">&#9733;</button>'
+                for i in range(1, max(1, node.max_stars) + 1)
+            )
+            return f"{pad}<div {attr_str}>{btns}</div>"
 
         if isinstance(node, ListNode):
             tag = "ol" if node.ordered else "ul"
@@ -1658,6 +1824,18 @@ class WebTranspiler:
             try_s = "\n".join(self._emit_js_stmt(s, indent + 2) for s in stmt.try_body)
             catch_s = "\n".join(self._emit_js_stmt(s, indent + 2) for s in stmt.catch_body)
             return f"{pad}try {{\n{try_s}\n{pad}}} catch ({stmt.error_var}) {{\n{catch_s}\n{pad}}}"
+        if isinstance(stmt, ShortcutStmt):
+            combo_js = self._emit_js_expr(stmt.combo)
+            body = "\n".join(self._emit_js_stmt(s, indent + 4) for s in stmt.body)
+            return (
+                f"{pad}document.addEventListener('keydown', (e) => {{\n"
+                f"{pad}  if (_axomMatchShortcut(e, {combo_js})) {{\n"
+                f"{pad}    e.preventDefault();\n"
+                f"{body}\n"
+                f"{pad}    _axomRender();\n"
+                f"{pad}  }}\n"
+                f"{pad}}});"
+            )
         if isinstance(stmt, FetchStmt):
             url_js = self._emit_js_expr(stmt.url)
             if stmt.method == "POST":
@@ -1799,5 +1977,26 @@ class WebTranspiler:
                 return "_axomPrint()"
             if callee == "netJaanch":
                 return "_axomNetWatch()"
+            if callee == "bhashaBadlo":
+                return f"_axomSetLang({args[0]})"
+            if callee == "bhasha":
+                return f"_axomLangText({args[0]})"
+            if callee == "jashnManao":
+                return "_axomConfetti()"
+            if callee == "padhneKaSamay":
+                return f"_axomReadTime({args[0]})"
+            if callee == "shabdGino":
+                return f"_axomWordCount({args[0]})"
+            if callee == "nakalKaro":
+                return f"_axomCopy({args[0]})"
+            if callee == "chipkaao":
+                if expr.args and isinstance(expr.args[0], Identifier):
+                    v_name = expr.args[0].name
+                    return f"_axomPaste((_v) => {{ {v_name} = _v; }})"
+                return "_axomPaste(() => {})"
+            if callee == "uparJaao":
+                return "_axomScrollTopBtn()"
+            if callee == "padhaiPatrika":
+                return "_axomScrollProgress()"
             return f"{callee}({', '.join(args)})"
         raise TranspileError(f"Unsupported JS expression: {type(expr).__name__}")
