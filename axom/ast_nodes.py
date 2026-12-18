@@ -354,6 +354,46 @@ class SkeletonNode:
 
 
 @dataclass
+class TabNode:
+    title: Any
+    children: List[Any] = field(default_factory=list)
+    line: int = 0
+
+
+@dataclass
+class TabBoxNode:
+    tabs: List[TabNode] = field(default_factory=list)
+    styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
+    line: int = 0
+
+
+@dataclass
+class SliderNode:
+    images: Any
+    styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
+    line: int = 0
+
+
+@dataclass
+class BadgeNode:
+    text: Any
+    styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
+    line: int = 0
+
+
+@dataclass
+class AvatarNode:
+    src: Any
+    size: Any = "48px"
+    styles: List[Tuple[str, Any]] = field(default_factory=list)
+    attrs: Dict[str, Any] = field(default_factory=dict)
+    line: int = 0
+
+
+@dataclass
 class ListNode:
     ordered: bool = False
     children: List[Any] = field(default_factory=list)

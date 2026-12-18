@@ -1,0 +1,82 @@
+{
+  "AXOM Panna (Page)": {
+    "prefix": "panna",
+    "body": [
+      "panna ${1:Ghar} {",
+      "    sheershak = \"${2:Meri Site}\"",
+      "    vishay {",
+      "        ${0}",
+      "    }",
+      "}"
+    ],
+    "description": "Create a pure Hinglish AXOM page"
+  },
+  "AXOM Hissa (Component)": {
+    "prefix": "hissa",
+    "body": [
+      "hissa ${1:Card}(${2:naam}) {",
+      "    dabba {",
+      "        ${0}",
+      "    }",
+      "}"
+    ],
+    "description": "Create a reusable AXOM component"
+  },
+  "AXOM Dabba (Box)": {
+    "prefix": "dabba",
+    "body": [
+      "dabba {",
+      "    andarJagah = \"${1:20px}\"",
+      "    golai = \"${2:12px}\"",
+      "    ${0}",
+      "}"
+    ],
+    "description": "Create an AXOM container box"
+  },
+  "AXOM Roop (Named Style)": {
+    "prefix": "roop",
+    "body": [
+      "roop ${1:CardStyle} {",
+      "    pichhe = \"${2:#ffffff}\"",
+      "    andarJagah = \"${3:20px}\"",
+      "    golai = \"${4:12px}\"",
+      "    ${0}",
+      "}"
+    ],
+    "description": "Create a reusable AXOM named style"
+  },
+  "AXOM Dabao (Button)": {
+    "prefix": "dabao",
+    "body": [
+      "dabao(\"${1:Click Karo}\") {",
+      "    dabanePar {",
+      "        ${0}",
+      "    }",
+      "}"
+    ],
+    "description": "Create an AXOM button with dabanePar handler"
+  },
+  "AXOM TabBox": {
+    "prefix": "tabBox",
+    "body": [
+      "tabBox {",
+      "    tab(\"${1:Tab 1}\") {",
+      "        ${2:likho(\"Pehla tab\")}",
+      "    }",
+      "    tab(\"${3:Tab 2}\") {",
+      "        ${4:likho(\"Doosra tab\")}",
+      "    }",
+      "}"
+    ],
+    "description": "Create an interactive AXOM tabBox"
+  },
+  "AXOM Mangaao (API Fetch)": {
+    "prefix": "mangaao",
+    "body": [
+      "mangaao(\"${1:https://api.example.com/data}\", ${2:res}) {",
+      "    ${0}",
+      "}"
+    ],
+    "description": "Fetch JSON data from an API in Hinglish"
+  }
+}

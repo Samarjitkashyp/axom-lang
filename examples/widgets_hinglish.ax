@@ -1,0 +1,48 @@
+// AXOM LANG v0.21 - Built-in Interactive Widgets (tabBox, tasveerSlider, billa, chehra)
+
+pakdo slides = [
+    "https://via.placeholder.com/600x260/2563eb/ffffff?text=Slide+1",
+    "https://via.placeholder.com/600x260/059669/ffffff?text=Slide+2",
+    "https://via.placeholder.com/600x260/7c3aed/ffffff?text=Slide+3"
+]
+
+panna WidgetsPage {
+    sheershak = "AXOM Widgets"
+
+    style {
+        zyadaChaudai = "760px"
+        baharJagah = "40px auto"
+    }
+
+    vishay {
+        dabba {
+            dikhaawat = "flex"
+            seedhMein = "center"
+            faasla = "12px"
+            baharNeeche = "20px"
+
+            chehra("https://via.placeholder.com/64", "56px")
+            badaLikho("Samarjit Kashyap", 2)
+            billa("PRO")
+            billa("Creator")
+        }
+
+        tabBox {
+            tab("Gallery") {
+                likho("Neeche slider ke buttons dabakar photos badlo:")
+                tasveerSlider(slides)
+            }
+            tab("Profile") {
+                likho("AXOM LANG ke built-in tabs bina kisi extra JS ke chalte hain.")
+            }
+            tab("Settings") {
+                dabao("Theme Badlo") {
+                    dabanePar {
+                        themeBadlo()
+                        sandeshDikhao("Theme badal gaya!", "safal")
+                    }
+                }
+            }
+        }
+    }
+}

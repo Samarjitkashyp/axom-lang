@@ -2,7 +2,7 @@
   "name": "axom-lang",
   "displayName": "AXOM LANG",
   "description": "Syntax highlighting for AXOM LANG (.ax) Hinglish programming language",
-  "version": "0.3.0",
+  "version": "0.21.0",
   "publisher": "axom-lang",
   "engines": {
     "vscode": "^1.80.0"
@@ -24,6 +24,12 @@
         "language": "axom",
         "scopeName": "source.axom",
         "path": "./syntaxes/axom.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "axom",
+        "path": "./snippets/axom.json"
       }
     ]
   }

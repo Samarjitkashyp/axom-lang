@@ -9,6 +9,8 @@ from axom.interpreter import BUILTIN_ALIASES, METHOD_ALIASES
 from axom.ast_nodes import (
     AnimateDecl,
     AssignStmt,
+    AvatarNode,
+    BadgeNode,
     BinaryOp,
     BoxNode,
     ButtonNode,
@@ -56,8 +58,10 @@ from axom.ast_nodes import (
     SelectNode,
     SemanticBoxNode,
     SkeletonNode,
+    SliderNode,
     StyleDecl,
     SvgNode,
+    TabBoxNode,
     TableCellNode,
     TableNode,
     TableRowNode,
@@ -247,6 +251,7 @@ class WebTranspiler:
         self._if_blocks: List[Tuple[str, UIIfNode]] = []
         self._modal_bindings: List[Tuple[str, Any]] = []
         self._validations: List[Tuple[str, str, bool, Optional[int], Optional[str]]] = []
+        self._slider_bindings: List[Tuple[str, Any]] = []
         self._named_styles: Dict[str, StyleDecl] = {}
         self._animations: Dict[str, AnimateDecl] = {}
         self._tokens: List[Tuple[str, Any]] = []
@@ -333,7 +338,18 @@ class WebTranspiler:
             ".axom-toast { padding: 12px 18px; border-radius: 10px; color: #fff; font-weight: 500; box-shadow: 0 8px 24px rgba(0,0,0,0.18); background: #1e293b; }\n"
             ".axom-toast-safal { background: #059669; }\n"
             ".axom-toast-galti { background: #dc2626; }\n"
-            ".axom-toast-chetaavni { background: #d97706; }"
+            ".axom-toast-chetaavni { background: #d97706; }\n"
+            ".axom-tabs { margin: 16px 0; }\n"
+            ".axom-tab-bar { display: flex; gap: 8px; border-bottom: 2px solid #e2e8f0; margin-bottom: 14px; }\n"
+            ".axom-tab-btn { background: transparent; color: #475569; border-radius: 8px 8px 0 0; padding: 8px 16px; }\n"
+            ".axom-tab-btn.active { background: #2563eb; color: #ffffff; }\n"
+            ".axom-tab-panel { display: none; }\n"
+            ".axom-tab-panel.active { display: block; }\n"
+            ".axom-slider { position: relative; max-width: 600px; margin: 16px 0; }\n"
+            ".axom-slider img { width: 100%; border-radius: 12px; display: block; }\n"
+            ".axom-slider-nav { display: flex; justify-content: space-between; margin-top: 8px; }\n"
+            ".axom-badge { display: inline-block; padding: 4px 12px; font-size: 0.85rem; font-weight: 600; border-radius: 999px; background: #dbeafe; color: #1d4ed8; margin-right: 6px; }\n"
+            ".axom-avatar { border-radius: 50%; object-fit: cover; display: inline-block; }"
         )
 
         if self._tokens:
@@ -517,6 +533,21 @@ class WebTranspiler:
             js_lines.append("  return !Array.from(formEl.querySelectorAll('.axom-err')).some((el) => el.textContent.length > 0);")
             js_lines.append("}")
 
+        if self._slider_bindings:
+            js_lines.append("const _axomSliderIdx = {};")
+            for sl_id, imgs_expr in self._slider_bindings:
+                imgs_js = self._emit_js_expr(imgs_expr)
+                js_lines.append(
+                    f"function _axomSlide(id, step) {{\n"
+                    f"  const imgs = {imgs_js};\n"
+                    f"  if (!imgs || !imgs.length) return;\n"
+                    f"  _axomSliderIdx[id] = ((_axomSliderIdx[id] || 0) + step + imgs.length) % imgs.length;\n"
+                    f"  const el = document.getElementById(id + '-img');\n"
+                    f"  if (el) el.src = imgs[_axomSliderIdx[id]];\n"
+                    f"}}\n"
+                    f"_axomSlide({json.dumps(sl_id)}, 0);"
+                )
+
         for el_id, var_name, _ in self._input_bindings:
             js_lines.append(
                 f"document.getElementById({json.dumps(el_id)})?.addEventListener(\"input\", (e) => {{ "
@@ -590,6 +621,17 @@ class WebTranspiler:
             )
 
         js_lines.append("\n_axomRender();")
+        js_lines.append(
+            "document.querySelectorAll('.axom-tab-btn').forEach((btn) => {\n"
+            "  btn.addEventListener('click', () => {\n"
+            "    const box = btn.closest('.axom-tabs');\n"
+            "    if (!box) return;\n"
+            "    const idx = btn.getAttribute('data-tab-idx');\n"
+            "    box.querySelectorAll('.axom-tab-btn').forEach((b) => b.classList.toggle('active', b === btn));\n"
+            "    box.querySelectorAll('.axom-tab-panel').forEach((p) => p.classList.toggle('active', p.getAttribute('data-tab-idx') === idx));\n"
+            "  });\n"
+            "});"
+        )
         js_lines.append(
             "if (typeof IntersectionObserver !== 'undefined') {\n"
             "  const _axomObs = new IntersectionObserver((entries) => {\n"
@@ -918,6 +960,66 @@ class WebTranspiler:
             self._css_rules.append(self._build_css_rule(f"#{el_id}", sk_styles))
             attr_str = self._format_attrs(el_id, node.attrs, default_class="axom-skeleton")
             return f"{pad}<div {attr_str}></div>"
+
+        if isinstance(node, TabBoxNode):
+            el_id = self._resolve_id(node.attrs, "tabs")
+            if node.styles:
+                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
+            attr_str = self._format_attrs(el_id, node.attrs, default_class="axom-tabs")
+            btns = []
+            panels = []
+            for idx, tab in enumerate(node.tabs):
+                btn_id = f"{el_id}-btn-{idx}"
+                self._bindings.append((btn_id, "textContent", tab.title))
+                active_cls = " active" if idx == 0 else ""
+                btns.append(
+                    f'{pad}    <button id="{btn_id}" type="button" class="axom-tab-btn{active_cls}" data-tab-idx="{idx}">'
+                    f"{html.escape(self._static_preview(tab.title))}</button>"
+                )
+                inner = "\n".join(self._render_ui_node(c, indent + 4, in_form=in_form) for c in tab.children)
+                panels.append(
+                    f'{pad}  <div class="axom-tab-panel{active_cls}" data-tab-idx="{idx}">\n{inner}\n{pad}  </div>'
+                )
+            return (
+                f"{pad}<div {attr_str}>\n"
+                f'{pad}  <div class="axom-tab-bar">\n' + "\n".join(btns) + f"\n{pad}  </div>\n"
+                + "\n".join(panels)
+                + f"\n{pad}</div>"
+            )
+
+        if isinstance(node, SliderNode):
+            el_id = self._resolve_id(node.attrs, "slider")
+            if node.styles:
+                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
+            self._slider_bindings.append((el_id, node.images))
+            attr_str = self._format_attrs(el_id, node.attrs, default_class="axom-slider")
+            sl_q = html.escape(json.dumps(el_id))
+            return (
+                f"{pad}<div {attr_str}>\n"
+                f'{pad}  <img id="{el_id}-img" src="" alt="Slide" />\n'
+                f'{pad}  <div class="axom-slider-nav">\n'
+                f'{pad}    <button type="button" onclick="_axomSlide({sl_q}, -1)">&#8249; Pichhla</button>\n'
+                f'{pad}    <button type="button" onclick="_axomSlide({sl_q}, 1)">Agla &#8250;</button>\n'
+                f"{pad}  </div>\n"
+                f"{pad}</div>"
+            )
+
+        if isinstance(node, BadgeNode):
+            el_id = self._resolve_id(node.attrs, "badge")
+            self._bindings.append((el_id, "textContent", node.text))
+            if node.styles:
+                self._css_rules.append(self._build_css_rule(f"#{el_id}", node.styles))
+            attr_str = self._format_attrs(el_id, node.attrs, default_class="axom-badge")
+            return f"{pad}<span {attr_str}>{html.escape(self._static_preview(node.text))}</span>"
+
+        if isinstance(node, AvatarNode):
+            el_id = self._resolve_id(node.attrs, "avatar")
+            self._bindings.append((el_id, "src", node.src))
+            sz = node.size.value if isinstance(node.size, Literal) else str(node.size)
+            av_styles = [("width", Literal(str(sz), node.line)), ("height", Literal(str(sz), node.line))] + list(node.styles)
+            self._css_rules.append(self._build_css_rule(f"#{el_id}", av_styles))
+            attr_str = self._format_attrs(el_id, node.attrs, default_class="axom-avatar")
+            return f'{pad}<img {attr_str} src="{html.escape(self._static_preview(node.src))}" alt="Avatar" />'
 
         if isinstance(node, ListNode):
             tag = "ol" if node.ordered else "ul"

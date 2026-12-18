@@ -1524,6 +1524,36 @@ class TestAxomLang(unittest.TestCase):
         self.assertIn("_axomValidateForm(", bundle.js)
         self.assertIn("IntersectionObserver", bundle.js)
 
+    def test_widgets_tabs_slider_badge_and_avatar(self):
+        code = """
+        pakdo imgs = ["a.jpg", "b.jpg"]
+        panna App {
+            sheershak = "Widgets"
+            vishay {
+                chehra("me.jpg", "52px")
+                billa("New")
+                tabBox {
+                    tab("First") {
+                        likho("One")
+                    }
+                    tab("Second") {
+                        tasveerSlider(imgs)
+                    }
+                }
+            }
+        }
+        """
+        program = Parser(Lexer(code).tokenize()).parse()
+        bundle = WebTranspiler().transpile(program)
+        self.assertIn('class="axom-avatar"', bundle.html)
+        self.assertIn("width: 52px;", bundle.css)
+        self.assertIn('class="axom-badge"', bundle.html)
+        self.assertIn('class="axom-tabs"', bundle.html)
+        self.assertIn('class="axom-tab-btn active"', bundle.html)
+        self.assertIn('class="axom-slider"', bundle.html)
+        self.assertIn("function _axomSlide(", bundle.js)
+        self.assertIn("axom-tab-btn", bundle.js)
+
 
 if __name__ == "__main__":
     unittest.main()

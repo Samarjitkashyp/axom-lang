@@ -5,6 +5,8 @@ from axom.lexer import Token
 from axom.ast_nodes import (
     AnimateDecl,
     AssignStmt,
+    AvatarNode,
+    BadgeNode,
     BinaryOp,
     BoxNode,
     ButtonNode,
@@ -53,8 +55,11 @@ from axom.ast_nodes import (
     SelectNode,
     SemanticBoxNode,
     SkeletonNode,
+    SliderNode,
     StyleDecl,
     SvgNode,
+    TabBoxNode,
+    TabNode,
     TableCellNode,
     TableNode,
     TableRowNode,
@@ -845,6 +850,59 @@ class Parser:
             self._expect("RPAREN", "Expected ')' after intezarBox arguments")
             styles, attrs = self._parse_optional_styles()
             return SkeletonNode(width=width, height=height, styles=styles, attrs=attrs, line=tok.line)
+
+        if tok.kind == "TAB_BOX":
+            self._advance()
+            self._expect("LBRACE", "Expected '{' after 'tabBox'")
+            tabs: List[TabNode] = []
+            styles: List[Tuple[str, Any]] = []
+            attrs: Dict[str, Any] = {}
+            while not self._check("RBRACE") and not self._check("EOF"):
+                if self._check("TAB"):
+                    t_kw = self._advance()
+                    self._expect("LPAREN", "Expected '(' after 'tab'")
+                    t_title = self._parse_expression()
+                    self._expect("RPAREN", "Expected ')' after tab title")
+                    t_children = self._parse_ui_block("tab")
+                    tabs.append(TabNode(title=t_title, children=t_children, line=t_kw.line))
+                elif self._check("STYLE"):
+                    styles.extend(self._parse_style_block())
+                elif self._current().kind in ("ID", "CLASS"):
+                    attr_tok = self._advance()
+                    self._expect("EQUAL", f"Expected '=' after '{attr_tok.value}'")
+                    attrs[attr_tok.kind.lower()] = self._parse_expression()
+                    self._consume_optional_semicolon()
+                else:
+                    raise ParseError("Expected 'tab(...)' inside 'tabBox'", self._current())
+            self._expect("RBRACE", "Expected '}' to close 'tabBox'")
+            return TabBoxNode(tabs=tabs, styles=styles, attrs=attrs, line=tok.line)
+
+        if tok.kind == "SLIDER":
+            self._advance()
+            self._expect("LPAREN", "Expected '(' after 'tasveerSlider'")
+            imgs = self._parse_expression()
+            self._expect("RPAREN", "Expected ')' after tasveerSlider images")
+            styles, attrs = self._parse_optional_styles()
+            return SliderNode(images=imgs, styles=styles, attrs=attrs, line=tok.line)
+
+        if tok.kind == "BADGE":
+            self._advance()
+            self._expect("LPAREN", "Expected '(' after 'billa'")
+            txt = self._parse_expression()
+            self._expect("RPAREN", "Expected ')' after billa text")
+            styles, attrs = self._parse_optional_styles()
+            return BadgeNode(text=txt, styles=styles, attrs=attrs, line=tok.line)
+
+        if tok.kind == "AVATAR":
+            self._advance()
+            self._expect("LPAREN", "Expected '(' after 'chehra'")
+            src = self._parse_expression()
+            size: Any = "48px"
+            if self._match("COMMA"):
+                size = self._parse_expression()
+            self._expect("RPAREN", "Expected ')' after chehra arguments")
+            styles, attrs = self._parse_optional_styles()
+            return AvatarNode(src=src, size=size, styles=styles, attrs=attrs, line=tok.line)
 
         if tok.kind == "FORM":
             self._advance()

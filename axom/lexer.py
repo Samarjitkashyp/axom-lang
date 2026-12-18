@@ -125,6 +125,11 @@ KEYWORDS = {
     "progress": "PROGRESS",
     "pragati": "PROGRESS",
     "intezarBox": "SKELETON",
+    "tabBox": "TAB_BOX",
+    "tab": "TAB",
+    "tasveerSlider": "SLIDER",
+    "billa": "BADGE",
+    "chehra": "AVATAR",
     "tooltip": "TOOLTIP",
     "madad": "TOOLTIP",
     # Inline & void tags
