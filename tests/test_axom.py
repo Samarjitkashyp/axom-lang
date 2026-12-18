@@ -663,6 +663,46 @@ class TestAxomLang(unittest.TestCase):
         self.assertIn("showModal()", bundle.js)
         self.assertIn(".value = pct;", bundle.js)
 
+    def test_css_phase1_properties_and_camel_case_fallback(self):
+        code = """
+        page Styled {
+            title = "CSS Phase 1"
+            style {
+                backgroundColor = "#0f172a"
+                minHeight = "100vh"
+            }
+            body {
+                header {
+                    display = "flex"
+                    justifyContent = "space-between"
+                    alignItems = "center"
+                    paddingTop = "12px"
+                    borderRadius = "10px"
+                    zIndex = 10
+                    backdropFilter = "blur(8px)"
+                }
+                heading("Title", 2) {
+                    fontWeight = "700"
+                    letterSpacing = "0.04em"
+                    textTransform = "uppercase"
+                }
+            }
+        }
+        """
+        program = Parser(Lexer(code).tokenize()).parse()
+        bundle = WebTranspiler().transpile(program)
+        self.assertIn("background-color: #0f172a;", bundle.css)
+        self.assertIn("min-height: 100vh;", bundle.css)
+        self.assertIn("justify-content: space-between;", bundle.css)
+        self.assertIn("align-items: center;", bundle.css)
+        self.assertIn("padding-top: 12px;", bundle.css)
+        self.assertIn("border-radius: 10px;", bundle.css)
+        self.assertIn("z-index: 10;", bundle.css)
+        self.assertIn("backdrop-filter: blur(8px);", bundle.css)
+        self.assertIn("font-weight: 700;", bundle.css)
+        self.assertIn("letter-spacing: 0.04em;", bundle.css)
+        self.assertIn("text-transform: uppercase;", bundle.css)
+
 
 if __name__ == "__main__":
     unittest.main()

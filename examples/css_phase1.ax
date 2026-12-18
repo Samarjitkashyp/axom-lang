@@ -1,0 +1,57 @@
+// AXOM LANG v0.7 - CSS Phase 1 (Flexbox, Positioning, Typography, Spacing & Borders)
+
+page CssShowcase {
+    title = "AXOM CSS Phase 1"
+
+    style {
+        backgroundColor = "#0f172a"
+        color = "#f8fafc"
+        minHeight = "100vh"
+        margin = "0"
+        padding = "24px"
+    }
+
+    body {
+        header {
+            display = "flex"
+            justifyContent = "space-between"
+            alignItems = "center"
+            padding = "16px 24px"
+            backgroundColor = "#1e293b"
+            borderRadius = "12px"
+            marginBottom = "32px"
+
+            heading("AXOM CSS", 2) {
+                fontWeight = "700"
+                letterSpacing = "0.05em"
+                textTransform = "uppercase"
+            }
+            link("Docs", "#docs") {
+                color = "#38bdf8"
+                textDecoration = "none"
+            }
+        }
+
+        main {
+            position = "relative"
+            maxWidth = "800px"
+            margin = "0 auto"
+            paddingTop = "20px"
+            paddingBottom = "20px"
+            border = "1px solid #334155"
+            borderRadius = "16px"
+            backgroundImage = "linear-gradient(135deg, #1e293b, #0f172a)"
+
+            box {
+                padding = "24px"
+                heading("Complete CSS Layout Power") {
+                    fontSize = "2rem"
+                    lineHeight = "1.2"
+                }
+                paragraph("Flexbox, positioning, typography, borders, aur automatic camelCase CSS conversion.") {
+                    opacity = "0.85"
+                }
+            }
+        }
+    }
+}

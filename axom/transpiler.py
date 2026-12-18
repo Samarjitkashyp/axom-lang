@@ -61,21 +61,97 @@ from axom.ast_nodes import (
 
 
 CSS_PROP_MAP = {
+    # Colors & Backgrounds
     "background": "background",
+    "backgroundColor": "background-color",
+    "backgroundImage": "background-image",
+    "backgroundSize": "background-size",
+    "backgroundPosition": "background-position",
+    "backgroundRepeat": "background-repeat",
     "color": "color",
+    "opacity": "opacity",
+    # Typography
     "font": "font-family",
+    "fontFamily": "font-family",
     "fontSize": "font-size",
-    "padding": "padding",
-    "margin": "margin",
-    "radius": "border-radius",
-    "border": "border",
-    "width": "width",
-    "maxWidth": "max-width",
+    "fontWeight": "font-weight",
+    "fontStyle": "font-style",
+    "lineHeight": "line-height",
+    "letterSpacing": "letter-spacing",
+    "textAlign": "text-align",
     "align": "text-align",
+    "textTransform": "text-transform",
+    "textDecoration": "text-decoration",
+    "whiteSpace": "white-space",
+    # Spacing
+    "padding": "padding",
+    "paddingTop": "padding-top",
+    "paddingRight": "padding-right",
+    "paddingBottom": "padding-bottom",
+    "paddingLeft": "padding-left",
+    "margin": "margin",
+    "marginTop": "margin-top",
+    "marginRight": "margin-right",
+    "marginBottom": "margin-bottom",
+    "marginLeft": "margin-left",
+    # Borders & Shadows
+    "radius": "border-radius",
+    "borderRadius": "border-radius",
+    "border": "border",
+    "borderTop": "border-top",
+    "borderRight": "border-right",
+    "borderBottom": "border-bottom",
+    "borderLeft": "border-left",
+    "borderColor": "border-color",
+    "borderWidth": "border-width",
+    "borderStyle": "border-style",
+    "outline": "outline",
     "shadow": "box-shadow",
-    "gap": "gap",
+    "boxShadow": "box-shadow",
+    # Sizing & Box Model
+    "width": "width",
+    "minWidth": "min-width",
+    "maxWidth": "max-width",
+    "height": "height",
+    "minHeight": "min-height",
+    "maxHeight": "max-height",
+    "boxSizing": "box-sizing",
+    "overflow": "overflow",
+    "overflowX": "overflow-x",
+    "overflowY": "overflow-y",
+    # Layout (Flexbox & Grid)
     "display": "display",
+    "gap": "gap",
+    "rowGap": "row-gap",
+    "columnGap": "column-gap",
+    "flex": "flex",
+    "flexDirection": "flex-direction",
+    "flexWrap": "flex-wrap",
+    "justifyContent": "justify-content",
+    "alignItems": "align-items",
+    "alignSelf": "align-self",
+    "placeItems": "place-items",
+    "gridColumn": "grid-column",
+    "gridRow": "grid-row",
+    # Positioning & Interaction
+    "position": "position",
+    "top": "top",
+    "right": "right",
+    "bottom": "bottom",
+    "left": "left",
+    "zIndex": "z-index",
+    "cursor": "cursor",
+    "userSelect": "user-select",
+    "pointerEvents": "pointer-events",
 }
+
+
+def _to_css_prop(key: str) -> str:
+    if key in CSS_PROP_MAP:
+        return CSS_PROP_MAP[key]
+    if key.startswith("--"):
+        return key
+    return re.sub(r"([a-z0-9])([A-Z])", r"\1-\2", key).lower()
 
 
 class TranspileError(Exception):
@@ -1065,7 +1141,7 @@ class WebTranspiler:
     def _build_css_rule(self, selector: str, styles: List[Tuple[str, Any]]) -> str:
         lines = [f"{selector} {{"]
         for key, val_expr in styles:
-            css_prop = CSS_PROP_MAP.get(key, key)
+            css_prop = _to_css_prop(key)
             val = val_expr.value if isinstance(val_expr, Literal) else str(val_expr)
             lines.append(f"  {css_prop}: {val};")
         lines.append("}")
