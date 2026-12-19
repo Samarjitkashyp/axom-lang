@@ -685,7 +685,14 @@ class WebTranspiler:
         if on_load_stmts:
             js_lines.append("\n// onLoad lifecycle")
             for s in on_load_stmts:
-                js_lines.append(self._emit_js_stmt(s, indent=0))
+                emitted = self._emit_js_stmt(s, indent=0)
+                src_line = getattr(s, "line", 0)
+                if src_line and emitted:
+                    base_idx = len("\n".join(js_lines).splitlines())
+                    for off, ln in enumerate(emitted.splitlines()):
+                        js_line_map[base_idx + off] = src_line
+                        js_col_map[base_idx + off] = (len(ln) - len(ln.lstrip()), 0)
+                js_lines.append(emitted)
             js_lines.append("_axomRender();")
 
         if routes:

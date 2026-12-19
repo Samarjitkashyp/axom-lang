@@ -3,7 +3,7 @@
 import hashlib
 import json
 import re
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 from axom.ast_nodes import HeadingNode, ImageNode, Literal, PageNode, Program, StyleDecl
 
 
@@ -134,22 +134,51 @@ def _split_css_selectors(header: str) -> List[str]:
     return parts
 
 
-def purge_unused_css(css_text: str, html_text: str, js_text: str) -> str:
-    """Drop unused .axom-* widget blocks using a comment-safe, paren-aware CSS scanner."""
-    clean_css = _strip_comments_safe(css_text, strip_line_comments=False)
-    combined = html_text + "\n" + js_text
+def _purge_css_blocks(
+    clean_css: str,
+    combined: str,
+    safelist: Optional[Set[str]] = None,
+) -> List[str]:
     kept: List[str] = []
+    safe = safelist or set()
     for block in _split_css_blocks(clean_css):
-        header = block.split("{", 1)[0].strip()
+        brace_idx = block.find("{")
+        if brace_idx == -1:
+            kept.append(block)
+            continue
+        header = block[:brace_idx].strip()
+        lower_h = header.lower()
+        if lower_h.startswith(("@media", "@supports", "@container", "@layer")) and block.endswith("}"):
+            inner = block[brace_idx + 1 : -1].strip()
+            inner_kept = _purge_css_blocks(inner, combined, safe)
+            if inner_kept:
+                kept.append(f"{header} {{\n" + "\n".join(inner_kept) + "\n}")
+            continue
         selectors = _split_css_selectors(header)
         axom_classes: List[str] = []
         for sel in selectors:
-            axom_classes.extend(re.findall(r"\.(axom-[a-z0-9-]+)\b", sel))
+            unescaped = sel.replace("\\", "")
+            axom_classes.extend(re.findall(r"\.(axom-[a-z0-9-]+)\b", unescaped))
         if axom_classes:
-            if not any(cls in _DYNAMIC_JS_CLASSES or cls in combined for cls in axom_classes):
+            if not any(
+                cls in _DYNAMIC_JS_CLASSES or cls in safe or cls in combined
+                for cls in axom_classes
+            ):
                 continue
         kept.append(block)
-    return "\n".join(kept)
+    return kept
+
+
+def purge_unused_css(
+    css_text: str,
+    html_text: str,
+    js_text: str = "",
+    safelist: Optional[Set[str]] = None,
+) -> str:
+    """Drop unused .axom-* widget blocks (including nested @media/@supports/@container) safely."""
+    clean_css = _strip_comments_safe(css_text, strip_line_comments=False)
+    combined = html_text + "\n" + js_text
+    return "\n".join(_purge_css_blocks(clean_css, combined, safelist=safelist))
 
 
 _REGEX_PREV_WORDS = {
@@ -172,12 +201,29 @@ def _strip_comments_safe(text: str, strip_line_comments: bool = False, regex_awa
     i = 0
     n = len(text)
     quote: Optional[str] = None
+    tpl_expr_stack: List[int] = []
     in_regex = False
     in_char_class = False
     prev_non_ws = ""
     prev_word = ""
     while i < n:
         ch = text[i]
+        if quote == "`":
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                i += 1
+                out.append(text[i])
+            elif ch == "$" and i + 1 < n and text[i + 1] == "{":
+                i += 1
+                out.append(text[i])
+                tpl_expr_stack.append(1)
+                quote = None
+                prev_non_ws = "{"
+                prev_word = ""
+            elif ch == "`":
+                quote = None
+            i += 1
+            continue
         if quote:
             out.append(ch)
             if ch == "\\" and i + 1 < n:
@@ -187,6 +233,17 @@ def _strip_comments_safe(text: str, strip_line_comments: bool = False, regex_awa
                 quote = None
             i += 1
             continue
+        if tpl_expr_stack:
+            if ch == "{":
+                tpl_expr_stack[-1] += 1
+            elif ch == "}":
+                tpl_expr_stack[-1] -= 1
+                if tpl_expr_stack[-1] == 0:
+                    tpl_expr_stack.pop()
+                    out.append(ch)
+                    quote = "`"
+                    i += 1
+                    continue
         if in_regex:
             out.append(ch)
             if ch == "\\" and i + 1 < n:
@@ -217,7 +274,7 @@ def _strip_comments_safe(text: str, strip_line_comments: bool = False, regex_awa
             continue
         if regex_aware and ch == "/" and (
             prev_word in _REGEX_PREV_WORDS
-            or prev_non_ws in ("", "=", "(", "[", ",", ":", ";", "!", "&", "|", "?", "{", "}", "\n")
+            or prev_non_ws in ("", "=", "(", "[", ",", ":", ";", "!", "&", "|", "?", "{", "}", "\n", "+", "-", "*", "%", "<", ">", "~", "^")
         ):
             in_regex = True
             out.append(ch)
@@ -342,11 +399,13 @@ def minify_js_with_maps(
             stripped = raw.strip()
             if not stripped:
                 continue
+            lead_ws = len(raw) - len(raw.lstrip())
             out_idx = len(new_lines)
             if orig_idx in line_map:
                 new_map[out_idx] = line_map[orig_idx]
             if orig_idx in col_map:
-                new_col_map[out_idx] = col_map[orig_idx]
+                gen_col, src_col = col_map[orig_idx]
+                new_col_map[out_idx] = (max(0, gen_col - lead_ws), src_col)
             new_lines.append(stripped)
     return "\n".join(new_lines), new_map, new_col_map
 

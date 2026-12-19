@@ -2483,6 +2483,51 @@ class TestAxomLang(unittest.TestCase):
             self.assertIn("const ganit = (() => {", bundle.js)
             self.assertIn("return { jodo, PI };", bundle.js)
 
+    def test_v41_phase4_compiler_tokenizer_css_nested_purge_sourcemap_minify_colmap(self):
+        from axom.compiler import format_diagnostic
+        from axom.frontend.optimizer import minify_js_with_maps, purge_unused_css
+
+        # 1. Nested @media purge + safelist
+        css = """
+        @media (max-width: 768px) {
+          .axom-unused-widget { color: red; }
+          .axom-card { padding: 8px; }
+        }
+        @media (min-width: 1200px) {
+          .axom-unused-big { display: none; }
+        }
+        .axom-safe-item { opacity: 1; }
+        """
+        purged = purge_unused_css(css, '<div class="axom-card"></div>', safelist={"axom-safe-item"})
+        self.assertIn(".axom-card", purged)
+        self.assertIn(".axom-safe-item", purged)
+        self.assertNotIn(".axom-unused-widget", purged)
+        self.assertNotIn("min-width: 1200px", purged)
+
+        # 2. JS tokenizer handles nested template interpolation comments & regex + adjusts col_map on minify
+        js_src = (
+            "  const re = /https?:\\/\\//;\n"
+            "  // line comment\n"
+            "  const msg = `hi ${/* inner */ 1 + 2} // keep`;\n"
+        )
+        m_js, m_lmap, m_cmap = minify_js_with_maps(
+            js_src,
+            {0: 10, 2: 12},
+            {0: (2, 4), 2: (2, 6)},
+        )
+        self.assertIn("/https?:\\/\\//", m_js)
+        self.assertIn("// keep", m_js)
+        self.assertNotIn("/* inner */", m_js)
+        self.assertNotIn("line comment", m_js)
+        self.assertEqual(m_lmap[0], 10)
+        self.assertEqual(m_cmap[0], (0, 4))
+        self.assertEqual(m_lmap[1], 12)
+        self.assertEqual(m_cmap[1], (0, 6))
+
+        # 3. Unified CompilerDiagnostic formatting
+        diag = format_diagnostic("optimizer", "warning", "Unused CSS rule", line=12, col=3, file="style.ax")
+        self.assertEqual(diag, "[optimizer] [style.ax | Line 12, Col 3] WARNING: Unused CSS rule")
+
 
 if __name__ == "__main__":
     unittest.main()
