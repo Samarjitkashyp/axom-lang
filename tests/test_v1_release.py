@@ -1,0 +1,229 @@
+"""v1.0.0 release metadata, security, backend resilience, and perf tests."""
+
+from __future__ import annotations
+
+import json
+import tempfile
+import threading
+import time
+import tomllib
+import unittest
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+import axom
+from axom.ast_nodes import (
+    CallExpr,
+    JsImportDecl,
+    LaoStmt,
+    LinkNode,
+    Literal,
+    ParagraphNode,
+    Program,
+    ServerRouteDecl,
+    SvgNode,
+)
+from axom.lexer import Lexer
+from axom.parser import Parser
+from axom.security import (
+    SecurityFinding,
+    check_project_security,
+    safe_path_join,
+    sanitize_ssr_json,
+)
+from axom.stdlib.http_server import AxomBackendServer
+from axom.transpiler import WebTranspiler
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+class TestV1ReleaseMetadata(unittest.TestCase):
+    def test_package_version_is_1_0_0(self) -> None:
+        self.assertEqual(axom.__version__, "1.0.0")
+
+    def test_pyproject_version_is_1_0_0(self) -> None:
+        pyproject_path = REPO_ROOT / "pyproject.toml"
+        with pyproject_path.open("rb") as fh:
+            data = tomllib.load(fh)
+        self.assertEqual(data["project"]["version"], "1.0.0")
+
+
+class TestSecurityPathJoin(unittest.TestCase):
+    def test_allows_safe_relative_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            nested = safe_path_join(root, "pages/home.ax")
+            self.assertEqual(nested, root / "pages" / "home.ax")
+            self.assertTrue(str(nested).startswith(str(root)))
+
+            normalized = safe_path_join(root, "a/b/../c.ax")
+            self.assertEqual(normalized, root / "a" / "c.ax")
+
+    def test_rejects_traversal_escape(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            for bad in ("../secret.txt", "pages/../../etc/passwd", "..\\windows\\system32"):
+                with self.subTest(bad=bad):
+                    with self.assertRaises(ValueError):
+                        safe_path_join(root, bad)
+
+    def test_rejects_absolute_and_null_byte_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            for bad in ("/etc/passwd", "C:\\Windows\\win.ini", "ok\x00evil.ax"):
+                with self.subTest(bad=bad):
+                    with self.assertRaises(ValueError):
+                        safe_path_join(root, bad)
+
+    def test_rejects_sibling_prefix_bypass(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp).resolve()
+            root = base / "app"
+            root.mkdir()
+            sibling = base / "app_secret"
+            sibling.mkdir()
+            with self.assertRaises(ValueError):
+                safe_path_join(root, "../app_secret/key.txt")
+
+
+class TestSanitizeSsrJson(unittest.TestCase):
+    def test_escapes_html_script_breakers_and_ampersand(self) -> None:
+        payload = {
+            "html": "</script><script>alert('xss')</script>",
+            "query": "a=1&b=2",
+            "sep": "line1\u2028line2\u2029line3",
+        }
+        encoded = sanitize_ssr_json(payload)
+        self.assertNotIn("<", encoded)
+        self.assertNotIn(">", encoded)
+        self.assertNotIn("&", encoded)
+        self.assertNotIn("\u2028", encoded)
+        self.assertNotIn("\u2029", encoded)
+        self.assertIn("\\u003c/script\\u003e", encoded)
+        self.assertIn("\\u0026", encoded)
+        self.assertEqual(json.loads(encoded), payload)
+
+
+class TestCheckProjectSecurity(unittest.TestCase):
+    def test_clean_program_has_no_findings(self) -> None:
+        prog = Program(
+            statements=[
+                LaoStmt(path="components/header.ax", line=1),
+                LinkNode(label=Literal("Home", 2), href=Literal("/home", 2), line=2),
+                ParagraphNode(text=Literal("Namaste duniya", 3), line=3),
+            ]
+        )
+        self.assertEqual(check_project_security(prog), [])
+
+    def test_detects_path_traversal_in_imports(self) -> None:
+        prog = Program(
+            statements=[
+                LaoStmt(path="../../etc/passwd", line=1),
+                JsImportDecl(path="/abs/evil.js", line=2),
+            ]
+        )
+        findings = check_project_security(prog)
+        codes = [f.code for f in findings]
+        self.assertEqual(codes.count("AXOM_SEC_PATH_TRAVERSAL"), 2)
+        self.assertTrue(all(isinstance(f, SecurityFinding) for f in findings))
+
+    def test_detects_xss_svg_uri_and_dangerous_calls(self) -> None:
+        prog = Program(
+            statements=[
+                LinkNode(label=Literal("Click", 1), href=Literal("javascript:alert(1)", 1), line=1),
+                SvgNode(content=Literal("<script>alert(1)</script>", 2), line=2),
+                ParagraphNode(
+                    text=Literal("safe", 3),
+                    attrs={"onclick": Literal("evil()", 3)},
+                    line=3,
+                ),
+                CallExpr(callee="eval", args=[Literal("1+1", 4)], line=4),
+            ]
+        )
+        findings = check_project_security(prog)
+        codes = {f.code for f in findings}
+        self.assertIn("AXOM_SEC_UNSAFE_URI", codes)
+        self.assertIn("AXOM_SEC_UNESCAPED_HTML", codes)
+        self.assertIn("AXOM_SEC_INLINE_HANDLER", codes)
+        self.assertIn("AXOM_SEC_DANGEROUS_CALL", codes)
+
+
+class _DummyInterpreter:
+    def _run_http_handler(self, req_param, req_obj, body_stmts):
+        return {"ok": True, "path": req_obj["path"], "body": req_obj["body"]}
+
+
+class TestBackendHttpServerResilience(unittest.TestCase):
+    def setUp(self) -> None:
+        routes = [
+            ServerRouteDecl(path="/api/echo", handlers={"POST": ("req", []), "GET": ("req", [])}),
+        ]
+        self.server = AxomBackendServer(routes=routes, interpreter=_DummyInterpreter(), host="127.0.0.1", port=0)
+        self.base_url = f"http://127.0.0.1:{self.server.port}"
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    def tearDown(self) -> None:
+        self.server.shutdown()
+        self.thread.join(timeout=2.0)
+
+    def test_unknown_route_returns_404_json(self) -> None:
+        with self.assertRaises(urllib.error.HTTPError) as ctx:
+            urllib.request.urlopen(f"{self.base_url}/api/missing", timeout=3)
+        self.assertEqual(ctx.exception.code, 404)
+        body = json.loads(ctx.exception.read().decode("utf-8"))
+        self.assertEqual(body["error"], "Not Found")
+        self.assertEqual(body["path"], "/api/missing")
+
+    def test_malformed_json_body_handled_gracefully(self) -> None:
+        req = urllib.request.Request(
+            f"{self.base_url}/api/echo",
+            data=b"{not-valid-json",
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=3) as resp:
+            self.assertEqual(resp.status, 200)
+            data = json.loads(resp.read().decode("utf-8"))
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["body"], "{not-valid-json")
+
+    def test_valid_get_route_returns_200(self) -> None:
+        with urllib.request.urlopen(f"{self.base_url}/api/echo", timeout=3) as resp:
+            self.assertEqual(resp.status, 200)
+            data = json.loads(resp.read().decode("utf-8"))
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["path"], "/api/echo")
+
+
+class TestPerformanceBenchmark(unittest.TestCase):
+    def test_lex_parse_transpile_speed(self) -> None:
+        source = "\n".join(
+            [
+                "pakdo count = 0",
+                "page Home {",
+                '    title = "AXOM v1.0.0"',
+                "    body {",
+                '        heading("Namaste AXOM")',
+                '        paragraph("Fast Hinglish web compiler")',
+            ]
+            + [f'        paragraph("Line {i}")' for i in range(40)]
+            + [
+                "    }",
+                "}",
+            ]
+        )
+        iterations = 20
+        start = time.perf_counter()
+        for _ in range(iterations):
+            tokens = Lexer(source).tokenize()
+            program = Parser(tokens).parse()
+            bundle = WebTranspiler().transpile(program)
+            self.assertIn("AXOM v1.0.0", bundle.html)
+        elapsed = time.perf_counter() - start
+        self.assertLess(elapsed, 2.0, f"{iterations} lex+parse+transpile runs took {elapsed:.3f}s")
+
+
+if __name__ == "__main__":
+    unittest.main()

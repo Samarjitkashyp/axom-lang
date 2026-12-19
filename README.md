@@ -1,58 +1,96 @@
-# AXOM LANG v0.45
+# AXOM LANG v1.0.0
 
-Pure Hinglish programming language jo terminal scripts aur production-ready multi-page interactive websites (HTML + CSS + JS + SEO) dono bana sakti hai — zero-import Hinglish project structure (`sajawat/`, `dimag/`, `hisse/`, `panne/`), `lao` file imports, isolated component state (`stithi`), slots (`andar`), dynamic routing + guards (`raksha`), `khojPehchaan` SEO, aur optimization tooling ke saath.
+**AXOM LANG** ek modern, full-stack **Hinglish (Roman Hindi + English)** programming language hai. Isse aap terminal scripts, interactive web frontends (SPA + SSR + routing + SEO + CSS), aur backend HTTP REST APIs ek hi unified syntax mein bana sakte hain.
 
-## Commands
+> Zero-import project architecture (`sajawat/`, `dimag/`, `hisse/`, `panne/`), optional static typing with generics, built-in stdlib (`math`/`ganit`, `file`/`fayal`, `date`/`samay`, `crypto`/`gupt`, `env`/`mahaul`), aur production-ready CLI bundler ke saath!
 
-```powershell
-# Version check
-.\axom version
+---
 
-# Naya Hinglish project banao
-.\axom naya my-app
-cd my-app
+## Features (v1.0.0)
 
-# Live-reload dev server chalao (http://127.0.0.1:3000)
-.\axom chalao .
+- **Bilingual Hinglish + English Syntax:** `pakdo`, `agar`/`warna`, `kaam`, `bhejo`, `dikhao`, `har ... mein`, `koshish`/`pakdo_error`, aur English/Hinglish UI keywords dono support hote hain.
+- **Zero-Import Architecture:** `sajawat/` (tokens & styles), `dimag/` (state & logic), `hisse/` (reusable components), aur `panne/` (pages with auto-routes) automatic load ho jaate hain.
+- **Optional Static Types & Generics:** `ank`/`number`, `shabd`/`text`, `tark`/`boolean`, `suchi<T>`/`list<T>`, `naksha<K,V>`/`map<K,V>`, `khaali`/`void`, `kuchbhi`/`any`, `null`.
+- **Frontend Powerhouse:** `panna`/`page`, `hissa`/`component`, `stithi`/`state`, `andar`/`slot`, `mount`/`bandHonePar`, SPA routing (`rasta`, `raksha`, `raastaParam`, `queryParam`, `jaao`), keyed lists (`data-axom-key`), scroll restoration, `roop`/`style`, `khojPehchaan`/`seo` (OpenGraph, Twitter Card, JSON-LD, `sitemap.xml`, `robots.txt`), aur SSR hydration + mismatch detection.
+- **Production Bundler:** `--single-file`, `--minify` (CSS purge + JS/CSS minify), `--hash` (cache busting), `--ssr` (state snapshot + hydration), `--sourcemap` (Source Map v3), aur `--split` (lazy route chunks).
+- **Backend HTTP Server & Stdlib:** `server`/`seva` routes (`get`/`laao`, `post`/`bhejoData`, `put`/`badlo`, `delete`/`hatao`), `json()` response helper, `serverStart`/`sevaChalaao`, aur 5 built-in stdlib modules.
+- **Developer Tooling:** Live-reload dev server (`dev`/`chalao`), validator & linter (`check`/`jaanch`), formatter (`format`/`sajaao`), package manager (`package`/`samaan`), interactive `repl`, aur stdio JSON-RPC `lsp`.
 
-# Syntax + A11y + WCAG Contrast + SEO check karo
-.\axom jaanch .
+---
 
-# Production build (--minify, --hash, --ssr, --sourcemap, --split, --single-file)
-.\axom banao . --minify --hash --ssr --sourcemap --split
-.\axom build examples\seo_demo.ax
+## Quickstart
 
-# Built dist/ folder preview karo (http://127.0.0.1:4173)
-.\axom preview
-
-# Terminal script chalao
-.\axom run examples\hello.ax
-```
-
-## Hinglish Project Structure (Zero-Import)
-
-`axom naya <name>` ek structured project banata hai jisme kisi `import` ya `route` boilerplate ki zaroorat nahi:
-
-- `axom.json` — Project metadata
-- `sajawat/` — Design tokens, styles, aur animations (`theme.ax`)
-- `dimag/` — Variables, state, functions, aur classes (`app.ax`)
-- `hisse/` — Reusable UI components (`navbar.ax`)
-- `panne/` — Pages aur auto-routing (`home.ax` / `ghar.ax` -> `/`, `about.ax` -> `/about`)
-
-## Multi-file `lao` Imports
-
-Single-file scripts ya custom modules mein doosri `.ax` file include karne ke liye `lao` use karein:
-
-```axom
-lao "helper.ax"
-```
-
-## VS Code Syntax Highlighting
-
-`vscode-axom/` folder mein `.ax` files ke liye syntax highlighting extension hai. Install karne ke liye [vscode-axom/README.md](vscode-axom/README.md) dekhein.
-
-## Tests Run Karna
+### 1. Version check karein
 
 ```powershell
-python -m unittest discover -s tests -v
+python axom.py version
+# Output: AXOM LANG v1.0.0
 ```
+
+### 2. Naya project banayein (`new` / `naya`)
+
+```powershell
+python axom.py naya mera_app
+cd mera_app
+```
+
+Isse yeh zero-import folder structure ban jaata hai:
+
+- `axom.json` — Project metadata (`name`, `lang`)
+- `sajawat/theme.ax` — Design tokens (`rangKhazana`) aur reusable styles (`roop`)
+- `dimag/app.ax` — State variables aur logic
+- `hisse/navbar.ax` — Reusable UI components (`hissa`)
+- `panne/home.ax` — Home page (auto-route: `/`)
+- `panne/about.ax` — About page (auto-route: `/about`)
+- `tasveerein/` — Static assets / images
+
+### 3. Live-reload Dev Server chalayein (`dev` / `chalao`)
+
+```powershell
+python axom.py chalao .
+```
+
+Default URL: `http://127.0.0.1:3000`. Koi bhi `.ax` file save karne par automatic rebuild aur browser reload hota hai.
+
+### 4. Production Build banayein (`build` / `banao`)
+
+```powershell
+python axom.py banao . --out dist --minify --hash --ssr --sourcemap --split
+```
+
+### 5. Build ko locally preview karein (`preview` / `dekho`)
+
+```powershell
+python axom.py dekho --out dist --port 4173
+```
+
+---
+
+## Full CLI Command Table
+
+Har command ka Hinglish alias (jahan available ho) bracket mein diya gaya hai. Detailed flags aur examples ke liye [docs/CLI.md](docs/CLI.md) dekhein.
+
+| Command | Hinglish Alias | Kaam (Description) |
+|---|---|---|
+| `axom run <target>` | — | `.ax` script ya project folder ko terminal mein run karta hai |
+| `axom build <target> [flags]` | `banao` | HTML/CSS/JS production bundle banata hai (`--out`, `--single-file`, `--minify`, `--hash`, `--ssr`, `--sourcemap`, `--split`) |
+| `axom preview [flags]` | `dekho` | Production `dist/` folder ko local HTTP server par serve karta hai (`--out`, `--port`) |
+| `axom dev [target] [flags]` | `chalao` | Live-reload dev server chalata hai (`--out`, `--port`) |
+| `axom new <name>` | `naya` | Naya zero-import AXOM project scaffold karta hai |
+| `axom check [target]` | `jaanch` | Semantic analysis, accessibility, aur SEO checks bina `dist/` likhe chalata hai |
+| `axom package <action> [pkg]` | `samaan` | Package manage karta hai: `init`, `install`, `remove`, `list` (`--dir`) |
+| `axom format [target] [--check]` | `sajaao` | `.ax` files ko format karta hai ya `--check` se verify karta hai |
+| `axom repl` | — | Interactive AXOM LANG terminal REPL start karta hai |
+| `axom lsp` | — | AXOM Language Server (stdio JSON-RPC) start karta hai |
+| `axom version` | — | Installed AXOM LANG version dikhata hai (`AXOM LANG v1.0.0`) |
+
+---
+
+## Documentation Guide
+
+Poori reference ke liye niche di gayi documentation files padhein:
+
+- **[CLI Reference (docs/CLI.md)](docs/CLI.md)** — Har command, Hinglish alias, flag, aur output file ki poori jaankari.
+- **[Language Guide (docs/LANGUAGE.md)](docs/LANGUAGE.md)** — Keywords (Hinglish & English), variables, optional static types + generics, functions, classes, loops, conditions, try/catch, modules/exports/aliases.
+- **[Frontend & SSR Guide (docs/FRONTEND.md)](docs/FRONTEND.md)** — `panna`/`page`, `hissa`/`component`, `stithi`/`state`, `andar`/`slot`, `mount`/`bandHonePar`, SPA routing, `roop`/`style`, `khojPehchaan`/`seo`, widgets, keyed lists, scroll restoration, aur SSR hydration mismatch detection.
+- **[Backend & Stdlib Guide (docs/BACKEND_STDLIB.md)](docs/BACKEND_STDLIB.md)** — `server`/`seva` HTTP routes, `req` object, `json()`, `serverStart`/`sevaChalaao`, aur saare stdlib modules (`math`/`ganit`, `file`/`fayal`, `date`/`samay`, `crypto`/`gupt`, `env`/`mahaul`).
