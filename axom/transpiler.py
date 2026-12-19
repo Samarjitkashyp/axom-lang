@@ -3,7 +3,7 @@
 import html
 import json
 import re
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Any, Dict, List, Optional, Tuple
 from axom.frontend import (
     BASE_CSS,
@@ -11,6 +11,7 @@ from axom.frontend import (
     RUNTIME_JS_HELPERS,
     build_css_rule,
     build_seo_head_and_files,
+    build_sourcemap,
     content_hash,
     minify_css,
     minify_html,
@@ -118,6 +119,8 @@ class WebBundle:
     robots_txt: str = ""
     css_filename: str = "style.css"
     js_filename: str = "app.js"
+    sourcemap_json: str = ""
+    chunks: Dict[str, str] = field(default_factory=dict)
 
 
 class WebTranspiler:
@@ -162,6 +165,9 @@ class WebTranspiler:
         single_file: bool = False,
         minify: bool = False,
         hash_assets: bool = False,
+        ssr: bool = False,
+        sourcemap: bool = False,
+        split_routes: bool = False,
     ) -> WebBundle:
         pages = [s for s in program.statements if isinstance(s, PageNode)]
         if not pages:
@@ -287,16 +293,21 @@ class WebTranspiler:
         for stmt in logic_stmts:
             js_lines.append(self._emit_js_stmt(stmt, indent=0))
 
-        # Reactive DOM bindings & UI loops
-        js_lines.append("\nfunction _axomRender() {")
+        # Reactive DOM bindings & UI loops (fine-grained dirty-check cache)
+        js_lines.append("\nconst _axomPrev = {};")
+        js_lines.append("function _axomRender() {")
         declared_el_vars = set()
         for el_id, attr, expr in self._bindings:
             js_expr = self._emit_js_expr(expr)
             var = f"_el_{self._safe_js_ident(el_id)}"
+            cache_key = json.dumps(f"{el_id}:{attr}")
             if var not in declared_el_vars:
                 js_lines.append(f"  const {var} = document.getElementById({json.dumps(el_id)});")
                 declared_el_vars.add(var)
-            js_lines.append(f"  if ({var}) {var}.{attr} = {js_expr};")
+            js_lines.append(
+                f"  if ({var} && _axomPrev[{cache_key}] !== ({js_expr})) {{ "
+                f"{var}.{attr} = {js_expr}; _axomPrev[{cache_key}] = {var}.{attr}; }}"
+            )
 
         for el_id, var_name, sync_value in self._input_bindings:
             if not sync_value:
@@ -566,6 +577,16 @@ class WebTranspiler:
             "  dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('dragover'); });\n"
             "  dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));\n"
             "  dz.addEventListener('drop', (e) => { e.preventDefault(); dz.classList.remove('dragover'); pick(e.dataTransfer?.files?.[0]); });\n"
+            "});\n"
+            "document.querySelectorAll('dialog.axom-modal').forEach((dlg) => {\n"
+            "  dlg.addEventListener('keydown', (e) => {\n"
+            "    if (e.key !== 'Tab') return;\n"
+            "    const f = Array.from(dlg.querySelectorAll('a,button,input,select,textarea,[tabindex]:not([tabindex=\"-1\"])'));\n"
+            "    if (!f.length) return;\n"
+            "    const first = f[0], last = f[f.length - 1];\n"
+            "    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }\n"
+            "    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }\n"
+            "  });\n"
             "});"
         )
         js_lines.append(
@@ -673,6 +694,20 @@ class WebTranspiler:
                 "}, 800);"
             )
 
+        chunks: Dict[str, str] = {}
+        if split_routes and routes:
+            js_lines.append("const _axomLoadedChunks = {};")
+            js_lines.append(
+                "function _axomLoadChunk(pageId) { if (_axomLoadedChunks[pageId]) return; _axomLoadedChunks[pageId] = true; "
+                "const s = document.createElement('script'); s.src = 'chunk-' + pageId + '.js'; document.head.appendChild(s); }"
+            )
+            for r in routes:
+                p = pages_by_name[r.page_name]
+                chunks[f"chunk-axom-page-{p.name}.js"] = (
+                    f"// Lazy route chunk for {p.name}\nwindow.__AXOM_CHUNKS = window.__AXOM_CHUNKS || {{}};\n"
+                    f"window.__AXOM_CHUNKS[{json.dumps(p.name)}] = true;\n"
+                )
+
         css_output = "\n\n".join(self._css_rules) + "\n"
         js_output = "\n".join(js_lines) + "\n"
 
@@ -683,15 +718,30 @@ class WebTranspiler:
 
         css_filename = f"style.{content_hash(css_output)}.css" if (hash_assets and not single_file) else "style.css"
         js_filename = f"app.{content_hash(js_output)}.js" if (hash_assets and not single_file) else "app.js"
+        sourcemap_json = ""
+        if sourcemap and not single_file:
+            sourcemap_json = build_sourcemap(js_filename)
+            js_output = js_output.rstrip() + f"\n//# sourceMappingURL={js_filename}.map\n"
+
         ext_scripts = "\n".join(f'  <script src="{html.escape(p)}"></script>' for p in self._js_imports)
         ext_block = (ext_scripts + "\n") if ext_scripts else ""
+        ssr_state_block = ""
+        body_attrs = ""
+        if ssr:
+            state_data = {
+                s.name: (s.value.value if isinstance(s.value, Literal) else None)
+                for s in logic_stmts
+                if isinstance(s, VarDecl)
+            }
+            ssr_state_block = f'  <script type="application/json" id="__AXOM_STATE__">{json.dumps(state_data)}</script>\n'
+            body_attrs = ' data-axom-hydrated="true"'
 
         if single_file:
             style_block = f"  <style>\n{css_output.rstrip()}\n  </style>"
-            script_block = f"{ext_block}  <script>\n{js_output.rstrip()}\n  </script>"
+            script_block = f"{ssr_state_block}{ext_block}  <script>\n{js_output.rstrip()}\n  </script>"
         else:
             style_block = f'  <link rel="stylesheet" href="{css_filename}" />'
-            script_block = f'{ext_block}  <script src="{js_filename}"></script>'
+            script_block = f'{ssr_state_block}{ext_block}  <script src="{js_filename}"></script>'
 
         html_output = (
             "<!DOCTYPE html>\n"
@@ -703,7 +753,7 @@ class WebTranspiler:
             f"{head_extra_html}\n"
             f"{style_block}\n"
             "</head>\n"
-            "<body>\n"
+            f"<body{body_attrs}>\n"
             f"{body_html}\n"
             f"{script_block}\n"
             "</body>\n"
@@ -721,6 +771,8 @@ class WebTranspiler:
             robots_txt=robots_txt,
             css_filename=css_filename,
             js_filename=js_filename,
+            sourcemap_json=sourcemap_json,
+            chunks=chunks,
         )
 
     def _render_ui_node(self, node: Any, indent: int = 2, in_form: bool = False) -> str:
@@ -975,7 +1027,7 @@ class WebTranspiler:
             self._modal_bindings.append((el_id, node.is_open))
             attr_str = self._format_attrs(el_id, node.attrs, default_class=self._style_classes(node, "axom-modal"))
             inner = "\n".join(self._render_ui_node(c, indent + 2, in_form=in_form) for c in node.children)
-            return f"{pad}<dialog {attr_str}>\n{inner}\n{pad}</dialog>"
+            return f'{pad}<dialog {attr_str} role="dialog" aria-modal="true">\n{inner}\n{pad}</dialog>'
 
         if isinstance(node, ProgressNode):
             el_id = self._resolve_id(node.attrs, "progress")

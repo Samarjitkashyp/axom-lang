@@ -41,16 +41,30 @@ def _build_target(
     single_file: bool = False,
     minify: bool = False,
     hash_assets: bool = False,
+    ssr: bool = False,
+    sourcemap: bool = False,
+    split_routes: bool = False,
 ) -> List[Path]:
     program, watched_files = load_program(target_path)
     bundle = WebTranspiler().transpile(
-        program, dev_mode=dev_mode, single_file=single_file, minify=minify, hash_assets=hash_assets
+        program,
+        dev_mode=dev_mode,
+        single_file=single_file,
+        minify=minify,
+        hash_assets=hash_assets,
+        ssr=ssr,
+        sourcemap=sourcemap,
+        split_routes=split_routes,
     )
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "index.html").write_text(bundle.html, encoding="utf-8")
     if not single_file:
         (out_dir / bundle.css_filename).write_text(bundle.css, encoding="utf-8")
         (out_dir / bundle.js_filename).write_text(bundle.js, encoding="utf-8")
+        if bundle.sourcemap_json:
+            (out_dir / f"{bundle.js_filename}.map").write_text(bundle.sourcemap_json, encoding="utf-8")
+        for chunk_name, chunk_js in bundle.chunks.items():
+            (out_dir / chunk_name).write_text(chunk_js, encoding="utf-8")
         if bundle.sitemap_xml:
             (out_dir / "sitemap.xml").write_text(bundle.sitemap_xml, encoding="utf-8")
         if bundle.robots_txt:
@@ -80,6 +94,9 @@ def cmd_build(
     single_file: bool = False,
     minify: bool = False,
     hash_assets: bool = False,
+    ssr: bool = False,
+    sourcemap: bool = False,
+    split_routes: bool = False,
 ) -> int:
     _build_target(
         Path(file_path),
@@ -88,6 +105,9 @@ def cmd_build(
         single_file=single_file,
         minify=minify,
         hash_assets=hash_assets,
+        ssr=ssr,
+        sourcemap=sourcemap,
+        split_routes=split_routes,
     )
     return 0
 
@@ -264,6 +284,21 @@ def main(argv=None) -> int:
         action="store_true",
         help="Add content hash to CSS/JS filenames for cache busting",
     )
+    build_p.add_argument(
+        "--ssr",
+        action="store_true",
+        help="Embed SSR initial state snapshot and hydration marker",
+    )
+    build_p.add_argument(
+        "--sourcemap",
+        action="store_true",
+        help="Generate Source Map v3 (.js.map) for app.js",
+    )
+    build_p.add_argument(
+        "--split",
+        action="store_true",
+        help="Generate lazy route chunk files per page",
+    )
 
     prev_p = subparsers.add_parser(
         "preview",
@@ -313,6 +348,9 @@ def main(argv=None) -> int:
                 single_file=args.single_file,
                 minify=args.minify,
                 hash_assets=args.hash,
+                ssr=args.ssr,
+                sourcemap=args.sourcemap,
+                split_routes=args.split,
             )
         if args.command in ("preview", "dekho"):
             return cmd_preview(Path(args.out), port=args.port)

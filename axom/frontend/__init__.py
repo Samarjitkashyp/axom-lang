@@ -2,6 +2,7 @@
 
 from axom.frontend.css import BASE_CSS, CSS_PROP_MAP, build_css_rule, to_css_prop
 from axom.frontend.optimizer import (
+    build_sourcemap,
     content_hash,
     lint_accessibility_and_seo,
     minify_css,
@@ -18,6 +19,7 @@ __all__ = [
     "RUNTIME_JS_HELPERS",
     "build_css_rule",
     "build_seo_head_and_files",
+    "build_sourcemap",
     "content_hash",
     "lint_accessibility_and_seo",
     "minify_css",

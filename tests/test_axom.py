@@ -1899,6 +1899,57 @@ class TestAxomLang(unittest.TestCase):
         self.assertIn("_axomGeo(", bundle.js)
         self.assertIn("_axomWs(", bundle.js)
 
+    def test_frontend_v28_dirty_check_ssr_sourcemap_split_and_contrast_audit(self):
+        code = """
+        pakdo titleText = "Namaste"
+        pakdo modalOpen = galat
+        rasta "/" => Home
+        rasta "/about" => About
+
+        panna Home {
+            sheershak = "Home"
+            vishay {
+                badaLikho(titleText) {
+                    rang = "#cccccc"
+                    pichheRang = "#ffffff"
+                }
+                khidki(modalOpen) {
+                    likho("Dialog")
+                }
+            }
+        }
+
+        panna About {
+            sheershak = "About"
+            vishay {
+                likho("About")
+            }
+        }
+        """
+        program = Parser(Lexer(code).tokenize()).parse()
+        bundle = WebTranspiler().transpile(program, ssr=True, sourcemap=True, split_routes=True)
+
+        # Dirty-check reactive cache + modal focus trap
+        self.assertIn("const _axomPrev = {};", bundle.js)
+        self.assertIn('role="dialog" aria-modal="true"', bundle.html)
+        self.assertIn("e.key !== 'Tab'", bundle.js)
+
+        # SSR state snapshot & hydration marker
+        self.assertIn('data-axom-hydrated="true"', bundle.html)
+        self.assertIn('id="__AXOM_STATE__"', bundle.html)
+        self.assertIn('"titleText": "Namaste"', bundle.html)
+
+        # Source map + route chunks
+        self.assertIn("//# sourceMappingURL=app.js.map", bundle.js)
+        self.assertIn('"version":3', bundle.sourcemap_json)
+        self.assertIn("chunk-axom-page-Home.js", bundle.chunks)
+        self.assertIn("chunk-axom-page-About.js", bundle.chunks)
+
+        # WCAG Contrast Audit
+        from axom.frontend import lint_accessibility_and_seo
+        warnings = lint_accessibility_and_seo(program)
+        self.assertTrue(any("contrast" in w for w in warnings))
+
 
 if __name__ == "__main__":
     unittest.main()
