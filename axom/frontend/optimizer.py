@@ -11,14 +11,44 @@ def content_hash(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:8]
 
 
-def build_sourcemap(js_filename: str, source_name: str = "main.ax") -> str:
-    """Generate a valid Source Map v3 JSON for the transpiled JS bundle."""
+_VLQ_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+
+def _encode_vlq(value: int) -> str:
+    vlq = (-value << 1) | 1 if value < 0 else (value << 1)
+    out = []
+    while True:
+        digit = vlq & 0x1F
+        vlq >>= 5
+        if vlq > 0:
+            digit |= 0x20
+        out.append(_VLQ_CHARS[digit])
+        if vlq == 0:
+            break
+    return "".join(out)
+
+
+def build_sourcemap(
+    js_filename: str,
+    source_name: str = "main.ax",
+    line_count: int = 1,
+    line_map: Optional[Dict[int, int]] = None,
+) -> str:
+    """Generate a Source Map v3 JSON with Base64-VLQ line mappings."""
+    segments: List[str] = []
+    prev_src_line = 0
+    for gen_idx in range(max(1, line_count)):
+        src_line = max(0, (line_map or {}).get(gen_idx, gen_idx) - 1) if line_map else 0
+        delta_line = src_line - prev_src_line
+        prev_src_line = src_line
+        # gen_col=0, src_idx=0, src_line_delta, src_col=0
+        segments.append(_encode_vlq(0) + _encode_vlq(0) + _encode_vlq(delta_line) + _encode_vlq(0))
     payload = {
         "version": 3,
         "file": js_filename,
         "sources": [source_name],
         "names": [],
-        "mappings": "AAAA",
+        "mappings": ";".join(segments),
     }
     return json.dumps(payload, separators=(",", ":"))
 
@@ -36,11 +66,47 @@ _DYNAMIC_JS_CLASSES = {
 }
 
 
+def _split_css_blocks(css_text: str) -> List[str]:
+    blocks: List[str] = []
+    buf: List[str] = []
+    depth = 0
+    quote: Optional[str] = None
+    i = 0
+    n = len(css_text)
+    while i < n:
+        ch = css_text[i]
+        buf.append(ch)
+        if quote:
+            if ch == "\\" and i + 1 < n:
+                i += 1
+                buf.append(css_text[i])
+            elif ch == quote:
+                quote = None
+        else:
+            if ch in ("'", '"'):
+                quote = ch
+            elif ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth = max(0, depth - 1)
+                if depth == 0:
+                    block = "".join(buf).strip()
+                    if block:
+                        blocks.append(block)
+                    buf = []
+        i += 1
+    tail = "".join(buf).strip()
+    if tail:
+        blocks.append(tail)
+    return blocks
+
+
 def purge_unused_css(css_text: str, html_text: str, js_text: str) -> str:
-    """Drop unused .axom-* widget rules when not present in HTML."""
+    """Drop unused .axom-* widget blocks using a brace-balanced CSS block scanner."""
     kept: List[str] = []
-    for block in css_text.split("\n"):
-        m = re.match(r"^\.(axom-[a-z0-9-]+)\b", block.strip())
+    for block in _split_css_blocks(css_text):
+        header = block.split("{", 1)[0].strip()
+        m = re.match(r"^\.(axom-[a-z0-9-]+)\b", header)
         if m:
             cls = m.group(1)
             if cls not in _DYNAMIC_JS_CLASSES and cls not in html_text:
@@ -49,8 +115,42 @@ def purge_unused_css(css_text: str, html_text: str, js_text: str) -> str:
     return "\n".join(kept)
 
 
+def _strip_comments_safe(text: str, strip_line_comments: bool = False) -> str:
+    out: List[str] = []
+    i = 0
+    n = len(text)
+    quote: Optional[str] = None
+    while i < n:
+        ch = text[i]
+        if quote:
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                i += 1
+                out.append(text[i])
+            elif ch == quote:
+                quote = None
+            i += 1
+            continue
+        if ch in ("'", '"', "`"):
+            quote = ch
+            out.append(ch)
+            i += 1
+            continue
+        if ch == "/" and i + 1 < n and text[i + 1] == "*":
+            end = text.find("*/", i + 2)
+            i = (end + 2) if end != -1 else n
+            continue
+        if strip_line_comments and ch == "/" and i + 1 < n and text[i + 1] == "/":
+            end = text.find("\n", i + 2)
+            i = end if end != -1 else n
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
 def minify_css(css_text: str) -> str:
-    no_comments = re.sub(r"/\*.*?\*/", "", css_text, flags=re.DOTALL)
+    no_comments = _strip_comments_safe(css_text, strip_line_comments=False)
     lines = [line.strip() for line in no_comments.splitlines() if line.strip()]
     out = " ".join(lines)
     out = re.sub(r"\s*([{}:;,])\s*", r"\1", out)
@@ -58,12 +158,8 @@ def minify_css(css_text: str) -> str:
 
 
 def minify_js(js_text: str) -> str:
-    lines = []
-    for raw in js_text.splitlines():
-        stripped = raw.strip()
-        if not stripped or stripped.startswith("//"):
-            continue
-        lines.append(stripped)
+    cleaned = _strip_comments_safe(js_text, strip_line_comments=True)
+    lines = [line.strip() for line in cleaned.splitlines() if line.strip()]
     return "\n".join(lines)
 
 

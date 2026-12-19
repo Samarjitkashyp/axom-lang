@@ -153,6 +153,8 @@ class WebTranspiler:
         self._components: Dict[str, ComponentDecl] = {}
         self._comp_instance_counter = 0
         self._scoped_comp_css_done: set = set()
+        self._ssr_enabled: bool = False
+        self._ssr_env: Dict[str, Any] = {}
 
     def _next_id(self, prefix: str = "axom-el") -> str:
         self._id_counter += 1
@@ -204,6 +206,13 @@ class WebTranspiler:
             )
         ]
 
+        self._ssr_enabled = bool(ssr)
+        self._ssr_env = {}
+        if self._ssr_enabled:
+            for s in logic_stmts:
+                if isinstance(s, VarDecl):
+                    self._ssr_env[s.name] = self._eval_ssr_expr(s.value)
+
         # Base CSS reset + clean defaults
         self._css_rules.append(BASE_CSS)
 
@@ -247,6 +256,7 @@ class WebTranspiler:
                         self._css_rules.append(self._build_css_rule(f"body.axom-dark {sel}", m_styles))
             self._emit_extra_css(sel, getattr(style_decl, "extra_css", []))
 
+        chunks: Dict[str, str] = {}
         if routes:
             body_sections = []
             seen_pages = set()
@@ -260,7 +270,14 @@ class WebTranspiler:
                     self._css_rules.append(self._build_css_rule(f"#{sec_id}", p.styles))
                 inner = "\n".join(self._render_ui_node(node, indent=4) for node in p.body)
                 disp = "block" if idx == 0 else "none"
-                body_sections.append(f'  <section id="{sec_id}" class="axom-page" style="display:{disp};">\n{inner}\n  </section>')
+                if split_routes and idx > 0:
+                    body_sections.append(f'  <section id="{sec_id}" class="axom-page" style="display:{disp};"></section>')
+                    chunks[f"chunk-{sec_id}.js"] = (
+                        f"// Lazy route chunk for {p.name}\n"
+                        f"window.__AXOM_MOUNT_PAGE({json.dumps(sec_id)}, {json.dumps(inner)});\n"
+                    )
+                else:
+                    body_sections.append(f'  <section id="{sec_id}" class="axom-page" style="display:{disp};">\n{inner}\n  </section>')
             body_html = "\n".join(body_sections)
             head_page = pages_by_name[routes[0].page_name]
             page_title = html.escape(head_page.title or routes[0].page_name)
@@ -290,8 +307,14 @@ class WebTranspiler:
         head_extra_html = ("\n" + "\n".join(head_extra_lines)) if head_extra_lines else ""
 
         js_lines = list(RUNTIME_JS_HELPERS)
+        js_line_map: Dict[int, int] = {}
         for stmt in logic_stmts:
-            js_lines.append(self._emit_js_stmt(stmt, indent=0))
+            emitted = self._emit_js_stmt(stmt, indent=0)
+            src_ln = getattr(stmt, "line", 0) or 1
+            start_idx = len(js_lines)
+            for offset, ln_text in enumerate(emitted.splitlines() or [""]):
+                js_line_map[start_idx + offset] = src_ln
+            js_lines.append(emitted)
 
         # Reactive DOM bindings & UI loops (fine-grained dirty-check cache)
         js_lines.append("\nconst _axomPrev = {};")
@@ -662,7 +685,7 @@ class WebTranspiler:
                 f"  const target = matched.route;\n"
                 f"  document.querySelectorAll('.axom-page').forEach((el) => {{ el.style.display = 'none'; }});\n"
                 f"  const active = document.getElementById(target.id);\n"
-                f"  if (active) active.style.display = 'block';\n"
+                f"  if (active) {{ active.style.display = 'block'; if (typeof _axomLoadChunk === 'function') _axomLoadChunk(target.id, active); }}\n"
                 f"  document.title = target.title;\n"
                 f"  if (push && (location.pathname + location.search) !== path) history.pushState({{}}, '', path);\n"
                 f"  _axomRender();\n"
@@ -694,19 +717,14 @@ class WebTranspiler:
                 "}, 800);"
             )
 
-        chunks: Dict[str, str] = {}
         if split_routes and routes:
             js_lines.append("const _axomLoadedChunks = {};")
             js_lines.append(
-                "function _axomLoadChunk(pageId) { if (_axomLoadedChunks[pageId]) return; _axomLoadedChunks[pageId] = true; "
-                "const s = document.createElement('script'); s.src = 'chunk-' + pageId + '.js'; document.head.appendChild(s); }"
+                "window.__AXOM_MOUNT_PAGE = function(pageId, htmlStr) { const el = document.getElementById(pageId); "
+                "if (el && !el.dataset.axomMounted) { el.innerHTML = htmlStr; el.dataset.axomMounted = '1'; _axomRender(); } };\n"
+                "function _axomLoadChunk(pageId, el) { if (_axomLoadedChunks[pageId] || (el && el.innerHTML.trim())) return; "
+                "_axomLoadedChunks[pageId] = true; const s = document.createElement('script'); s.src = 'chunk-' + pageId + '.js'; document.head.appendChild(s); }"
             )
-            for r in routes:
-                p = pages_by_name[r.page_name]
-                chunks[f"chunk-axom-page-{p.name}.js"] = (
-                    f"// Lazy route chunk for {p.name}\nwindow.__AXOM_CHUNKS = window.__AXOM_CHUNKS || {{}};\n"
-                    f"window.__AXOM_CHUNKS[{json.dumps(p.name)}] = true;\n"
-                )
 
         css_output = "\n\n".join(self._css_rules) + "\n"
         js_output = "\n".join(js_lines) + "\n"
@@ -720,7 +738,11 @@ class WebTranspiler:
         js_filename = f"app.{content_hash(js_output)}.js" if (hash_assets and not single_file) else "app.js"
         sourcemap_json = ""
         if sourcemap and not single_file:
-            sourcemap_json = build_sourcemap(js_filename)
+            sourcemap_json = build_sourcemap(
+                js_filename,
+                line_count=len(js_output.splitlines()),
+                line_map=js_line_map,
+            )
             js_output = js_output.rstrip() + f"\n//# sourceMappingURL={js_filename}.map\n"
 
         ext_scripts = "\n".join(f'  <script src="{html.escape(p)}"></script>' for p in self._js_imports)
@@ -1711,9 +1733,27 @@ class WebTranspiler:
                 parts.append(f'{html.escape(str(key))}="{html.escape(str(val))}"')
         return " ".join(parts)
 
+    def _eval_ssr_expr(self, expr: Any) -> Any:
+        if isinstance(expr, Literal):
+            return expr.value
+        if isinstance(expr, Identifier) and expr.name in self._ssr_env:
+            return self._ssr_env[expr.name]
+        if isinstance(expr, BinaryOp):
+            lv = self._eval_ssr_expr(expr.left)
+            rv = self._eval_ssr_expr(expr.right)
+            if lv is not None and rv is not None and expr.op == "+":
+                if isinstance(lv, str) or isinstance(rv, str):
+                    return str(lv) + str(rv)
+                return lv + rv
+        return None
+
     def _static_preview(self, expr: Any) -> str:
         if isinstance(expr, Literal) and isinstance(expr.value, str):
             return expr.value
+        if self._ssr_enabled:
+            val = self._eval_ssr_expr(expr)
+            if val is not None:
+                return str(val)
         return ""
 
     def _build_css_rule(self, selector: str, styles: List[Tuple[str, Any]]) -> str:

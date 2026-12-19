@@ -1,6 +1,6 @@
-# AXOM LANG v0.16
+# AXOM LANG v0.29
 
-Hinglish programming language jo terminal scripts aur multi-page interactive websites (HTML + CSS + JS) dono bana sakti hai — zero-import Hinglish project structure (`sajawat/`, `dimag/`, `hisse/`, `panne/`), `lao` file imports, semantic HTML, interactive forms, aur `--single-file` bundling ke saath.
+Pure Hinglish programming language jo terminal scripts aur production-ready multi-page interactive websites (HTML + CSS + JS + SEO) dono bana sakti hai — zero-import Hinglish project structure (`sajawat/`, `dimag/`, `hisse/`, `panne/`), `lao` file imports, isolated component state (`stithi`), slots (`andar`), dynamic routing + guards (`raksha`), `khojPehchaan` SEO, aur optimization tooling ke saath.
 
 ## Commands
 
@@ -15,12 +15,15 @@ cd my-app
 # Live-reload dev server chalao (http://127.0.0.1:3000)
 .\axom chalao .
 
-# Project ya single .ax file build karo
-.\axom banao .
-.\axom build examples\home.ax
+# Syntax + A11y + WCAG Contrast + SEO check karo
+.\axom jaanch .
 
-# Single-file self-contained HTML bundle build karo (sirf index.html)
-.\axom banao . --single-file
+# Production build (--minify, --hash, --ssr, --sourcemap, --split, --single-file)
+.\axom banao . --minify --hash --ssr --sourcemap --split
+.\axom build examples\seo_demo.ax
+
+# Built dist/ folder preview karo (http://127.0.0.1:4173)
+.\axom preview
 
 # Terminal script chalao
 .\axom run examples\hello.ax

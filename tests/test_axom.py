@@ -1942,13 +1942,66 @@ class TestAxomLang(unittest.TestCase):
         # Source map + route chunks
         self.assertIn("//# sourceMappingURL=app.js.map", bundle.js)
         self.assertIn('"version":3', bundle.sourcemap_json)
-        self.assertIn("chunk-axom-page-Home.js", bundle.chunks)
         self.assertIn("chunk-axom-page-About.js", bundle.chunks)
+        self.assertIn("__AXOM_MOUNT_PAGE", bundle.chunks["chunk-axom-page-About.js"])
+        self.assertNotIn('id="axom-page-About" class="axom-page" style="display:none;">\n', bundle.html)
 
         # WCAG Contrast Audit
         from axom.frontend import lint_accessibility_and_seo
         warnings = lint_accessibility_and_seo(program)
         self.assertTrue(any("contrast" in w for w in warnings))
+
+    def test_v29_brace_balanced_css_purge_safe_minifier_vlq_sourcemap_and_ssr_prerender(self):
+        from pathlib import Path
+        import axom
+        from axom.frontend import minify_js, purge_unused_css
+
+        # 1. Brace-balanced CSS purge removes whole multi-line unused .axom-* blocks cleanly
+        sample_css = (
+            ".axom-unused {\n  color: red;\n  padding: 10px;\n}\n"
+            ".axom-used {\n  color: green;\n}"
+        )
+        purged = purge_unused_css(sample_css, '<div class="axom-used"></div>', "")
+        self.assertNotIn(".axom-unused", purged)
+        self.assertNotIn("padding: 10px", purged)
+        self.assertIn(".axom-used", purged)
+
+        # 2. String-safe JS minifier keeps URLs intact while stripping comments
+        js_sample = '// top comment\nconst url = "https://axom.dev/docs";\nconst x = 1; // inline'
+        min_js = minify_js(js_sample)
+        self.assertIn('"https://axom.dev/docs"', min_js)
+        self.assertNotIn("top comment", min_js)
+        self.assertNotIn("inline", min_js)
+
+        # 3. Real SSR HTML pre-rendering + VLQ source map + lazy route chunk
+        code = """
+        pakdo user = "Samarjit"
+        pakdo greet = "Namaste " + user
+        rasta "/" => Home
+        rasta "/about" => About
+        panna Home {
+            sheershak = "Home"
+            vishay {
+                badaLikho(greet)
+            }
+        }
+        panna About {
+            sheershak = "About"
+            vishay {
+                likho("Lazy About Content")
+            }
+        }
+        """
+        program = Parser(Lexer(code).tokenize()).parse()
+        bundle = WebTranspiler().transpile(program, ssr=True, sourcemap=True, split_routes=True)
+        self.assertIn(">Namaste Samarjit</h1>", bundle.html)
+        self.assertIn(";", bundle.sourcemap_json)
+        self.assertIn("Lazy About Content", bundle.chunks["chunk-axom-page-About.js"])
+        self.assertNotIn("Lazy About Content", bundle.html)
+
+        # 4. Version sync check
+        pyproj = Path(__file__).resolve().parent.parent / "pyproject.toml"
+        self.assertIn(f'version = "{axom.__version__}"', pyproj.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
