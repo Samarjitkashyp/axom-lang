@@ -713,6 +713,8 @@ class WebTranspiler:
             js_lines.append(f"\nconst _axomRoutes = {json.dumps(route_list)};")
             js_lines.append(f"const _axomGuards = {guards_js};")
             js_lines.append("let _axomRouteParams = {};")
+            js_lines.append("const _axomScrollPos = {};")
+            js_lines.append("let _axomCurrentRoute = location.pathname + location.search;")
             js_lines.append(
                 f"function _axomMatchRoute(urlPath) {{\n"
                 f"  const clean = (urlPath || '/').split('?')[0];\n"
@@ -734,6 +736,7 @@ class WebTranspiler:
                 f"  return {{ route: notFound || _axomRoutes[0], params: {{}} }};\n"
                 f"}}\n"
                 f"function _axomNavigate(path, push = true) {{\n"
+                f"  _axomScrollPos[_axomCurrentRoute] = {{ x: window.scrollX || 0, y: window.scrollY || 0 }};\n"
                 f"  const matched = _axomMatchRoute(path);\n"
                 f"  if (_axomGuards[matched.route.path] && !_axomGuards[matched.route.path]()) {{\n"
                 f"    if (path !== {json.dumps(default_path)}) return _axomNavigate({json.dumps(default_path)}, true);\n"
@@ -745,7 +748,10 @@ class WebTranspiler:
                 f"  if (active) {{ active.style.display = 'block'; _axomMountWidgets(active); if (typeof _axomLoadChunk === 'function') _axomLoadChunk(target.id, active); }}\n"
                 f"  document.title = target.title;\n"
                 f"  if (push && (location.pathname + location.search) !== path) history.pushState({{}}, '', path);\n"
+                f"  _axomCurrentRoute = path;\n"
                 f"  _axomRender();\n"
+                f"  if (!push && _axomScrollPos[path]) window.scrollTo(_axomScrollPos[path].x, _axomScrollPos[path].y);\n"
+                f"  else if (push) window.scrollTo(0, 0);\n"
                 f"}}\n"
                 f"document.addEventListener('click', (e) => {{\n"
                 f"  const a = e.target.closest('a');\n"
@@ -795,9 +801,14 @@ class WebTranspiler:
             )
             js_lines.append(
                 "let _axomHydrated = false;\n"
+                "window.__AXOM_HYDRATION_MISMATCHES__ = [];\n"
                 "try { const _stEl = document.getElementById('__AXOM_STATE__'); "
                 "if (_stEl) { const _hs = JSON.parse(_stEl.textContent || '{}'); "
-                f"window.__AXOM_INITIAL_STATE__ = _hs; {hydrate_assigns} _axomHydrated = true; _axomRender(); }} }} catch (_) {{}}"
+                "const _ssrSnap = {}; document.querySelectorAll('[id]').forEach((el) => { _ssrSnap[el.id] = el.textContent; }); "
+                f"window.__AXOM_INITIAL_STATE__ = _hs; {hydrate_assigns} _axomHydrated = true; _axomRender(); "
+                "Object.keys(_ssrSnap).forEach((id) => { const el = document.getElementById(id); "
+                "if (el && _ssrSnap[id] !== '' && el.textContent !== _ssrSnap[id]) { "
+                "window.__AXOM_HYDRATION_MISMATCHES__.push(id); console.warn('[AXOM Hydration] Mismatch on #' + id); } }); } } catch (_) {}"
             )
 
         css_output = "\n\n".join(self._css_rules) + "\n"
@@ -1509,13 +1520,26 @@ class WebTranspiler:
         lines = [
             f'  const {c_var} = document.getElementById("{loop_id}");',
             f"  if ({c_var}) {{",
-            f'    {c_var}.innerHTML = "";',
+            f"    const _prevByKey = new Map();",
+            f"    Array.from({c_var}.children).forEach((ch) => {{ const k = ch.getAttribute('data-axom-key'); if (k !== null) _prevByKey.set(k, ch); }});",
+            f"    const _nextEls = [];",
+            f"    let _idx = 0;",
             f"    for (const {node.var_name} of {self._emit_js_expr(node.iterable)}) {{",
+            f"      const _k = ({node.var_name} && typeof {node.var_name} === 'object' && ('id' in {node.var_name} || 'key' in {node.var_name})) ? String({node.var_name}.id ?? {node.var_name}.key) : String(_idx);",
+            f"      _idx++;",
+            f"      const _frag = document.createElement('div');",
+            f"      _frag.setAttribute('data-axom-key', _k);",
         ]
         for idx, child in enumerate(node.body):
-            lines.extend(self._emit_loop_child_js(child, c_var, f"_item_{idx}"))
-        lines.append("    }")
-        lines.append("  }")
+            lines.extend(self._emit_loop_child_js(child, "_frag", f"_item_{idx}"))
+        lines.extend([
+            f"      const _old = _prevByKey.get(_k);",
+            f"      if (_old && _old.innerHTML === _frag.innerHTML) {{ _nextEls.push(_old); }}",
+            f"      else {{ _nextEls.push(_frag); }}",
+            f"    }}",
+            f"    {c_var}.replaceChildren(..._nextEls);",
+            f"  }}",
+        ])
         return "\n".join(lines)
 
     def _emit_loop_child_js(self, child: Any, parent_var: str, var_name: str) -> List[str]:

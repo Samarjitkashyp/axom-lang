@@ -2528,6 +2528,38 @@ class TestAxomLang(unittest.TestCase):
         diag = format_diagnostic("optimizer", "warning", "Unused CSS rule", line=12, col=3, file="style.ax")
         self.assertEqual(diag, "[optimizer] [style.ax | Line 12, Col 3] WARNING: Unused CSS rule")
 
+    def test_v42_phase5_keyed_list_reconcile_scroll_restoration_and_ssr_mismatch(self):
+        code = """
+        pakdo items = ["A", "B", "C"]
+        rasta "/" => Home
+        rasta "/about" => About
+        panna Home {
+            sheershak = "Home"
+            vishay {
+                har it mein items {
+                    likho(it)
+                }
+            }
+        }
+        panna About {
+            sheershak = "About"
+            vishay {
+                likho("About")
+            }
+        }
+        """
+        program = Parser(Lexer(code).tokenize()).parse()
+        bundle = WebTranspiler().transpile(program, ssr=True)
+        # 1. Keyed list reconciliation
+        self.assertIn("data-axom-key", bundle.js)
+        self.assertIn("replaceChildren(..._nextEls)", bundle.js)
+        # 2. Router scroll restoration
+        self.assertIn("const _axomScrollPos = {};", bundle.js)
+        self.assertIn("window.scrollTo(_axomScrollPos[path].x, _axomScrollPos[path].y)", bundle.js)
+        # 3. SSR hydration mismatch detection
+        self.assertIn("window.__AXOM_HYDRATION_MISMATCHES__ = [];", bundle.js)
+        self.assertIn("[AXOM Hydration] Mismatch on #", bundle.js)
+
 
 if __name__ == "__main__":
     unittest.main()

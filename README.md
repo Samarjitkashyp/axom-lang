@@ -1,4 +1,4 @@
-# AXOM LANG v0.41
+# AXOM LANG v0.42
 
 Pure Hinglish programming language jo terminal scripts aur production-ready multi-page interactive websites (HTML + CSS + JS + SEO) dono bana sakti hai — zero-import Hinglish project structure (`sajawat/`, `dimag/`, `hisse/`, `panne/`), `lao` file imports, isolated component state (`stithi`), slots (`andar`), dynamic routing + guards (`raksha`), `khojPehchaan` SEO, aur optimization tooling ke saath.
 
