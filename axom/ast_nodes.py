@@ -150,6 +150,13 @@ class ModuleDecl:
 
 
 @dataclass
+class ServerRouteDecl:
+    path: str
+    handlers: Dict[str, Tuple[Optional[str], List[Any]]] = field(default_factory=dict)
+    line: int = 0
+
+
+@dataclass
 class ExprStmt:
     expr: Any
     line: int

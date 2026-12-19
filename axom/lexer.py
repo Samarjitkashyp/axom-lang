@@ -50,6 +50,8 @@ KEYWORDS = {
     "bhejoBahar": "EXPORT",
     "as": "AS",
     "naamSe": "AS",
+    "server": "SERVER",
+    "seva": "SERVER",
     "dhancha": "CLASS",
     "naya": "NAYA",
     "yeh": "YEH",

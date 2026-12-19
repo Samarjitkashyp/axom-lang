@@ -136,7 +136,38 @@ class Interpreter:
         self.functions: Dict[str, FuncDecl] = {}
         self.classes: Dict[str, ClassDecl] = {}
         self.storage: Dict[str, Any] = {}
+        self.server_routes: List[Any] = []
+        self._active_server = None
         self.output_fn = output_fn
+        from axom.stdlib import build_stdlib_modules
+        for mod_name, mod_ns in build_stdlib_modules().items():
+            self.globals.define(mod_name, mod_ns)
+
+    def _run_http_handler(self, req_param: Optional[str], req_obj: Dict[str, Any], body_stmts: List[Any]) -> Any:
+        h_env = Environment(parent=self.globals)
+        if req_param:
+            h_env.define(req_param, req_obj)
+        try:
+            for s in body_stmts:
+                self._exec(s, h_env)
+        except _ReturnSignal as ret:
+            return ret.value
+        return None
+
+    def start_server(self, port: int = 8080, background: bool = False) -> Any:
+        from axom.stdlib.http_server import AxomBackendServer
+        srv = AxomBackendServer(self.server_routes, self, port=int(port))
+        self._active_server = srv
+        if background:
+            import threading
+            t = threading.Thread(target=srv.serve_forever, daemon=True)
+            t.start()
+            return srv
+        try:
+            srv.serve_forever()
+        except KeyboardInterrupt:
+            srv.shutdown()
+        return srv
 
     def run(self, program: Program) -> None:
         for stmt in program.statements:
@@ -150,6 +181,10 @@ class Interpreter:
             )
 
         if isinstance(stmt, (ComponentDecl, RouteDecl, StyleDecl, AnimateDecl, TokensDecl, GoogleFontDecl, LaoStmt)):
+            return
+
+        if type(stmt).__name__ == "ServerRouteDecl":
+            self.server_routes.append(stmt)
             return
 
         if isinstance(stmt, VarDecl):
@@ -343,11 +378,25 @@ class Interpreter:
                 if expr.name not in target._axom_exports:
                     raise AxomRuntimeError(f"Symbol '{expr.name}' not exported by module '{target.name}'.", expr.line)
                 return target._axom_exports[expr.name]
+            if hasattr(target, "_stdlib_members"):
+                if expr.name not in target._stdlib_members:
+                    raise AxomRuntimeError(f"Member '{expr.name}' not found in stdlib module '{target.name}'.", expr.line)
+                return target._stdlib_members[expr.name]
             raise AxomRuntimeError(f"Cannot access '.{expr.name}' on {type(target).__name__}.", expr.line)
 
         if isinstance(expr, MethodCallExpr):
             target = self._eval(expr.target, env)
             args = [self._eval(a, env) for a in expr.args]
+            if hasattr(target, "_stdlib_members"):
+                if expr.method not in target._stdlib_members:
+                    raise AxomRuntimeError(f"Function '{expr.method}' not found in stdlib module '{target.name}'.", expr.line)
+                fn_obj = target._stdlib_members[expr.method]
+                if not callable(fn_obj):
+                    raise AxomRuntimeError(f"'{expr.method}' in '{target.name}' is not callable.", expr.line)
+                try:
+                    return fn_obj(*args)
+                except Exception as err:
+                    raise AxomRuntimeError(f"{target.name}.{expr.method} failed: {err}", expr.line)
             if hasattr(target, "_axom_exports"):
                 if expr.method not in target._axom_exports:
                     raise AxomRuntimeError(f"Function '{expr.method}' not exported by module '{target.name}'.", expr.line)
@@ -543,6 +592,14 @@ class Interpreter:
                 return _py_random.random()
             if callee == "round":
                 return round(builtin_args[0])
+            if callee == "json":
+                from axom.stdlib import json_response
+                val = self._eval(expr.args[0], env) if expr.args else None
+                return json_response(val)
+            if callee in ("serverStart", "sevaChalaao"):
+                port = int(self._eval(expr.args[0], env)) if expr.args else 8080
+                bg = bool(self._eval(expr.args[1], env)) if len(expr.args) > 1 else False
+                return self.start_server(port=port, background=bg)
             if callee not in self.functions:
                 raise AxomRuntimeError(f"Undefined function '{expr.callee}'.", expr.line)
             fn = self.functions[expr.callee]

@@ -181,6 +181,10 @@ class WebTranspiler:
     ) -> WebBundle:
         pages = [s for s in program.statements if isinstance(s, PageNode)]
         self._reset()
+        if any(type(s).__name__ == "ServerRouteDecl" for s in program.statements):
+            raise TranspileError(
+                "Backend 'server'/'seva' routes cannot be compiled to browser HTML/JS. Use 'axom run' instead."
+            )
         if single_file and split_routes:
             raise TranspileError("Cannot combine --single-file and --split (chunks require separate .js files).")
 

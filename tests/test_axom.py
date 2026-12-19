@@ -2560,6 +2560,73 @@ class TestAxomLang(unittest.TestCase):
         self.assertIn("window.__AXOM_HYDRATION_MISMATCHES__ = [];", bundle.js)
         self.assertIn("[AXOM Hydration] Mismatch on #", bundle.js)
 
+    def test_v44_phase6_stdlib_and_backend_http_server(self):
+        import json
+        import tempfile
+        import urllib.request
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            data_file = Path(tmpdir) / "note.txt"
+            std_code = f"""
+            pakdo root = ganit.sqrt(16)
+            pakdo hash = gupt.sha256("axom")
+            pakdo b64 = crypto.base64Encode("hi")
+            pakdo uid = crypto.uuid()
+            pakdo ts = samay.timestamp()
+            fayal.likho({json.dumps(str(data_file))}, "namaste")
+            pakdo content = fayal.padho({json.dumps(str(data_file))})
+            dikhao(root)
+            dikhao(hash)
+            dikhao(crypto.base64Decode(b64))
+            dikhao(content)
+            """
+            outputs = []
+            Interpreter(output_fn=outputs.append).run(Parser(Lexer(std_code).tokenize()).parse())
+            self.assertEqual(outputs[0], "4.0")
+            self.assertEqual(len(outputs[1]), 64)
+            self.assertEqual(outputs[2], "hi")
+            self.assertEqual(outputs[3], "namaste")
+
+        # Real HTTP server on ephemeral port 0
+        srv_code = """
+        server "/api/users/:id" {
+            get(req) {
+                bhejo json({ "status": "ok", "id": req.params.id, "role": req.query.role })
+            }
+            post(req) {
+                bhejo json({ "created": sahi, "name": req.body.name })
+            }
+        }
+        """
+        srv_prog = Parser(Lexer(srv_code).tokenize()).parse()
+        interp = Interpreter()
+        interp.run(srv_prog)
+        srv = interp.start_server(port=0, background=True)
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{srv.port}/api/users/42?role=admin") as resp:
+                self.assertEqual(resp.status, 200)
+                data = json.loads(resp.read().decode("utf-8"))
+                self.assertEqual(data, {"status": "ok", "id": "42", "role": "admin"})
+
+            post_req = urllib.request.Request(
+                f"http://127.0.0.1:{srv.port}/api/users/42",
+                data=json.dumps({"name": "Samarjit"}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(post_req) as resp2:
+                self.assertEqual(resp2.status, 200)
+                data2 = json.loads(resp2.read().decode("utf-8"))
+                self.assertEqual(data2, {"created": True, "name": "Samarjit"})
+        finally:
+            srv.shutdown()
+
+        # Browser transpiler rejects backend server blocks
+        from axom.transpiler import TranspileError
+        with self.assertRaises(TranspileError):
+            WebTranspiler().transpile(srv_prog)
+
 
 if __name__ == "__main__":
     unittest.main()

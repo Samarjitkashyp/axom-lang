@@ -114,6 +114,8 @@ class SemanticAnalyzer:
         self.pages = set()
 
         global_scope = _LexicalScope()
+        for std_mod in ("math", "ganit", "file", "fayal", "date", "samay", "crypto", "gupt", "env", "mahaul"):
+            global_scope.define(std_mod, "module")
 
         # First pass: collect top-level declarations for forward references & duplicate checks
         for stmt in program.statements:

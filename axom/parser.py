@@ -240,6 +240,8 @@ class Parser:
             return self._parse_lao_stmt()
         if tok.kind == "EXPORT":
             return self._parse_export_stmt()
+        if tok.kind == "SERVER":
+            return self._parse_server_route()
 
         # Assignment: ident = expr
         if tok.kind == "IDENT" and self._peek(1).kind == "EQUAL":
@@ -451,6 +453,38 @@ class Parser:
         name_tok = self._expect("IDENT", "Expected symbol name after 'export'")
         self._consume_optional_semicolon()
         return ExportStmt(target_name=str(name_tok.value), line=kw.line)
+
+    def _parse_server_route(self) -> Any:
+        from axom.ast_nodes import ServerRouteDecl
+        kw = self._advance()  # server / seva
+        path_tok = self._expect("STRING", "Expected route path string after 'server'")
+        self._expect("LBRACE", "Expected '{' after server route path")
+        method_aliases = {
+            "get": "GET",
+            "laao": "GET",
+            "post": "POST",
+            "bhejodata": "POST",
+            "put": "PUT",
+            "badlo": "PUT",
+            "delete": "DELETE",
+            "hatao": "DELETE",
+        }
+        handlers: Dict[str, Any] = {}
+        while not self._check("RBRACE") and not self._check("EOF"):
+            m_tok = self._expect("IDENT", "Expected HTTP method (get/post/put/delete) inside server block")
+            http_method = method_aliases.get(str(m_tok.value).lower())
+            if not http_method:
+                raise ParseError(f"Unsupported HTTP method '{m_tok.value}' in server block", m_tok)
+            req_param: Optional[str] = None
+            if self._match("LPAREN"):
+                if not self._check("RPAREN"):
+                    p_tok = self._expect_param_name()
+                    req_param = str(p_tok.value)
+                self._expect("RPAREN", "Expected ')' after handler parameter")
+            body = self._parse_block()
+            handlers[http_method] = (req_param, body)
+        self._expect("RBRACE", "Expected '}' to close server block")
+        return ServerRouteDecl(path=str(path_tok.value), handlers=handlers, line=kw.line)
 
     # --- Web UI Parsing ---
 
