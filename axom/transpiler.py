@@ -257,6 +257,8 @@ class WebTranspiler:
             self._emit_extra_css(sel, getattr(style_decl, "extra_css", []))
 
         chunks: Dict[str, str] = {}
+        split_page_handlers: Dict[str, List[str]] = {}
+        split_el_to_page: Dict[str, str] = {}
         if routes:
             body_sections = []
             seen_pages = set()
@@ -268,14 +270,17 @@ class WebTranspiler:
                 sec_id = f"axom-page-{p.name}"
                 if p.styles:
                     self._css_rules.append(self._build_css_rule(f"#{sec_id}", p.styles))
+                before_clicks = len(self._click_handlers)
                 inner = "\n".join(self._render_ui_node(node, indent=4) for node in p.body)
                 disp = "block" if idx == 0 else "none"
                 if split_routes and idx > 0:
                     body_sections.append(f'  <section id="{sec_id}" class="axom-page" style="display:{disp};"></section>')
-                    chunks[f"chunk-{sec_id}.js"] = (
-                        f"// Lazy route chunk for {p.name}\n"
-                        f"window.__AXOM_MOUNT_PAGE({json.dumps(sec_id)}, {json.dumps(inner)});\n"
-                    )
+                    for el_id, _ in self._click_handlers[before_clicks:]:
+                        split_el_to_page[el_id] = sec_id
+                    split_page_handlers[sec_id] = [
+                        f"// Lazy route chunk for {p.name}",
+                        f"window.__AXOM_MOUNT_PAGE({json.dumps(sec_id)}, {json.dumps(inner)});",
+                    ]
                 else:
                     body_sections.append(f'  <section id="{sec_id}" class="axom-page" style="display:{disp};">\n{inner}\n  </section>')
             body_html = "\n".join(body_sections)
@@ -308,12 +313,14 @@ class WebTranspiler:
 
         js_lines = list(RUNTIME_JS_HELPERS)
         js_line_map: Dict[int, int] = {}
+        cur_js_line = sum(len(x.splitlines()) or 1 for x in js_lines)
         for stmt in logic_stmts:
             emitted = self._emit_js_stmt(stmt, indent=0)
             src_ln = getattr(stmt, "line", 0) or 1
-            start_idx = len(js_lines)
-            for offset, ln_text in enumerate(emitted.splitlines() or [""]):
-                js_line_map[start_idx + offset] = src_ln
+            emitted_lines = emitted.splitlines() or [""]
+            for offset in range(len(emitted_lines)):
+                js_line_map[cur_js_line + offset] = src_ln
+            cur_js_line += len(emitted_lines)
             js_lines.append(emitted)
 
         # Reactive DOM bindings & UI loops (fine-grained dirty-check cache)
@@ -475,14 +482,18 @@ class WebTranspiler:
 
         for el_id, stmts in self._click_handlers:
             fn_name = f"_onClick_{self._safe_js_ident(el_id)}"
-            js_lines.append(f"\nfunction {fn_name}() {{")
+            fn_lines = [f"function {fn_name}() {{"]
             for s in stmts:
-                js_lines.append(self._emit_js_stmt(s, indent=2))
-            js_lines.append("  _axomRender();")
-            js_lines.append("}")
-            js_lines.append(
+                fn_lines.append(self._emit_js_stmt(s, indent=2))
+            fn_lines.append("  _axomRender();")
+            fn_lines.append("}")
+            fn_lines.append(
                 f"document.getElementById({json.dumps(el_id)})?.addEventListener(\"click\", {fn_name});"
             )
+            if el_id in split_el_to_page:
+                split_page_handlers[split_el_to_page[el_id]].extend(fn_lines)
+            else:
+                js_lines.append("\n" + "\n".join(fn_lines))
 
         for el_id, stmts in self._submit_handlers:
             fn_name = f"_onSubmit_{self._safe_js_ident(el_id)}"
@@ -718,12 +729,23 @@ class WebTranspiler:
             )
 
         if split_routes and routes:
+            for sec_id, h_lines in split_page_handlers.items():
+                chunks[f"chunk-{sec_id}.js"] = "\n".join(h_lines) + "\n"
             js_lines.append("const _axomLoadedChunks = {};")
             js_lines.append(
                 "window.__AXOM_MOUNT_PAGE = function(pageId, htmlStr) { const el = document.getElementById(pageId); "
                 "if (el && !el.dataset.axomMounted) { el.innerHTML = htmlStr; el.dataset.axomMounted = '1'; _axomRender(); } };\n"
                 "function _axomLoadChunk(pageId, el) { if (_axomLoadedChunks[pageId] || (el && el.innerHTML.trim())) return; "
-                "_axomLoadedChunks[pageId] = true; const s = document.createElement('script'); s.src = 'chunk-' + pageId + '.js'; document.head.appendChild(s); }"
+                "_axomLoadedChunks[pageId] = true; const s = document.createElement('script'); s.src = 'chunk-' + pageId + '.js'; "
+                "s.onerror = () => { _axomLoadedChunks[pageId] = false; _axomToast('Page load karne mein samasya aayi', 'galti'); }; "
+                "document.head.appendChild(s); }"
+            )
+
+        if ssr:
+            js_lines.append(
+                "let _axomHydrated = false;\n"
+                "try { const _stEl = document.getElementById('__AXOM_STATE__'); "
+                "if (_stEl) { window.__AXOM_INITIAL_STATE__ = JSON.parse(_stEl.textContent || '{}'); _axomHydrated = true; } } catch (_) {}"
             )
 
         css_output = "\n\n".join(self._css_rules) + "\n"
@@ -751,11 +773,17 @@ class WebTranspiler:
         body_attrs = ""
         if ssr:
             state_data = {
-                s.name: (s.value.value if isinstance(s.value, Literal) else None)
+                s.name: self._ssr_env.get(s.name)
                 for s in logic_stmts
                 if isinstance(s, VarDecl)
             }
-            ssr_state_block = f'  <script type="application/json" id="__AXOM_STATE__">{json.dumps(state_data)}</script>\n'
+            safe_json = (
+                json.dumps(state_data, ensure_ascii=False)
+                .replace("<", "\\u003c")
+                .replace(">", "\\u003e")
+                .replace("&", "\\u0026")
+            )
+            ssr_state_block = f'  <script type="application/json" id="__AXOM_STATE__">{safe_json}</script>\n'
             body_attrs = ' data-axom-hydrated="true"'
 
         if single_file:

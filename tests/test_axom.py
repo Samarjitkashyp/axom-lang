@@ -2003,6 +2003,57 @@ class TestAxomLang(unittest.TestCase):
         pyproj = Path(__file__).resolve().parent.parent / "pyproject.toml"
         self.assertIn(f'version = "{axom.__version__}"', pyproj.read_text(encoding="utf-8"))
 
+    def test_v30_css_string_minifier_js_regex_ssr_xss_hydration_and_js_chunks(self):
+        from axom.frontend import minify_css, minify_js
+
+        # 1. CSS minifier preserves spaces inside quoted strings (e.g. "Hello: World")
+        css_in = '.message::after { content: "Hello: World"; color: #000; }'
+        css_out = minify_css(css_in)
+        self.assertIn('content:"Hello: World";', css_out)
+
+        # 2. JS minifier preserves regex literals containing //
+        js_in = 'const re = /https?:\\/\\/example\\.com/;\n// real comment\nconst y = 2;'
+        js_out = minify_js(js_in)
+        self.assertIn('/https?:\\/\\/example\\.com/', js_out)
+        self.assertNotIn("real comment", js_out)
+
+        # 3. SSR XSS-safe serialization + computed state + hydration + page-specific JS chunk extraction
+        code = """
+        pakdo xss = "</script><script>alert(1)</script>"
+        pakdo user = "Samarjit"
+        pakdo greet = "Namaste " + user
+        rasta "/" => Home
+        rasta "/about" => About
+        panna Home {
+            sheershak = "Home"
+            vishay {
+                badaLikho(greet)
+            }
+        }
+        panna About {
+            sheershak = "About"
+            vishay {
+                dabao("AboutAction") {
+                    dabanePar {
+                        dikhao("About clicked")
+                    }
+                }
+            }
+        }
+        """
+        program = Parser(Lexer(code).tokenize()).parse()
+        bundle = WebTranspiler().transpile(program, ssr=True, split_routes=True, sourcemap=True)
+        # Script-safe SSR escaping & computed state
+        self.assertNotIn("</script><script>alert(1)", bundle.html)
+        self.assertIn("\\u003c/script\\u003e", bundle.html)
+        self.assertIn('"greet": "Namaste Samarjit"', bundle.html)
+        self.assertIn("window.__AXOM_INITIAL_STATE__", bundle.js)
+        # Page-specific click handler moved into About chunk, NOT in main app.js
+        about_chunk = bundle.chunks["chunk-axom-page-About.js"]
+        self.assertIn("About clicked", about_chunk)
+        self.assertNotIn("About clicked", bundle.js)
+        self.assertIn("s.onerror", bundle.js)
+
 
 if __name__ == "__main__":
     unittest.main()

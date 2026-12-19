@@ -115,11 +115,14 @@ def purge_unused_css(css_text: str, html_text: str, js_text: str) -> str:
     return "\n".join(kept)
 
 
-def _strip_comments_safe(text: str, strip_line_comments: bool = False) -> str:
+def _strip_comments_safe(text: str, strip_line_comments: bool = False, regex_aware: bool = False) -> str:
     out: List[str] = []
     i = 0
     n = len(text)
     quote: Optional[str] = None
+    in_regex = False
+    in_char_class = False
+    prev_non_ws = ""
     while i < n:
         ch = text[i]
         if quote:
@@ -131,9 +134,23 @@ def _strip_comments_safe(text: str, strip_line_comments: bool = False) -> str:
                 quote = None
             i += 1
             continue
+        if in_regex:
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                i += 1
+                out.append(text[i])
+            elif ch == "[":
+                in_char_class = True
+            elif ch == "]" and in_char_class:
+                in_char_class = False
+            elif ch == "/" and not in_char_class:
+                in_regex = False
+            i += 1
+            continue
         if ch in ("'", '"', "`"):
             quote = ch
             out.append(ch)
+            prev_non_ws = ch
             i += 1
             continue
         if ch == "/" and i + 1 < n and text[i + 1] == "*":
@@ -144,21 +161,62 @@ def _strip_comments_safe(text: str, strip_line_comments: bool = False) -> str:
             end = text.find("\n", i + 2)
             i = end if end != -1 else n
             continue
+        if regex_aware and ch == "/" and prev_non_ws in ("", "=", "(", "[", ",", ":", ";", "!", "&", "|", "?", "{", "}", "\n"):
+            in_regex = True
+            out.append(ch)
+            prev_non_ws = ch
+            i += 1
+            continue
         out.append(ch)
+        if not ch.isspace():
+            prev_non_ws = ch
         i += 1
     return "".join(out)
 
 
 def minify_css(css_text: str) -> str:
     no_comments = _strip_comments_safe(css_text, strip_line_comments=False)
-    lines = [line.strip() for line in no_comments.splitlines() if line.strip()]
-    out = " ".join(lines)
-    out = re.sub(r"\s*([{}:;,])\s*", r"\1", out)
-    return out.strip()
+    out: List[str] = []
+    quote: Optional[str] = None
+    i = 0
+    n = len(no_comments)
+    while i < n:
+        ch = no_comments[i]
+        if quote:
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                i += 1
+                out.append(no_comments[i])
+            elif ch == quote:
+                quote = None
+            i += 1
+            continue
+        if ch in ("'", '"'):
+            quote = ch
+            out.append(ch)
+            i += 1
+            continue
+        if ch.isspace():
+            # Collapse whitespace outside strings, and skip around { } : ; ,
+            prev_c = out[-1] if out else ""
+            j = i + 1
+            while j < n and no_comments[j].isspace():
+                j += 1
+            next_c = no_comments[j] if j < n else ""
+            if prev_c in "{}:;," or next_c in "{}:;,":
+                i = j
+                continue
+            if out and prev_c != " ":
+                out.append(" ")
+            i = j
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out).strip()
 
 
 def minify_js(js_text: str) -> str:
-    cleaned = _strip_comments_safe(js_text, strip_line_comments=True)
+    cleaned = _strip_comments_safe(js_text, strip_line_comments=True, regex_aware=True)
     lines = [line.strip() for line in cleaned.splitlines() if line.strip()]
     return "\n".join(lines)
 
