@@ -102,17 +102,34 @@ def _split_css_blocks(css_text: str) -> List[str]:
 
 
 def purge_unused_css(css_text: str, html_text: str, js_text: str) -> str:
-    """Drop unused .axom-* widget blocks using a brace-balanced CSS block scanner."""
+    """Drop unused .axom-* widget blocks using a brace-balanced, multi-selector CSS scanner."""
     kept: List[str] = []
     for block in _split_css_blocks(css_text):
         header = block.split("{", 1)[0].strip()
-        m = re.match(r"^\.(axom-[a-z0-9-]+)\b", header)
-        if m:
-            cls = m.group(1)
-            if cls not in _DYNAMIC_JS_CLASSES and cls not in html_text:
+        selectors = [s.strip() for s in header.split(",") if s.strip()]
+        axom_classes = []
+        for sel in selectors:
+            axom_classes.extend(re.findall(r"\.(axom-[a-z0-9-]+)\b", sel))
+        if axom_classes:
+            if not any(cls in _DYNAMIC_JS_CLASSES or cls in html_text for cls in axom_classes):
                 continue
         kept.append(block)
     return "\n".join(kept)
+
+
+_REGEX_PREV_WORDS = {
+    "return",
+    "throw",
+    "case",
+    "else",
+    "typeof",
+    "void",
+    "delete",
+    "in",
+    "of",
+    "yield",
+    "await",
+}
 
 
 def _strip_comments_safe(text: str, strip_line_comments: bool = False, regex_aware: bool = False) -> str:
@@ -123,6 +140,7 @@ def _strip_comments_safe(text: str, strip_line_comments: bool = False, regex_awa
     in_regex = False
     in_char_class = False
     prev_non_ws = ""
+    prev_word = ""
     while i < n:
         ch = text[i]
         if quote:
@@ -151,6 +169,7 @@ def _strip_comments_safe(text: str, strip_line_comments: bool = False, regex_awa
             quote = ch
             out.append(ch)
             prev_non_ws = ch
+            prev_word = ""
             i += 1
             continue
         if ch == "/" and i + 1 < n and text[i + 1] == "*":
@@ -161,14 +180,22 @@ def _strip_comments_safe(text: str, strip_line_comments: bool = False, regex_awa
             end = text.find("\n", i + 2)
             i = end if end != -1 else n
             continue
-        if regex_aware and ch == "/" and prev_non_ws in ("", "=", "(", "[", ",", ":", ";", "!", "&", "|", "?", "{", "}", "\n"):
+        if regex_aware and ch == "/" and (
+            prev_word in _REGEX_PREV_WORDS
+            or prev_non_ws in ("", "=", "(", "[", ",", ":", ";", "!", "&", "|", "?", "{", "}", "\n")
+        ):
             in_regex = True
             out.append(ch)
             prev_non_ws = ch
+            prev_word = ""
             i += 1
             continue
         out.append(ch)
-        if not ch.isspace():
+        if ch.isalnum() or ch == "_":
+            prev_word += ch
+            prev_non_ws = ch
+        elif not ch.isspace():
+            prev_word = ""
             prev_non_ws = ch
         i += 1
     return "".join(out)
@@ -219,6 +246,22 @@ def minify_js(js_text: str) -> str:
     cleaned = _strip_comments_safe(js_text, strip_line_comments=True, regex_aware=True)
     lines = [line.strip() for line in cleaned.splitlines() if line.strip()]
     return "\n".join(lines)
+
+
+def minify_js_with_map(
+    js_text: str, line_map: Dict[int, int]
+) -> Tuple[str, Dict[int, int]]:
+    """Minify JS line-by-line while preserving accurate source-map line numbers."""
+    new_lines: List[str] = []
+    new_map: Dict[int, int] = {}
+    for orig_idx, raw in enumerate(js_text.splitlines()):
+        cleaned = _strip_comments_safe(raw, strip_line_comments=True, regex_aware=True).strip()
+        if not cleaned:
+            continue
+        if orig_idx in line_map:
+            new_map[len(new_lines)] = line_map[orig_idx]
+        new_lines.append(cleaned)
+    return "\n".join(new_lines), new_map
 
 
 def minify_html(html_text: str) -> str:

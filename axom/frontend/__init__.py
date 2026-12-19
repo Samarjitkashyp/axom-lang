@@ -8,6 +8,7 @@ from axom.frontend.optimizer import (
     minify_css,
     minify_html,
     minify_js,
+    minify_js_with_map,
     purge_unused_css,
 )
 from axom.frontend.runtime import RUNTIME_JS_HELPERS
@@ -25,6 +26,7 @@ __all__ = [
     "minify_css",
     "minify_html",
     "minify_js",
+    "minify_js_with_map",
     "purge_unused_css",
     "to_css_prop",
 ]

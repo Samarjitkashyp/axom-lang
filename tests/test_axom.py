@@ -2054,6 +2054,66 @@ class TestAxomLang(unittest.TestCase):
         self.assertNotIn("About clicked", bundle.js)
         self.assertIn("s.onerror", bundle.js)
 
+    def test_v32_unified_mount_ssr_restore_flag_conflict_dup_routes_regex_css_multi_and_minify_map(self):
+        import json
+        from axom.frontend import minify_js, purge_unused_css
+        from axom.transpiler import TranspileError
+
+        # 1. Unified _axomBindEvents() inside __AXOM_MOUNT_PAGE + axomBound guard
+        # 2. SSR state actually hydrates generated variables
+        code = """
+        pakdo user = "Samarjit"
+        pakdo nameInput = ""
+        rasta "/" => Home
+        rasta "/about" => About
+        panna Home {
+            sheershak = "Home"
+            vishay { badaLikho(user) }
+        }
+        panna About {
+            sheershak = "About"
+            vishay { likhneKa(nameInput, "Name...") }
+        }
+        """
+        program = Parser(Lexer(code).tokenize()).parse()
+        bundle = WebTranspiler().transpile(
+            program, ssr=True, split_routes=True, minify=True, sourcemap=True
+        )
+        self.assertIn("function _axomBindEvents()", bundle.js)
+        self.assertIn("_axomBindEvents(); _axomRender();", bundle.js)
+        self.assertIn("dataset.axomBound", bundle.js)
+        self.assertIn('user=_hs["user"]', bundle.js.replace(" ", ""))
+        sm = json.loads(bundle.sourcemap_json)
+        # Post-minify sourcemap segment count matches minified JS line count (minus comment line)
+        js_code_lines = [ln for ln in bundle.js.splitlines() if not ln.startswith("//# sourceMappingURL=")]
+        self.assertEqual(len(sm["mappings"].split(";")), len(js_code_lines))
+
+        # 3. --single-file + --split conflict rejected
+        with self.assertRaises(TranspileError):
+            WebTranspiler().transpile(program, single_file=True, split_routes=True)
+
+        # 4. Duplicate route rejected
+        dup_code = """
+        rasta "/" => A
+        rasta "/" => B
+        panna A { sheershak = "A" vishay { likho("A") } }
+        panna B { sheershak = "B" vishay { likho("B") } }
+        """
+        dup_prog = Parser(Lexer(dup_code).tokenize()).parse()
+        with self.assertRaises(TranspileError):
+            WebTranspiler().transpile(dup_prog)
+
+        # 5. Keyword-preceded regex literal preserved by minify_js
+        js_in = "function getPattern() { return /https?:\\/\\/example\\.com/; } // comment"
+        self.assertIn("/https?:\\/\\/example\\.com/", minify_js(js_in))
+        self.assertNotIn("comment", minify_js(js_in))
+
+        # 6. Multi-selector CSS rule preserved if at least one .axom-* selector is used
+        css_in = ".axom-old, .axom-active { display: flex; }\n.axom-dead { color: red; }"
+        purged = purge_unused_css(css_in, '<div class="axom-active"></div>', "")
+        self.assertIn(".axom-old, .axom-active", purged)
+        self.assertNotIn(".axom-dead", purged)
+
 
 if __name__ == "__main__":
     unittest.main()

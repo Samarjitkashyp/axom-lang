@@ -16,6 +16,7 @@ from axom.frontend import (
     minify_css,
     minify_html,
     minify_js,
+    minify_js_with_map,
     purge_unused_css,
     to_css_prop as _to_css_prop,
 )
@@ -172,6 +173,9 @@ class WebTranspiler:
         split_routes: bool = False,
     ) -> WebBundle:
         pages = [s for s in program.statements if isinstance(s, PageNode)]
+        if single_file and split_routes:
+            raise TranspileError("Cannot combine --single-file and --split (chunks require separate .js files).")
+
         if not pages:
             raise TranspileError("No 'page' block found. Add `page Home { ... }` to build a website.")
 
@@ -193,9 +197,13 @@ class WebTranspiler:
 
         routes = [s for s in program.statements if isinstance(s, RouteDecl)]
         pages_by_name = {p.name: p for p in pages}
+        seen_route_paths = set()
         for r in routes:
             if r.page_name not in pages_by_name:
                 raise TranspileError(f"Route '{r.path}' points to undefined page '{r.page_name}'.")
+            if r.path in seen_route_paths:
+                raise TranspileError(f"Duplicate route path '{r.path}' declared.")
+            seen_route_paths.add(r.path)
 
         logic_stmts = [
             s
@@ -445,40 +453,86 @@ class WebTranspiler:
                     f"_axomSlide({json.dumps(sl_id)}, 0);"
                 )
 
+        js_lines.append("\nfunction _axomBindEvents() {")
         for el_id, var_name, _ in self._input_bindings:
             js_lines.append(
-                f"document.getElementById({json.dumps(el_id)})?.addEventListener(\"input\", (e) => {{ "
-                f"{var_name} = e.target.value; _axomRender(); }});"
+                f"  {{ const _b = document.getElementById({json.dumps(el_id)}); "
+                f"if (_b && !_b.dataset.axomBound) {{ _b.dataset.axomBound = '1'; "
+                f"_b.addEventListener(\"input\", (e) => {{ {var_name} = e.target.value; _axomRender(); }}); }} }}"
             )
         for d_id, d_var in self._draft_bindings:
             js_lines.append(
+                f"  {{ const _di = document.getElementById({json.dumps(d_id)}); "
+                f"if (_di && !_di.dataset.axomDraftBound) {{ _di.dataset.axomDraftBound = '1'; "
                 f"try {{ const _saved = localStorage.getItem({json.dumps('axom_draft_' + d_var)}); "
-                f"if (_saved !== null) {{ {d_var} = _saved; const _di = document.getElementById({json.dumps(d_id)}); if (_di) _di.value = _saved; }} }} catch (_) {{}}\n"
-                f"document.getElementById({json.dumps(d_id)})?.addEventListener('input', (e) => {{ "
-                f"try {{ localStorage.setItem({json.dumps('axom_draft_' + d_var)}, e.target.value); }} catch (_) {{}} }});"
+                f"if (_saved !== null) {{ {d_var} = _saved; _di.value = _saved; }} }} catch (_) {{}} "
+                f"_di.addEventListener('input', (e) => {{ try {{ localStorage.setItem({json.dumps('axom_draft_' + d_var)}, e.target.value); }} catch (_) {{}} }}); }} }}"
             )
 
         for el_id, var_name, _ in self._select_bindings:
             js_lines.append(
-                f"document.getElementById({json.dumps(el_id)})?.addEventListener(\"change\", (e) => {{ "
-                f"{var_name} = e.target.value; _axomRender(); }});"
+                f"  {{ const _b = document.getElementById({json.dumps(el_id)}); "
+                f"if (_b && !_b.dataset.axomBound) {{ _b.dataset.axomBound = '1'; "
+                f"_b.addEventListener(\"change\", (e) => {{ {var_name} = e.target.value; _axomRender(); }}); }} }}"
             )
 
         for el_id, var_name in self._checkbox_bindings:
             js_lines.append(
-                f"document.getElementById({json.dumps(el_id)})?.addEventListener(\"change\", (e) => {{ "
-                f"{var_name} = e.target.checked; _axomRender(); }});"
+                f"  {{ const _b = document.getElementById({json.dumps(el_id)}); "
+                f"if (_b && !_b.dataset.axomBound) {{ _b.dataset.axomBound = '1'; "
+                f"_b.addEventListener(\"change\", (e) => {{ {var_name} = e.target.checked; _axomRender(); }}); }} }}"
             )
 
         for el_id, var_name, value_expr in self._radio_bindings:
             val_js = self._emit_js_expr(value_expr)
             js_lines.append(
-                f"document.getElementById({json.dumps(el_id)})?.addEventListener(\"change\", (e) => {{ "
-                f"if (e.target.checked) {{ {var_name} = {val_js}; _axomRender(); }} }});"
+                f"  {{ const _b = document.getElementById({json.dumps(el_id)}); "
+                f"if (_b && !_b.dataset.axomBound) {{ _b.dataset.axomBound = '1'; "
+                f"_b.addEventListener(\"change\", (e) => {{ if (e.target.checked) {{ {var_name} = {val_js}; _axomRender(); }} }}); }} }}"
             )
 
         for ev_line in self._extra_js_events:
-            js_lines.append(ev_line)
+            js_lines.append("  " + ev_line)
+
+        for el_id, stmts in self._submit_handlers:
+            fn_name = f"_onSubmit_{self._safe_js_ident(el_id)}"
+            js_lines.append(f"  function {fn_name}(e) {{")
+            js_lines.append("    e.preventDefault();")
+            if self._validations:
+                js_lines.append("    if (typeof _axomValidateForm === 'function' && !_axomValidateForm(e.target)) return;")
+            for s in stmts:
+                js_lines.append(self._emit_js_stmt(s, indent=4))
+            js_lines.append("    _axomRender();")
+            js_lines.append("  }")
+            js_lines.append(
+                f"  {{ const _b = document.getElementById({json.dumps(el_id)}); "
+                f"if (_b && !_b.dataset.axomBound) {{ _b.dataset.axomBound = '1'; _b.addEventListener(\"submit\", {fn_name}); }} }}"
+            )
+
+        for el_id, stmts in self._change_handlers:
+            fn_name = f"_onChange_{self._safe_js_ident(el_id)}"
+            js_lines.append(f"  function {fn_name}() {{")
+            for s in stmts:
+                js_lines.append(self._emit_js_stmt(s, indent=4))
+            js_lines.append("    _axomRender();")
+            js_lines.append("  }")
+            js_lines.append(
+                f"  {{ const _b = document.getElementById({json.dumps(el_id)}); "
+                f"if (_b && !_b.dataset.axomBound) {{ _b.dataset.axomBound = '1'; _b.addEventListener(\"change\", {fn_name}); }} }}"
+            )
+
+        for el_id, stmts in self._keypress_handlers:
+            fn_name = f"_onKeyPress_{self._safe_js_ident(el_id)}"
+            js_lines.append(f"  function {fn_name}(e) {{")
+            for s in stmts:
+                js_lines.append(self._emit_js_stmt(s, indent=4))
+            js_lines.append("    _axomRender();")
+            js_lines.append("  }")
+            js_lines.append(
+                f"  {{ const _b = document.getElementById({json.dumps(el_id)}); "
+                f"if (_b && !_b.dataset.axomBound) {{ _b.dataset.axomBound = '1'; _b.addEventListener(\"keypress\", {fn_name}); }} }}"
+            )
+        js_lines.append("}")
 
         for el_id, stmts in self._click_handlers:
             fn_name = f"_onClick_{self._safe_js_ident(el_id)}"
@@ -495,43 +549,7 @@ class WebTranspiler:
             else:
                 js_lines.append("\n" + "\n".join(fn_lines))
 
-        for el_id, stmts in self._submit_handlers:
-            fn_name = f"_onSubmit_{self._safe_js_ident(el_id)}"
-            js_lines.append(f"\nfunction {fn_name}(e) {{")
-            js_lines.append("  e.preventDefault();")
-            if self._validations:
-                js_lines.append("  if (typeof _axomValidateForm === 'function' && !_axomValidateForm(e.target)) return;")
-            for s in stmts:
-                js_lines.append(self._emit_js_stmt(s, indent=2))
-            js_lines.append("  _axomRender();")
-            js_lines.append("}")
-            js_lines.append(
-                f"document.getElementById({json.dumps(el_id)})?.addEventListener(\"submit\", {fn_name});"
-            )
-
-        for el_id, stmts in self._change_handlers:
-            fn_name = f"_onChange_{self._safe_js_ident(el_id)}"
-            js_lines.append(f"\nfunction {fn_name}() {{")
-            for s in stmts:
-                js_lines.append(self._emit_js_stmt(s, indent=2))
-            js_lines.append("  _axomRender();")
-            js_lines.append("}")
-            js_lines.append(
-                f"document.getElementById({json.dumps(el_id)})?.addEventListener(\"change\", {fn_name});"
-            )
-
-        for el_id, stmts in self._keypress_handlers:
-            fn_name = f"_onKeyPress_{self._safe_js_ident(el_id)}"
-            js_lines.append(f"\nfunction {fn_name}(e) {{")
-            for s in stmts:
-                js_lines.append(self._emit_js_stmt(s, indent=2))
-            js_lines.append("  _axomRender();")
-            js_lines.append("}")
-            js_lines.append(
-                f"document.getElementById({json.dumps(el_id)})?.addEventListener(\"keypress\", {fn_name});"
-            )
-
-        js_lines.append("\n_axomRender();")
+        js_lines.append("\n_axomBindEvents();\n_axomRender();")
         js_lines.append(
             "document.querySelectorAll('.axom-tab-btn').forEach((btn) => {\n"
             "  btn.addEventListener('click', () => {\n"
@@ -734,7 +752,7 @@ class WebTranspiler:
             js_lines.append("const _axomLoadedChunks = {};")
             js_lines.append(
                 "window.__AXOM_MOUNT_PAGE = function(pageId, htmlStr) { const el = document.getElementById(pageId); "
-                "if (el && !el.dataset.axomMounted) { el.innerHTML = htmlStr; el.dataset.axomMounted = '1'; _axomRender(); } };\n"
+                "if (el && !el.dataset.axomMounted) { el.innerHTML = htmlStr; el.dataset.axomMounted = '1'; _axomBindEvents(); _axomRender(); } };\n"
                 "function _axomLoadChunk(pageId, el) { if (_axomLoadedChunks[pageId] || (el && el.innerHTML.trim())) return; "
                 "_axomLoadedChunks[pageId] = true; const s = document.createElement('script'); s.src = 'chunk-' + pageId + '.js'; "
                 "s.onerror = () => { _axomLoadedChunks[pageId] = false; _axomToast('Page load karne mein samasya aayi', 'galti'); }; "
@@ -742,10 +760,16 @@ class WebTranspiler:
             )
 
         if ssr:
+            hydrate_assigns = " ".join(
+                f"if (Object.prototype.hasOwnProperty.call(_hs, {json.dumps(s.name)})) {s.name} = _hs[{json.dumps(s.name)}];"
+                for s in logic_stmts
+                if isinstance(s, VarDecl)
+            )
             js_lines.append(
                 "let _axomHydrated = false;\n"
                 "try { const _stEl = document.getElementById('__AXOM_STATE__'); "
-                "if (_stEl) { window.__AXOM_INITIAL_STATE__ = JSON.parse(_stEl.textContent || '{}'); _axomHydrated = true; } } catch (_) {}"
+                "if (_stEl) { const _hs = JSON.parse(_stEl.textContent || '{}'); "
+                f"window.__AXOM_INITIAL_STATE__ = _hs; {hydrate_assigns} _axomHydrated = true; _axomRender(); }} }} catch (_) {{}}"
             )
 
         css_output = "\n\n".join(self._css_rules) + "\n"
@@ -754,7 +778,7 @@ class WebTranspiler:
         if minify:
             css_output = purge_unused_css(css_output, body_html, js_output)
             css_output = minify_css(css_output)
-            js_output = minify_js(js_output)
+            js_output, js_line_map = minify_js_with_map(js_output, js_line_map)
 
         css_filename = f"style.{content_hash(css_output)}.css" if (hash_assets and not single_file) else "style.css"
         js_filename = f"app.{content_hash(js_output)}.js" if (hash_assets and not single_file) else "app.js"
