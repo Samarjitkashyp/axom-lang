@@ -13,6 +13,8 @@ from axom.frontend import (
     build_seo_head_and_files,
     build_sourcemap,
     content_hash,
+    emit_js_expr as _cg_emit_js_expr,
+    emit_js_stmt as _cg_emit_js_stmt,
     minify_css,
     minify_html,
     minify_js,
@@ -607,7 +609,7 @@ class WebTranspiler:
             "      const d = Math.floor(diff / 86400000), h = Math.floor((diff % 86400000) / 3600000), m = Math.floor((diff % 3600000) / 60000), s = Math.floor((diff % 60000) / 1000);\n"
             "      el.textContent = `${d}d ${String(h).padStart(2,'0')}h ${String(m).padStart(2,'0')}m ${String(s).padStart(2,'0')}s`;\n"
             "    };\n"
-            "    tick(); setInterval(tick, 1000);\n"
+            "    tick(); el._axomTimerId = setInterval(tick, 1000);\n"
             "  });\n"
             "  root.querySelectorAll('.axom-sign-wrap').forEach((wrap) => {\n"
             "    if (wrap.dataset.axomWidgetBound) return; wrap.dataset.axomWidgetBound = '1';\n"
@@ -617,6 +619,7 @@ class WebTranspiler:
             "    const start = (e) => { draw = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); };\n"
             "    const move = (e) => { if (!draw) return; const p = pos(e); ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.lineTo(p.x, p.y); ctx.stroke(); };\n"
             "    const end = () => { if (!draw) return; draw = false; wrap.dispatchEvent(new CustomEvent('axom-sign', { detail: cv.toDataURL('image/png') })); };\n"
+            "    wrap._axomMouseUp = end;\n"
             "    cv.addEventListener('mousedown', start); cv.addEventListener('mousemove', move); window.addEventListener('mouseup', end);\n"
             "    cv.addEventListener('touchstart', start); cv.addEventListener('touchmove', move); cv.addEventListener('touchend', end);\n"
             "    clr?.addEventListener('click', () => { ctx.clearRect(0, 0, cv.width, cv.height); wrap.dispatchEvent(new CustomEvent('axom-sign', { detail: '' })); });\n"
@@ -649,6 +652,13 @@ class WebTranspiler:
             "  });\n"
             "  if (_axomObs) root.querySelectorAll('[data-axom-reveal], .axom-counter').forEach((el) => _axomObs.observe(el));\n"
             "  else root.querySelectorAll('.axom-counter').forEach(_axomRunCounter);\n"
+            "}\n"
+            "function _axomUnmountWidgets(root = document) {\n"
+            "  root.querySelectorAll('.axom-countdown').forEach((el) => { if (el._axomTimerId) { clearInterval(el._axomTimerId); el._axomTimerId = null; } });\n"
+            "  root.querySelectorAll('.axom-camera video').forEach((vid) => { const st = vid.srcObject; if (st && st.getTracks) { st.getTracks().forEach((t) => t.stop()); vid.srcObject = null; } });\n"
+            "  root.querySelectorAll('.axom-sign-wrap').forEach((wrap) => { if (wrap._axomMouseUp) { window.removeEventListener('mouseup', wrap._axomMouseUp); wrap._axomMouseUp = null; } });\n"
+            "  if (_axomObs) root.querySelectorAll('[data-axom-reveal], .axom-counter').forEach((el) => _axomObs.unobserve(el));\n"
+            "  root.querySelectorAll('[data-axom-widget-bound]').forEach((el) => { delete el.dataset.axomWidgetBound; });\n"
             "}\n"
             "_axomMountWidgets(document);"
         )
@@ -708,9 +718,9 @@ class WebTranspiler:
                 f"  }}\n"
                 f"  _axomRouteParams = matched.params;\n"
                 f"  const target = matched.route;\n"
-                f"  document.querySelectorAll('.axom-page').forEach((el) => {{ el.style.display = 'none'; }});\n"
+                f"  document.querySelectorAll('.axom-page').forEach((el) => {{ if (el.style.display !== 'none' && el.id !== target.id) _axomUnmountWidgets(el); el.style.display = 'none'; }});\n"
                 f"  const active = document.getElementById(target.id);\n"
-                f"  if (active) {{ active.style.display = 'block'; if (typeof _axomLoadChunk === 'function') _axomLoadChunk(target.id, active); }}\n"
+                f"  if (active) {{ active.style.display = 'block'; _axomMountWidgets(active); if (typeof _axomLoadChunk === 'function') _axomLoadChunk(target.id, active); }}\n"
                 f"  document.title = target.title;\n"
                 f"  if (push && (location.pathname + location.search) !== path) history.pushState({{}}, '', path);\n"
                 f"  _axomRender();\n"
@@ -1808,249 +1818,7 @@ class WebTranspiler:
         return build_css_rule(selector, styles)
 
     def _emit_js_stmt(self, stmt: Any, indent: int = 0) -> str:
-        pad = " " * indent
-        if isinstance(stmt, VarDecl):
-            return f"{pad}let {stmt.name} = {self._emit_js_expr(stmt.value)};"
-        if isinstance(stmt, AssignStmt):
-            return f"{pad}{stmt.name} = {self._emit_js_expr(stmt.value)};"
-        if isinstance(stmt, MemberAssignStmt):
-            return f"{pad}{self._emit_js_expr(stmt.target)}.{stmt.name} = {self._emit_js_expr(stmt.value)};"
-        if isinstance(stmt, IndexAssignStmt):
-            return f"{pad}{self._emit_js_expr(stmt.target)}[{self._emit_js_expr(stmt.index)}] = {self._emit_js_expr(stmt.value)};"
-        if isinstance(stmt, PrintStmt):
-            return f"{pad}console.log({self._emit_js_expr(stmt.expr)});"
-        if isinstance(stmt, ReturnStmt):
-            if stmt.value is None:
-                return f"{pad}return;"
-            return f"{pad}return {self._emit_js_expr(stmt.value)};"
-        if isinstance(stmt, FuncDecl):
-            params = ", ".join(stmt.params)
-            body = "\n".join(self._emit_js_stmt(s, indent + 2) for s in stmt.body)
-            return f"{pad}function {stmt.name}({params}) {{\n{body}\n{pad}}}"
-        if isinstance(stmt, ClassDecl):
-            methods_js = []
-            for m in stmt.methods:
-                m_name = "constructor" if m.name == "init" else m.name
-                m_params = ", ".join(m.params)
-                m_body = "\n".join(self._emit_js_stmt(s, indent + 4) for s in m.body)
-                methods_js.append(f"{pad}  {m_name}({m_params}) {{\n{m_body}\n{pad}  }}")
-            inner = "\n".join(methods_js)
-            return f"{pad}class {stmt.name} {{\n{inner}\n{pad}}}"
-        if isinstance(stmt, IfStmt):
-            cond = self._emit_js_expr(stmt.condition)
-            then_s = "\n".join(self._emit_js_stmt(s, indent + 2) for s in stmt.then_body)
-            out = f"{pad}if ({cond}) {{\n{then_s}\n{pad}}}"
-            if stmt.else_body:
-                else_s = "\n".join(self._emit_js_stmt(s, indent + 2) for s in stmt.else_body)
-                out += f" else {{\n{else_s}\n{pad}}}"
-            return out
-        if isinstance(stmt, WhileStmt):
-            cond = self._emit_js_expr(stmt.condition)
-            body = "\n".join(self._emit_js_stmt(s, indent + 2) for s in stmt.body)
-            return f"{pad}while ({cond}) {{\n{body}\n{pad}}}"
-        if isinstance(stmt, ForInStmt):
-            it = self._emit_js_expr(stmt.iterable)
-            body = "\n".join(self._emit_js_stmt(s, indent + 2) for s in stmt.body)
-            return f"{pad}for (const {stmt.var_name} of {it}) {{\n{body}\n{pad}}}"
-        if isinstance(stmt, TimerStmt):
-            js_fn = "setTimeout" if stmt.kind == "timeout" else "setInterval"
-            delay = self._emit_js_expr(stmt.delay_ms)
-            body = "\n".join(self._emit_js_stmt(s, indent + 2) for s in stmt.body)
-            return f"{pad}{js_fn}(() => {{\n{body}\n{pad}  _axomRender();\n{pad}}}, {delay});"
-        if isinstance(stmt, TryCatchStmt):
-            try_s = "\n".join(self._emit_js_stmt(s, indent + 2) for s in stmt.try_body)
-            catch_s = "\n".join(self._emit_js_stmt(s, indent + 2) for s in stmt.catch_body)
-            return f"{pad}try {{\n{try_s}\n{pad}}} catch ({stmt.error_var}) {{\n{catch_s}\n{pad}}}"
-        if isinstance(stmt, ShortcutStmt):
-            combo_js = self._emit_js_expr(stmt.combo)
-            body = "\n".join(self._emit_js_stmt(s, indent + 4) for s in stmt.body)
-            return (
-                f"{pad}document.addEventListener('keydown', (e) => {{\n"
-                f"{pad}  if (_axomMatchShortcut(e, {combo_js})) {{\n"
-                f"{pad}    e.preventDefault();\n"
-                f"{body}\n"
-                f"{pad}    _axomRender();\n"
-                f"{pad}  }}\n"
-                f"{pad}}});"
-            )
-        if isinstance(stmt, FetchStmt):
-            url_js = self._emit_js_expr(stmt.url)
-            if stmt.method == "POST":
-                body_js = self._emit_js_expr(stmt.body_expr) if stmt.body_expr is not None else "{}"
-                fetch_call = (
-                    f"await fetch({url_js}, {{ method: 'POST', "
-                    f"headers: {{ 'Content-Type': 'application/json' }}, "
-                    f"body: JSON.stringify({body_js}) }})"
-                )
-            else:
-                fetch_call = f"await fetch({url_js})"
-            cb_s = "\n".join(self._emit_js_stmt(s, indent + 4) for s in stmt.callback_body)
-            return (
-                f"{pad}(async () => {{\n"
-                f"{pad}  try {{\n"
-                f"{pad}    const _res = {fetch_call};\n"
-                f"{pad}    const {stmt.result_var} = await _res.json();\n"
-                f"{cb_s}\n"
-                f"{pad}    _axomRender();\n"
-                f"{pad}  }} catch (_fetchErr) {{ console.error(_fetchErr); }}\n"
-                f"{pad}}})();"
-            )
-        if isinstance(stmt, ExprStmt):
-            return f"{pad}{self._emit_js_expr(stmt.expr)};"
-        raise TranspileError(f"Unsupported JS statement: {type(stmt).__name__}")
+        return _cg_emit_js_stmt(stmt, indent=indent, error_cls=TranspileError)
 
     def _emit_js_expr(self, expr: Any) -> str:
-        if isinstance(expr, Literal):
-            if expr.value is None:
-                return "null"
-            if isinstance(expr.value, bool):
-                return "true" if expr.value else "false"
-            return json.dumps(expr.value)
-        if isinstance(expr, ListLiteral):
-            elems = ", ".join(self._emit_js_expr(e) for e in expr.elements)
-            return f"[{elems}]"
-        if isinstance(expr, MapLiteral):
-            pairs = ", ".join(
-                f"{self._emit_js_expr(k)}: {self._emit_js_expr(v)}"
-                for k, v in expr.entries
-            )
-            return f"({{{pairs}}})"
-        if isinstance(expr, IndexExpr):
-            return f"{self._emit_js_expr(expr.target)}[{self._emit_js_expr(expr.index)}]"
-        if isinstance(expr, MemberExpr):
-            return f"{self._emit_js_expr(expr.target)}.{expr.name}"
-        if isinstance(expr, MethodCallExpr):
-            t = self._emit_js_expr(expr.target)
-            args = [self._emit_js_expr(a) for a in expr.args]
-            method_name = METHOD_ALIASES.get(expr.method, expr.method)
-            if method_name == "add":
-                return f"{t}.push({', '.join(args)})"
-            if method_name == "remove":
-                return f"{t}.splice({args[0]}, 1)"
-            if method_name == "clear":
-                return f"({t}.length = 0)"
-            return f"{t}.{method_name}({', '.join(args)})"
-        if isinstance(expr, Identifier):
-            return "this" if expr.name == "yeh" else expr.name
-        if isinstance(expr, NewExpr):
-            args = ", ".join(self._emit_js_expr(a) for a in expr.args)
-            return f"new {expr.class_name}({args})"
-        if isinstance(expr, UnaryOp):
-            op = "!" if expr.op == "not" else expr.op
-            return f"({op}{self._emit_js_expr(expr.operand)})"
-        if isinstance(expr, BinaryOp):
-            op_map = {"and": "&&", "or": "||", "==": "===", "!=": "!=="}
-            op = op_map.get(expr.op, expr.op)
-            return f"({self._emit_js_expr(expr.left)} {op} {self._emit_js_expr(expr.right)})"
-        if isinstance(expr, CallExpr):
-            args = [self._emit_js_expr(a) for a in expr.args]
-            callee = BUILTIN_ALIASES.get(expr.callee, expr.callee)
-            if callee == "length":
-                return f"({args[0]}).length"
-            if callee == "upper":
-                return f"String({args[0]}).toUpperCase()"
-            if callee == "lower":
-                return f"String({args[0]}).toLowerCase()"
-            if callee == "trim":
-                return f"String({args[0]}).trim()"
-            if callee == "random":
-                if len(args) == 2:
-                    return f"(Math.floor(Math.random() * ({args[1]} - {args[0]} + 1)) + {args[0]})"
-                return "Math.random()"
-            if callee == "round":
-                return f"Math.round({args[0]})"
-            if callee == "saveData":
-                return f"localStorage.setItem(String({args[0]}), JSON.stringify({args[1]}))"
-            if callee == "loadData":
-                fb = args[1] if len(args) > 1 else "null"
-                return (
-                    f"((() => {{ try {{ const _v = localStorage.getItem(String({args[0]})); "
-                    f"return _v !== null ? JSON.parse(_v) : {fb}; }} catch (_) {{ return {fb}; }} }})())"
-                )
-            if callee == "deleteData":
-                return f"localStorage.removeItem(String({args[0]}))"
-            if callee == "navigate":
-                return f"(typeof _axomNavigate === 'function' ? _axomNavigate({args[0]}, true) : (location.href = {args[0]}))"
-            if callee == "scrollToTop":
-                return "window.scrollTo({ top: 0, behavior: 'smooth' })"
-            if callee == "copyText":
-                return f"navigator.clipboard?.writeText(String({args[0]}))"
-            if callee == "split":
-                return f"String({args[0]}).split(String({args[1]}))"
-            if callee == "replace":
-                return f"String({args[0]}).replaceAll(String({args[1]}), String({args[2]}))"
-            if callee == "contains":
-                return f"({args[0]}).includes({args[1]})"
-            if callee == "toNumber":
-                return f"Number({args[0]})"
-            if callee == "toText":
-                return f"String({args[0]})"
-            if callee == "jsonParse":
-                return f"JSON.parse(String({args[0]}))"
-            if callee == "jsonStringify":
-                return f"JSON.stringify({args[0]})"
-            if callee == "sandeshDikhao":
-                kind_arg = args[1] if len(args) > 1 else "'jaankari'"
-                return f"_axomToast({args[0]}, {kind_arg})"
-            if callee == "themeBadlo":
-                return "_axomToggleTheme()"
-            if callee == "downloadKaro":
-                return f"_axomDownload({args[0]}, {args[1]})"
-            if callee == "khojo":
-                return f"_axomSearch({args[0]}, {args[1]})"
-            if callee == "bolkarBatao":
-                return f"_axomSpeak({args[0]})"
-            if callee == "awaazLikho":
-                if expr.args and isinstance(expr.args[0], Identifier):
-                    v_name = expr.args[0].name
-                    return f"_axomListen((_v) => {{ {v_name} = _v; }})"
-                return "_axomListen(() => {})"
-            if callee == "baanto":
-                t_arg = args[0] if len(args) > 0 else "document.title"
-                txt_arg = args[1] if len(args) > 1 else "''"
-                u_arg = args[2] if len(args) > 2 else "location.href"
-                return f"_axomShare({t_arg}, {txt_arg}, {u_arg})"
-            if callee == "chhapaaiKaro":
-                return "_axomPrint()"
-            if callee == "netJaanch":
-                return "_axomNetWatch()"
-            if callee == "bhashaBadlo":
-                return f"_axomSetLang({args[0]})"
-            if callee == "bhasha":
-                return f"_axomLangText({args[0]})"
-            if callee == "jashnManao":
-                return "_axomConfetti()"
-            if callee == "padhneKaSamay":
-                return f"_axomReadTime({args[0]})"
-            if callee == "shabdGino":
-                return f"_axomWordCount({args[0]})"
-            if callee == "nakalKaro":
-                return f"_axomCopy({args[0]})"
-            if callee == "chipkaao":
-                if expr.args and isinstance(expr.args[0], Identifier):
-                    v_name = expr.args[0].name
-                    return f"_axomPaste((_v) => {{ {v_name} = _v; }})"
-                return "_axomPaste(() => {})"
-            if callee == "uparJaao":
-                return "_axomScrollTopBtn()"
-            if callee == "padhaiPatrika":
-                return "_axomScrollProgress()"
-            if callee == "raastaParam":
-                return f"(_axomRouteParams[String({args[0]})] || '')"
-            if callee == "queryParam":
-                return f"(new URLSearchParams(location.search).get(String({args[0]})) || '')"
-            if callee == "jaao":
-                return f"_axomNavigate(String({args[0]}), true)"
-            if callee == "jagahBatao":
-                if len(expr.args) >= 2 and isinstance(expr.args[0], Identifier) and isinstance(expr.args[1], Identifier):
-                    lat_v = expr.args[0].name
-                    lon_v = expr.args[1].name
-                    return f"_axomGeo((_la, _lo) => {{ {lat_v} = _la; {lon_v} = _lo; }})"
-                return "_axomGeo(() => {})"
-            if callee == "taarJodo":
-                if len(expr.args) >= 2 and isinstance(expr.args[1], Identifier):
-                    msg_v = expr.args[1].name
-                    return f"_axomWs({args[0]}, (_d) => {{ {msg_v} = _d; }})"
-                return f"_axomWs({args[0]}, () => {{}})"
-            return f"{callee}({', '.join(args)})"
-        raise TranspileError(f"Unsupported JS expression: {type(expr).__name__}")
+        return _cg_emit_js_expr(expr, error_cls=TranspileError)

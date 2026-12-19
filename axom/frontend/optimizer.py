@@ -33,16 +33,25 @@ def build_sourcemap(
     source_name: str = "main.ax",
     line_count: int = 1,
     line_map: Optional[Dict[int, int]] = None,
+    col_map: Optional[Dict[int, Tuple[int, int]]] = None,
 ) -> str:
-    """Generate a Source Map v3 JSON with Base64-VLQ line mappings."""
+    """Generate a Source Map v3 JSON with Base64-VLQ line and column mappings."""
     segments: List[str] = []
     prev_src_line = 0
+    prev_src_col = 0
     for gen_idx in range(max(1, line_count)):
-        if line_map and gen_idx in line_map:
+        if col_map and gen_idx in col_map:
+            src_line, src_col = max(0, col_map[gen_idx][0] - 1), max(0, col_map[gen_idx][1])
+            delta_line = src_line - prev_src_line
+            delta_col = src_col - prev_src_col
+            prev_src_line, prev_src_col = src_line, src_col
+            segments.append(_encode_vlq(0) + _encode_vlq(0) + _encode_vlq(delta_line) + _encode_vlq(delta_col))
+        elif line_map and gen_idx in line_map:
             src_line = max(0, line_map[gen_idx] - 1)
             delta_line = src_line - prev_src_line
-            prev_src_line = src_line
-            segments.append(_encode_vlq(0) + _encode_vlq(0) + _encode_vlq(delta_line) + _encode_vlq(0))
+            delta_col = 0 - prev_src_col
+            prev_src_line, prev_src_col = src_line, 0
+            segments.append(_encode_vlq(0) + _encode_vlq(0) + _encode_vlq(delta_line) + _encode_vlq(delta_col))
         else:
             segments.append("")
     payload = {
@@ -268,26 +277,61 @@ def minify_css(css_text: str) -> str:
     return "".join(out).strip()
 
 
+def _toggle_template_state(line: str, in_template: bool, quote: Optional[str]) -> Tuple[bool, Optional[str]]:
+    i = 0
+    n = len(line)
+    while i < n:
+        ch = line[i]
+        if in_template:
+            if ch == "\\" and i + 1 < n:
+                i += 2
+                continue
+            if ch == "`":
+                in_template = False
+        elif quote:
+            if ch == "\\" and i + 1 < n:
+                i += 2
+                continue
+            if ch == quote:
+                quote = None
+        else:
+            if ch == "`":
+                in_template = True
+            elif ch in ("'", '"'):
+                quote = ch
+        i += 1
+    return in_template, quote
+
+
 def minify_js(js_text: str) -> str:
-    cleaned = _strip_comments_safe(js_text, strip_line_comments=True, regex_aware=True)
-    lines = [line.strip() for line in cleaned.splitlines() if line.strip()]
-    return "\n".join(lines)
+    out, _ = minify_js_with_map(js_text, {})
+    return out
 
 
 def minify_js_with_map(
     js_text: str, line_map: Dict[int, int]
 ) -> Tuple[str, Dict[int, int]]:
-    """Minify JS preserving multiline template literals and accurate source-map lines."""
+    """Minify JS preserving multiline template literal whitespace and accurate source-map lines."""
     cleaned_full = _strip_comments_safe(js_text, strip_line_comments=True, regex_aware=True)
     new_lines: List[str] = []
     new_map: Dict[int, int] = {}
+    in_template = False
+    quote: Optional[str] = None
     for orig_idx, raw in enumerate(cleaned_full.splitlines()):
-        stripped = raw.strip()
-        if not stripped:
-            continue
-        if orig_idx in line_map:
-            new_map[len(new_lines)] = line_map[orig_idx]
-        new_lines.append(stripped)
+        was_in_template = in_template
+        in_template, quote = _toggle_template_state(raw, in_template, quote)
+        if was_in_template:
+            # Preserve exact whitespace/indentation inside multiline template literals
+            if orig_idx in line_map:
+                new_map[len(new_lines)] = line_map[orig_idx]
+            new_lines.append(raw)
+        else:
+            stripped = raw.strip()
+            if not stripped:
+                continue
+            if orig_idx in line_map:
+                new_map[len(new_lines)] = line_map[orig_idx]
+            new_lines.append(stripped)
     return "\n".join(new_lines), new_map
 
 

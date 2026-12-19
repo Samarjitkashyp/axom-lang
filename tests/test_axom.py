@@ -2163,6 +2163,35 @@ class TestAxomLang(unittest.TestCase):
         sm = json.loads(WebTranspiler().transpile(p2, sourcemap=True).sourcemap_json)
         self.assertIn(";;", sm["mappings"])
 
+    def test_v34_template_whitespace_preserve_unmount_cleanup_sourcemap_col_and_js_codegen(self):
+        import json
+        from axom.frontend import build_sourcemap, minify_js
+
+        # 1. Multiline template literal preserves internal indentation/whitespace
+        js_tmpl = "const msg = `\n    Hello World\n      Welcome to AXOM\n`;\nconst a = 1;"
+        min_out = minify_js(js_tmpl)
+        self.assertIn("    Hello World", min_out)
+        self.assertIn("      Welcome to AXOM", min_out)
+
+        # 2. _axomUnmountWidgets cleanup lifecycle clears timers, camera streams, mouseup listeners
+        src = """
+        rasta "/" => Home
+        rasta "/cam" => Cam
+        panna Home { sheershak = "Home" vishay { likho("Home") } }
+        panna Cam { sheershak = "Cam" vishay { ulatiGinti("2026-12-31 23:59:59") } }
+        """
+        prog = Parser(Lexer(src).tokenize()).parse()
+        bundle = WebTranspiler().transpile(prog)
+        self.assertIn("function _axomUnmountWidgets(", bundle.js)
+        self.assertIn("_axomUnmountWidgets(el)", bundle.js)
+        self.assertIn("clearInterval(el._axomTimerId)", bundle.js)
+        self.assertIn("getTracks()", bundle.js)
+        self.assertIn("removeEventListener('mouseup'", bundle.js)
+
+        # 3. Column-aware Base64-VLQ sourcemap encoding
+        sm = json.loads(build_sourcemap("app.js", line_count=2, col_map={0: (1, 4), 1: (2, 8)}))
+        self.assertEqual(sm["mappings"], "AAAI;AACI")
+
 
 if __name__ == "__main__":
     unittest.main()
