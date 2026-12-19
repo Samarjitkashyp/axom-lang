@@ -726,6 +726,7 @@ class ComponentDecl:
     states: List[Tuple[str, Any]] = field(default_factory=list)
     styles: List[Tuple[str, Any]] = field(default_factory=list)
     on_mount: List[Any] = field(default_factory=list)
+    on_unmount: List[Any] = field(default_factory=list)
     body: List[Any] = field(default_factory=list)
     line: int = 0
 

@@ -632,6 +632,7 @@ class Parser:
         states: List[Tuple[str, Any]] = []
         styles: List[Tuple[str, Any]] = []
         on_mount: List[Any] = []
+        on_unmount: List[Any] = []
         body: List[Any] = []
         while not self._check("RBRACE") and not self._check("EOF"):
             if self._check("STATE"):
@@ -643,9 +644,12 @@ class Parser:
                 states.append((str(s_tok.value), init_expr))
             elif self._check("STYLE"):
                 styles.extend(self._parse_style_block())
-            elif self._check("ON_LOAD"):
+            elif self._check("ON_LOAD") or self._check("MOUNT"):
                 self._advance()
                 on_mount.extend(self._parse_block())
+            elif self._check("UNMOUNT"):
+                self._advance()
+                on_unmount.extend(self._parse_block())
             else:
                 body.append(self._parse_ui_element())
         self._expect("RBRACE", "Expected '}' to close component")
@@ -656,6 +660,7 @@ class Parser:
             states=states,
             styles=styles,
             on_mount=on_mount,
+            on_unmount=on_unmount,
             body=body,
             line=kw.line,
         )

@@ -2270,6 +2270,69 @@ class TestAxomLang(unittest.TestCase):
             self.assertEqual(cli_main(["build", str(proj), "--out", str(out_dir)]), 1)
             self.assertTrue((out_dir / "index.html").is_file())
 
+    def test_v37_phase1_central_runtime_lifecycle_component_mount_unmount_and_100x_stress(self):
+        import subprocess
+        from axom.frontend.runtime import RUNTIME_JS_HELPERS
+
+        code = """
+        rasta "/" => Home
+        rasta "/about" => About
+
+        hissa SensorPanel() {
+            stithi active = galat
+            mount {
+                active = sahi
+            }
+            bandHonePar {
+                active = galat
+            }
+            likho("Sensor: " + active)
+        }
+
+        panna Home {
+            sheershak = "Home"
+            vishay {
+                SensorPanel()
+                ulatiGinti("2099-01-01T00:00:00Z")
+            }
+        }
+
+        panna About {
+            sheershak = "About"
+            vishay {
+                likho("About Page")
+            }
+        }
+        """
+        program = Parser(Lexer(code).tokenize()).parse()
+        bundle = WebTranspiler().transpile(program)
+        self.assertIn("const _axomRuntime =", bundle.js)
+        self.assertIn("_axomRuntime.safeRun('mount:SensorPanel'", bundle.js)
+        self.assertIn('_axomRuntime.registerCleanup("axom-page-Home", () => _axomRuntime.safeRun(\'unmount:SensorPanel\'', bundle.js)
+        self.assertIn("_axomRuntime.cleanupScope(_scopeId);", bundle.js)
+        self.assertIn("_axomRuntime.setInterval(_scopeId, tick, 1000)", bundle.js)
+
+        runtime_src = "\n".join(RUNTIME_JS_HELPERS)
+        node_stress = (
+            "function _axomRender() {}\n"
+            + runtime_src
+            + "\nlet unmountCount = 0;\n"
+            + "for (let i = 0; i < 100; i++) {\n"
+            + "  _axomRuntime.setInterval('axom-page-Home', () => {}, 1000);\n"
+            + "  _axomRuntime.setTimeout('axom-page-Home', () => {}, 5000);\n"
+            + "  _axomRuntime.registerCleanup('axom-page-Home', () => { unmountCount++; });\n"
+            + "  _axomRuntime.cleanupScope('axom-page-Home');\n"
+            + "}\n"
+            + "const bad = _axomRuntime.safeRun('badWidget', () => { throw new Error('boom'); });\n"
+            + "if (bad !== undefined) throw new Error('Expected undefined on error boundary');\n"
+            + "if (unmountCount !== 100) throw new Error('Expected 100 unmounts, got ' + unmountCount);\n"
+            + "if (_axomRuntime.intervals.size !== 0 || _axomRuntime.timers.size !== 0) throw new Error('Timer/interval leak detected');\n"
+            + "if (Object.keys(_axomRuntime.scopes).length !== 0) throw new Error('Scope leak detected');\n"
+            + "console.log('PHASE1_RUNTIME_100X_OK');\n"
+        )
+        res = subprocess.run(["node", "-e", node_stress], capture_output=True, text=True, check=True)
+        self.assertIn("PHASE1_RUNTIME_100X_OK", res.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

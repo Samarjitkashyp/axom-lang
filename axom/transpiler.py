@@ -152,6 +152,7 @@ class WebTranspiler:
         self._star_bindings: List[Tuple[str, str]] = []
         self._draft_bindings: List[Tuple[str, str]] = []
         self._extra_js_events: List[str] = []
+        self._active_scope_id: str = "_global"
         self._named_styles: Dict[str, StyleDecl] = {}
         self._animations: Dict[str, AnimateDecl] = {}
         self._tokens: List[Tuple[str, Any]] = []
@@ -286,7 +287,9 @@ class WebTranspiler:
                 if p.styles:
                     self._css_rules.append(self._build_css_rule(f"#{sec_id}", p.styles))
                 before_clicks = len(self._click_handlers)
+                self._active_scope_id = sec_id
                 inner = "\n".join(self._render_ui_node(node, indent=4) for node in p.body)
+                self._active_scope_id = "_global"
                 disp = "block" if idx == 0 else "none"
                 if split_routes and idx > 0:
                     body_sections.append(f'  <section id="{sec_id}" class="axom-page" style="display:{disp};"></section>')
@@ -583,6 +586,8 @@ class WebTranspiler:
             "  });\n"
             "}, { threshold: 0.1 }) : null;\n"
             "function _axomMountWidgets(root = document) {\n"
+            "  const _scopeId = (root && root.id) ? root.id : '_global';\n"
+            "  return _axomRuntime.safeRun('mountWidgets', () => {\n"
             "  const _mkSig = (el) => { if (typeof AbortController === 'undefined') return undefined; el._axomAC = new AbortController(); return el._axomAC.signal; };\n"
             "  const _axomOn = (owner, target, ev, fn, sig) => { if (!target) return; if (sig) { target.addEventListener(ev, fn, { signal: sig }); } else { target.addEventListener(ev, fn); owner._axomFallbackListeners = owner._axomFallbackListeners || []; owner._axomFallbackListeners.push([target, ev, fn]); } };\n"
             "  root.querySelectorAll('.axom-tab-btn').forEach((btn) => {\n"
@@ -615,7 +620,7 @@ class WebTranspiler:
             "      const d = Math.floor(diff / 86400000), h = Math.floor((diff % 86400000) / 3600000), m = Math.floor((diff % 3600000) / 60000), s = Math.floor((diff % 60000) / 1000);\n"
             "      el.textContent = `${d}d ${String(h).padStart(2,'0')}h ${String(m).padStart(2,'0')}m ${String(s).padStart(2,'0')}s`;\n"
             "    };\n"
-            "    el._axomTimerId = setInterval(tick, 1000); tick();\n"
+            "    el._axomTimerId = _axomRuntime.setInterval(_scopeId, tick, 1000); tick();\n"
             "  });\n"
             "  root.querySelectorAll('.axom-sign-wrap').forEach((wrap) => {\n"
             "    if (wrap.dataset.axomWidgetBound) return; wrap.dataset.axomWidgetBound = '1';\n"
@@ -657,13 +662,18 @@ class WebTranspiler:
             "  });\n"
             "  if (_axomObs) root.querySelectorAll('[data-axom-reveal], .axom-counter').forEach((el) => _axomObs.observe(el));\n"
             "  else root.querySelectorAll('.axom-counter').forEach(_axomRunCounter);\n"
+            "  });\n"
             "}\n"
             "function _axomUnmountWidgets(root = document) {\n"
-            "  root.querySelectorAll('.axom-countdown').forEach((el) => { if (el._axomTimerId) { clearInterval(el._axomTimerId); el._axomTimerId = null; } });\n"
-            "  root.querySelectorAll('.axom-camera').forEach((cam) => { cam.dataset.axomActive = '0'; });\n"
-            "  root.querySelectorAll('.axom-camera video').forEach((vid) => { const st = vid.srcObject; if (st && st.getTracks) { st.getTracks().forEach((t) => t.stop()); vid.srcObject = null; } });\n"
-            "  if (_axomObs) root.querySelectorAll('[data-axom-reveal], .axom-counter').forEach((el) => _axomObs.unobserve(el));\n"
-            "  root.querySelectorAll('[data-axom-widget-bound]').forEach((el) => { if (el._axomAC) { el._axomAC.abort(); el._axomAC = null; } if (el._axomFallbackListeners) { el._axomFallbackListeners.forEach(([t, ev, fn]) => t.removeEventListener(ev, fn)); el._axomFallbackListeners = null; } delete el.dataset.axomWidgetBound; });\n"
+            "  const _scopeId = (root && root.id) ? root.id : '_global';\n"
+            "  _axomRuntime.safeRun('unmountWidgets', () => {\n"
+            "    _axomRuntime.cleanupScope(_scopeId);\n"
+            "    root.querySelectorAll('.axom-countdown').forEach((el) => { if (el._axomTimerId) { clearInterval(el._axomTimerId); el._axomTimerId = null; } });\n"
+            "    root.querySelectorAll('.axom-camera').forEach((cam) => { cam.dataset.axomActive = '0'; });\n"
+            "    root.querySelectorAll('.axom-camera video').forEach((vid) => { const st = vid.srcObject; if (st && st.getTracks) { st.getTracks().forEach((t) => t.stop()); vid.srcObject = null; } });\n"
+            "    if (_axomObs) root.querySelectorAll('[data-axom-reveal], .axom-counter').forEach((el) => _axomObs.unobserve(el));\n"
+            "    root.querySelectorAll('[data-axom-widget-bound]').forEach((el) => { if (el._axomAC) { el._axomAC.abort(); el._axomAC = null; } if (el._axomFallbackListeners) { el._axomFallbackListeners.forEach(([t, ev, fn]) => t.removeEventListener(ev, fn)); el._axomFallbackListeners = null; } delete el.dataset.axomWidgetBound; });\n"
+            "  });\n"
             "}\n"
             "_axomMountWidgets(document);"
         )
@@ -892,9 +902,11 @@ class WebTranspiler:
                     self._extra_js_events.insert(0, f"let {scoped_name} = {self._emit_js_expr(init_sub)};")
                     env_map[s_name] = Identifier(name=scoped_name, line=comp.line)
             if getattr(comp, "on_mount", None):
-                for m_stmt in comp.on_mount:
-                    sub_stmt = self._substitute_stmt(m_stmt, env_map)
-                    self._extra_js_events.append(self._emit_js_stmt(sub_stmt, indent=0))
+                mount_js = "\n".join(self._emit_js_stmt(self._substitute_stmt(m_stmt, env_map), indent=2) for m_stmt in comp.on_mount)
+                self._extra_js_events.append(f"_axomRuntime.safeRun('mount:{comp.name}', () => {{\n{mount_js}\n}});")
+            if getattr(comp, "on_unmount", None):
+                unmount_js = "\n".join(self._emit_js_stmt(self._substitute_stmt(u_stmt, env_map), indent=2) for u_stmt in comp.on_unmount)
+                self._extra_js_events.append(f"_axomRuntime.registerCleanup({json.dumps(self._active_scope_id)}, () => _axomRuntime.safeRun('unmount:{comp.name}', () => {{\n{unmount_js}\n}}));")
             expanded = [self._substitute_ui(child, env_map, slot_children=node.children) for child in comp.body]
             rendered = "\n".join(self._render_ui_node(c, indent, in_form=in_form) for c in expanded)
             if getattr(comp, "styles", None):

@@ -12,7 +12,55 @@ RUNTIME_JS_HELPERS = [
     "function _axomShare(title, text, url) { const data = { title: String(title || document.title), text: String(text || ''), url: String(url || location.href) }; if (navigator.share) { navigator.share(data).catch(() => {}); } else if (navigator.clipboard) { navigator.clipboard.writeText(data.url); _axomToast('Link copy ho gaya!', 'safalta'); } }",
     "function _axomPrint() { window.print(); }",
     "const _axomGlobalCleanups = [];",
-    "function _axomCleanupGlobal() { while (_axomGlobalCleanups.length) { try { _axomGlobalCleanups.pop()(); } catch (_) {} } }",
+    (
+        "const _axomRuntime = {\n"
+        "  scopes: Object.create(null),\n"
+        "  timers: new Set(),\n"
+        "  intervals: new Set(),\n"
+        "  sockets: new Set(),\n"
+        "  registerCleanup(scope, fn) {\n"
+        "    if (typeof fn !== 'function') return;\n"
+        "    const key = String(scope || '_global');\n"
+        "    if (!this.scopes[key]) this.scopes[key] = [];\n"
+        "    this.scopes[key].push(fn);\n"
+        "  },\n"
+        "  cleanupScope(scope) {\n"
+        "    const key = String(scope || '_global');\n"
+        "    const fns = this.scopes[key];\n"
+        "    if (!fns || !fns.length) return;\n"
+        "    delete this.scopes[key];\n"
+        "    while (fns.length) { try { fns.pop()(); } catch (err) { console.error('[AXOM cleanup]', err); } }\n"
+        "  },\n"
+        "  setTimeout(scope, fn, ms) {\n"
+        "    const id = setTimeout(() => { this.timers.delete(id); this.safeRun('timer', fn); }, ms);\n"
+        "    this.timers.add(id);\n"
+        "    this.registerCleanup(scope, () => { clearTimeout(id); this.timers.delete(id); });\n"
+        "    return id;\n"
+        "  },\n"
+        "  setInterval(scope, fn, ms) {\n"
+        "    const id = setInterval(() => { this.safeRun('interval', fn); }, ms);\n"
+        "    this.intervals.add(id);\n"
+        "    this.registerCleanup(scope, () => { clearInterval(id); this.intervals.delete(id); });\n"
+        "    return id;\n"
+        "  },\n"
+        "  safeRun(label, fn) {\n"
+        "    try { return fn(); } catch (err) {\n"
+        "      const msg = (err && err.message) ? err.message : String(err);\n"
+        "      console.error('[AXOM Runtime Error][' + label + ']', err);\n"
+        "      try { _axomToast('Error (' + label + '): ' + msg, 'khatra'); } catch (_) {}\n"
+        "      return undefined;\n"
+        "    }\n"
+        "  },\n"
+        "  cleanupAll() {\n"
+        "    Object.keys(this.scopes).forEach((k) => this.cleanupScope(k));\n"
+        "    this.timers.forEach((id) => clearTimeout(id)); this.timers.clear();\n"
+        "    this.intervals.forEach((id) => clearInterval(id)); this.intervals.clear();\n"
+        "    this.sockets.forEach((ws) => { try { ws.close(); } catch (_) {} }); this.sockets.clear();\n"
+        "    while (_axomGlobalCleanups.length) { try { _axomGlobalCleanups.pop()(); } catch (_) {} }\n"
+        "  }\n"
+        "};"
+    ),
+    "function _axomCleanupGlobal() { _axomRuntime.cleanupAll(); }",
     "function _axomNetWatch() { let b = document.getElementById('_axom-offline-banner'); if (!b) { b = document.createElement('div'); b.id = '_axom-offline-banner'; b.textContent = 'Internet connection nahi hai'; document.body.appendChild(b); } const upd = () => { b.style.display = navigator.onLine ? 'none' : 'block'; }; window.addEventListener('online', upd); window.addEventListener('offline', upd); _axomGlobalCleanups.push(() => { window.removeEventListener('online', upd); window.removeEventListener('offline', upd); }); upd(); }",
     (
         "function _axomQrSvg(text, size) {\n"
@@ -61,5 +109,5 @@ RUNTIME_JS_HELPERS = [
     "function _axomScrollProgress() { let p = document.getElementById('_axom-read-progress'); if (!p) { p = document.createElement('div'); p.id = '_axom-read-progress'; document.body.appendChild(p); const upd = () => { const h = document.documentElement.scrollHeight - window.innerHeight; p.style.width = (h > 0 ? Math.min(100, (window.scrollY / h) * 100) : 0) + '%'; }; window.addEventListener('scroll', upd); _axomGlobalCleanups.push(() => window.removeEventListener('scroll', upd)); upd(); } }",
     "function _axomMatchShortcut(e, combo) { const parts = String(combo).toLowerCase().split('+').map((s) => s.trim()); const key = parts[parts.length - 1]; const needCtrl = parts.includes('ctrl'); const needAlt = parts.includes('alt'); const needShift = parts.includes('shift'); return e.ctrlKey === needCtrl && e.altKey === needAlt && e.shiftKey === needShift && e.key.toLowerCase() === key; }",
     "function _axomGeo(setter) { if (typeof navigator !== 'undefined' && navigator.geolocation) { navigator.geolocation.getCurrentPosition((p) => { setter(p.coords.latitude, p.coords.longitude); _axomRender(); }, () => { _axomToast('Location permission nahi mili', 'chetavni'); }); } }",
-    "function _axomWs(url, onMsg) { try { const ws = new WebSocket(String(url)); ws.onmessage = (e) => { onMsg(e.data); _axomRender(); }; return ws; } catch (_) { return null; } }",
+    "function _axomWs(url, onMsg, scope) { try { const ws = new WebSocket(String(url)); _axomRuntime.sockets.add(ws); ws.onmessage = (e) => { _axomRuntime.safeRun('websocket', () => onMsg(e.data)); _axomRender(); }; ws.onclose = () => { _axomRuntime.sockets.delete(ws); }; _axomRuntime.registerCleanup(scope || '_global', () => { _axomRuntime.sockets.delete(ws); try { ws.close(); } catch (_) {} }); return ws; } catch (err) { _axomRuntime.safeRun('websocket', () => { throw err; }); return null; } }",
 ]
