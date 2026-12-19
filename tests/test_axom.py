@@ -2627,6 +2627,69 @@ class TestAxomLang(unittest.TestCase):
         with self.assertRaises(TranspileError):
             WebTranspiler().transpile(srv_prog)
 
+    def test_v45_phase7_formatter_repl_and_lsp_diagnostics_completion_hover(self):
+        import tempfile
+        from pathlib import Path
+        from axom.cli import main as cli_main
+        from axom.lsp import AxomLanguageServer
+        from axom.tooling import format_axom, run_repl
+
+        # 1. Formatter normalizes indentation and preserves strings/comments
+        raw = "kaam f(x){\n  pakdo msg=\"hello { world }\"\n// c\nbhejo x\n}\n"
+        expected = 'kaam f(x){\n    pakdo msg="hello { world }"\n    // c\n    bhejo x\n}\n'
+        self.assertEqual(format_axom(raw), expected)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ax_f = Path(tmpdir) / "app.ax"
+            ax_f.write_text(raw, encoding="utf-8")
+            self.assertEqual(cli_main(["format", str(ax_f), "--check"]), 1)
+            self.assertEqual(cli_main(["format", str(ax_f)]), 0)
+            self.assertEqual(cli_main(["format", str(ax_f), "--check"]), 0)
+
+        # 2. REPL persists state across inputs
+        inputs = iter(["pakdo x = 21", "dikhao(x * 2)", "niklo"])
+        repl_out = []
+        rc = run_repl(input_fn=lambda _: next(inputs), output_fn=repl_out.append)
+        self.assertEqual(rc, 0)
+        self.assertIn("42", repl_out)
+
+        # 3. LSP server diagnostics, completion, hover, documentSymbol
+        lsp = AxomLanguageServer()
+        init_res = lsp.handle_message({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+        self.assertTrue(init_res[0]["result"]["capabilities"]["hoverProvider"])
+
+        uri = "file:///demo.ax"
+        bad_src = 'pakdo age: number = "oops"\nkaam greet(n) {\n  bhejo n\n}\n'
+        open_msgs = lsp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "method": "textDocument/didOpen",
+                "params": {"textDocument": {"uri": uri, "text": bad_src}},
+            }
+        )
+        diags = open_msgs[0]["params"]["diagnostics"]
+        self.assertTrue(any("expected 'number', got 'text'" in d["message"] for d in diags))
+
+        comp = lsp.handle_message({"jsonrpc": "2.0", "id": 2, "method": "textDocument/completion", "params": {"textDocument": {"uri": uri}}})
+        labels = [c["label"] for c in comp[0]["result"]]
+        self.assertIn("greet", labels)
+        self.assertIn("pakdo", labels)
+
+        hov = lsp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "textDocument/hover",
+                "params": {"textDocument": {"uri": uri}, "position": {"line": 1, "character": 6}},
+            }
+        )
+        self.assertIn("kaam greet(n)", hov[0]["result"]["contents"]["value"])
+
+        syms = lsp.handle_message({"jsonrpc": "2.0", "id": 4, "method": "textDocument/documentSymbol", "params": {"textDocument": {"uri": uri}}})
+        sym_names = [s["name"] for s in syms[0]["result"]]
+        self.assertIn("greet", sym_names)
+        self.assertIn("age", sym_names)
+
 
 if __name__ == "__main__":
     unittest.main()

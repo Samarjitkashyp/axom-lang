@@ -371,6 +371,13 @@ def main(argv=None) -> int:
     pkg_p.add_argument("pkg", nargs="?", default=None, help="Package name or local path")
     pkg_p.add_argument("--dir", default=".", help="Project directory (default: .)")
 
+    fmt_p = subparsers.add_parser("format", aliases=["sajaao"], help="Format .ax files or directories")
+    fmt_p.add_argument("target", nargs="?", default=".", help="Path to .ax file or directory (default: .)")
+    fmt_p.add_argument("--check", action="store_true", help="Check formatting without modifying files")
+
+    subparsers.add_parser("repl", help="Start interactive AXOM LANG REPL")
+    subparsers.add_parser("lsp", help="Start AXOM Language Server (stdio JSON-RPC)")
+
     args = parser.parse_args(argv)
 
     try:
@@ -424,6 +431,33 @@ def main(argv=None) -> int:
                 for it in items:
                     print(f"  - {it['name']} ({it['spec']}) [{it['integrity']}]")
                 return 0
+        if args.command in ("format", "sajaao"):
+            from axom.tooling import format_axom
+            target = Path(args.target)
+            files = [target] if target.is_file() else sorted(target.rglob("*.ax"))
+            if not files:
+                raise FileNotFoundError(f"No .ax files found at: {target}")
+            changed = 0
+            for fp in files:
+                orig = fp.read_text(encoding="utf-8")
+                formatted = format_axom(orig)
+                if formatted != orig:
+                    changed += 1
+                    if not args.check:
+                        fp.write_text(formatted, encoding="utf-8")
+                        print(f"Formatted -> {fp}")
+                    else:
+                        print(f"Needs formatting -> {fp}")
+            if args.check and changed:
+                return 1
+            print(f"AXOM format complete: {len(files)} file(s) checked, {changed} updated.")
+            return 0
+        if args.command == "repl":
+            from axom.tooling import run_repl
+            return run_repl()
+        if args.command == "lsp":
+            from axom.lsp import serve_stdio
+            return serve_stdio()
         parser.print_help()
         return 0
     except (FileNotFoundError, ValueError, LexerError, ParseError, AxomRuntimeError, TranspileError) as err:
