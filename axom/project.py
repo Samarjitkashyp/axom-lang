@@ -26,31 +26,42 @@ def _load_file_recursive(
     visited: Set[Path],
     watched_files: List[Path],
     root_dir: Path | None = None,
+    stack: Set[Path] | None = None,
 ) -> List[Any]:
     """Parse a file and recursively inline any `lao` file imports."""
     resolved = file_path.resolve()
+    active_stack = stack if stack is not None else set()
+    if resolved in active_stack:
+        print(f"[AXOM] Warning: Circular lao import skipped -> {resolved.name}")
+        return []
     if resolved in visited:
         return []
     visited.add(resolved)
+    active_stack.add(resolved)
     watched_files.append(resolved)
 
-    program = parse_file(resolved)
-    statements: List[Any] = []
-    for stmt in program.statements:
-        if isinstance(stmt, LaoStmt):
-            import_path = (resolved.parent / stmt.path).resolve()
-            if root_dir is not None and not import_path.is_relative_to(root_dir):
-                raise ValueError(f"Import path '{stmt.path}' escapes project root '{root_dir}'.")
-            if not import_path.exists():
-                raise FileNotFoundError(
-                    f"Imported file not found: {stmt.path} (resolved to {import_path})"
+    try:
+        program = parse_file(resolved)
+        statements: List[Any] = []
+        for stmt in program.statements:
+            if isinstance(stmt, LaoStmt):
+                import_path = (resolved.parent / stmt.path).resolve()
+                if root_dir is not None and not import_path.is_relative_to(root_dir):
+                    raise ValueError(f"Import path '{stmt.path}' escapes project root '{root_dir}'.")
+                if not import_path.exists():
+                    raise FileNotFoundError(
+                        f"Imported file not found: {stmt.path} (resolved to {import_path})"
+                    )
+                statements.extend(
+                    _load_file_recursive(
+                        import_path, visited, watched_files, root_dir=root_dir, stack=active_stack
+                    )
                 )
-            statements.extend(
-                _load_file_recursive(import_path, visited, watched_files, root_dir=root_dir)
-            )
-        else:
-            statements.append(stmt)
-    return statements
+            else:
+                statements.append(stmt)
+        return statements
+    finally:
+        active_stack.discard(resolved)
 
 
 def _load_project(project_dir: Path) -> Tuple[Program, List[Path]]:

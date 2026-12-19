@@ -19,6 +19,7 @@ from axom.frontend import (
     minify_html,
     minify_js,
     minify_js_with_map,
+    minify_js_with_maps,
     purge_unused_css,
     to_css_prop as _to_css_prop,
 )
@@ -583,37 +584,38 @@ class WebTranspiler:
             "}, { threshold: 0.1 }) : null;\n"
             "function _axomMountWidgets(root = document) {\n"
             "  const _mkSig = (el) => { if (typeof AbortController === 'undefined') return undefined; el._axomAC = new AbortController(); return el._axomAC.signal; };\n"
+            "  const _axomOn = (owner, target, ev, fn, sig) => { if (!target) return; if (sig) { target.addEventListener(ev, fn, { signal: sig }); } else { target.addEventListener(ev, fn); owner._axomFallbackListeners = owner._axomFallbackListeners || []; owner._axomFallbackListeners.push([target, ev, fn]); } };\n"
             "  root.querySelectorAll('.axom-tab-btn').forEach((btn) => {\n"
             "    if (btn.dataset.axomWidgetBound) return; btn.dataset.axomWidgetBound = '1';\n"
-            "    btn.addEventListener('click', () => {\n"
+            "    _axomOn(btn, btn, 'click', () => {\n"
             "      const box = btn.closest('.axom-tabs'); if (!box) return;\n"
             "      const idx = btn.getAttribute('data-tab-idx');\n"
             "      box.querySelectorAll('.axom-tab-btn').forEach((b) => b.classList.toggle('active', b === btn));\n"
             "      box.querySelectorAll('.axom-tab-panel').forEach((p) => p.classList.toggle('active', p.getAttribute('data-tab-idx') === idx));\n"
-            "    }, { signal: _mkSig(btn) });\n"
+            "    }, _mkSig(btn));\n"
             "  });\n"
             "  root.querySelectorAll('.axom-menu-btn').forEach((btn) => {\n"
             "    if (btn.dataset.axomWidgetBound) return; btn.dataset.axomWidgetBound = '1';\n"
-            "    btn.addEventListener('click', () => { const list = btn.parentElement?.querySelector('.axom-menu-list'); if (list) list.classList.toggle('open'); }, { signal: _mkSig(btn) });\n"
+            "    _axomOn(btn, btn, 'click', () => { const list = btn.parentElement?.querySelector('.axom-menu-list'); if (list) list.classList.toggle('open'); }, _mkSig(btn));\n"
             "  });\n"
             "  root.querySelectorAll('.axom-copy-btn').forEach((btn) => {\n"
             "    if (btn.dataset.axomWidgetBound) return; btn.dataset.axomWidgetBound = '1';\n"
-            "    btn.addEventListener('click', () => { const codeEl = btn.parentElement?.querySelector('code'); if (codeEl) { navigator.clipboard?.writeText(codeEl.textContent || ''); btn.textContent = 'Copied!'; setTimeout(() => { btn.textContent = 'Copy'; }, 1500); } }, { signal: _mkSig(btn) });\n"
+            "    _axomOn(btn, btn, 'click', () => { const codeEl = btn.parentElement?.querySelector('code'); if (codeEl) { navigator.clipboard?.writeText(codeEl.textContent || ''); btn.textContent = 'Copied!'; setTimeout(() => { btn.textContent = 'Copy'; }, 1500); } }, _mkSig(btn));\n"
             "  });\n"
             "  root.querySelectorAll('.axom-eye-btn').forEach((btn) => {\n"
             "    if (btn.dataset.axomWidgetBound) return; btn.dataset.axomWidgetBound = '1';\n"
-            "    btn.addEventListener('click', () => { const inp = btn.parentElement?.querySelector('input'); if (inp) inp.type = inp.type === 'password' ? 'text' : 'password'; }, { signal: _mkSig(btn) });\n"
+            "    _axomOn(btn, btn, 'click', () => { const inp = btn.parentElement?.querySelector('input'); if (inp) inp.type = inp.type === 'password' ? 'text' : 'password'; }, _mkSig(btn));\n"
             "  });\n"
             "  root.querySelectorAll('.axom-countdown').forEach((el) => {\n"
             "    if (el.dataset.axomWidgetBound) return; el.dataset.axomWidgetBound = '1';\n"
             "    const targetMs = new Date(el.dataset.until || '').getTime();\n"
             "    const tick = () => {\n"
             "      const diff = targetMs - Date.now();\n"
-            "      if (!Number.isFinite(targetMs) || diff <= 0) { el.textContent = 'Samay Samapt!'; return; }\n"
+            "      if (!Number.isFinite(targetMs) || diff <= 0) { el.textContent = 'Samay Samapt!'; if (el._axomTimerId) { clearInterval(el._axomTimerId); el._axomTimerId = null; } return; }\n"
             "      const d = Math.floor(diff / 86400000), h = Math.floor((diff % 86400000) / 3600000), m = Math.floor((diff % 3600000) / 60000), s = Math.floor((diff % 60000) / 1000);\n"
             "      el.textContent = `${d}d ${String(h).padStart(2,'0')}h ${String(m).padStart(2,'0')}m ${String(s).padStart(2,'0')}s`;\n"
             "    };\n"
-            "    tick(); el._axomTimerId = setInterval(tick, 1000);\n"
+            "    el._axomTimerId = setInterval(tick, 1000); tick();\n"
             "  });\n"
             "  root.querySelectorAll('.axom-sign-wrap').forEach((wrap) => {\n"
             "    if (wrap.dataset.axomWidgetBound) return; wrap.dataset.axomWidgetBound = '1';\n"
@@ -661,7 +663,7 @@ class WebTranspiler:
             "  root.querySelectorAll('.axom-camera').forEach((cam) => { cam.dataset.axomActive = '0'; });\n"
             "  root.querySelectorAll('.axom-camera video').forEach((vid) => { const st = vid.srcObject; if (st && st.getTracks) { st.getTracks().forEach((t) => t.stop()); vid.srcObject = null; } });\n"
             "  if (_axomObs) root.querySelectorAll('[data-axom-reveal], .axom-counter').forEach((el) => _axomObs.unobserve(el));\n"
-            "  root.querySelectorAll('[data-axom-widget-bound]').forEach((el) => { if (el._axomAC) { el._axomAC.abort(); el._axomAC = null; } delete el.dataset.axomWidgetBound; });\n"
+            "  root.querySelectorAll('[data-axom-widget-bound]').forEach((el) => { if (el._axomAC) { el._axomAC.abort(); el._axomAC = null; } if (el._axomFallbackListeners) { el._axomFallbackListeners.forEach(([t, ev, fn]) => t.removeEventListener(ev, fn)); el._axomFallbackListeners = null; } delete el.dataset.axomWidgetBound; });\n"
             "}\n"
             "_axomMountWidgets(document);"
         )
@@ -787,7 +789,7 @@ class WebTranspiler:
         if minify:
             css_output = purge_unused_css(css_output, body_html, js_output)
             css_output = minify_css(css_output)
-            js_output, js_line_map = minify_js_with_map(js_output, js_line_map)
+            js_output, js_line_map, js_col_map = minify_js_with_maps(js_output, js_line_map, js_col_map)
 
         css_filename = f"style.{content_hash(css_output)}.css" if (hash_assets and not single_file) else "style.css"
         js_filename = f"app.{content_hash(js_output)}.js" if (hash_assets and not single_file) else "app.js"
@@ -797,7 +799,7 @@ class WebTranspiler:
                 js_filename,
                 line_count=len(js_output.splitlines()),
                 line_map=js_line_map,
-                col_map=None if minify else js_col_map,
+                col_map=js_col_map,
             )
             js_output = js_output.rstrip() + f"\n//# sourceMappingURL={js_filename}.map\n"
 

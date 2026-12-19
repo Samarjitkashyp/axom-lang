@@ -312,27 +312,43 @@ def minify_js_with_map(
     js_text: str, line_map: Dict[int, int]
 ) -> Tuple[str, Dict[int, int]]:
     """Minify JS preserving multiline template literal whitespace and accurate source-map lines."""
+    out, new_map, _ = minify_js_with_maps(js_text, line_map, {})
+    return out, new_map
+
+
+def minify_js_with_maps(
+    js_text: str,
+    line_map: Dict[int, int],
+    col_map: Dict[int, Tuple[int, int]],
+) -> Tuple[str, Dict[int, int], Dict[int, Tuple[int, int]]]:
+    """Minify JS preserving multiline template literals, line_map, and col_map."""
     cleaned_full = _strip_comments_safe(js_text, strip_line_comments=True, regex_aware=True)
     new_lines: List[str] = []
     new_map: Dict[int, int] = {}
+    new_col_map: Dict[int, Tuple[int, int]] = {}
     in_template = False
     quote: Optional[str] = None
     for orig_idx, raw in enumerate(cleaned_full.splitlines()):
         was_in_template = in_template
         in_template, quote = _toggle_template_state(raw, in_template, quote)
         if was_in_template:
-            # Preserve exact whitespace/indentation inside multiline template literals
+            out_idx = len(new_lines)
             if orig_idx in line_map:
-                new_map[len(new_lines)] = line_map[orig_idx]
+                new_map[out_idx] = line_map[orig_idx]
+            if orig_idx in col_map:
+                new_col_map[out_idx] = col_map[orig_idx]
             new_lines.append(raw)
         else:
             stripped = raw.strip()
             if not stripped:
                 continue
+            out_idx = len(new_lines)
             if orig_idx in line_map:
-                new_map[len(new_lines)] = line_map[orig_idx]
+                new_map[out_idx] = line_map[orig_idx]
+            if orig_idx in col_map:
+                new_col_map[out_idx] = col_map[orig_idx]
             new_lines.append(stripped)
-    return "\n".join(new_lines), new_map
+    return "\n".join(new_lines), new_map, new_col_map
 
 
 def minify_html(html_text: str) -> str:

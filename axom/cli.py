@@ -56,26 +56,29 @@ def _build_target(
         sourcemap=sourcemap,
         split_routes=split_routes,
     )
-    out_dir.mkdir(parents=True, exist_ok=True)
-    for pattern in ("style.*.css", "app.*.js", "app.*.js.map", "chunk-*.js"):
-        for old_f in out_dir.glob(pattern):
-            try:
-                old_f.unlink()
-            except OSError:
-                pass
-    (out_dir / "index.html").write_text(bundle.html, encoding="utf-8")
+    out_dir.parent.mkdir(parents=True, exist_ok=True)
+    stage_dir = out_dir.parent / f".{out_dir.name}.__axom_stage"
+    if stage_dir.exists():
+        import shutil
+        shutil.rmtree(stage_dir, ignore_errors=True)
+    stage_dir.mkdir(parents=True, exist_ok=True)
+    (stage_dir / "index.html").write_text(bundle.html, encoding="utf-8")
     if not single_file:
-        (out_dir / bundle.css_filename).write_text(bundle.css, encoding="utf-8")
-        (out_dir / bundle.js_filename).write_text(bundle.js, encoding="utf-8")
+        (stage_dir / bundle.css_filename).write_text(bundle.css, encoding="utf-8")
+        (stage_dir / bundle.js_filename).write_text(bundle.js, encoding="utf-8")
         if bundle.sourcemap_json:
-            (out_dir / f"{bundle.js_filename}.map").write_text(bundle.sourcemap_json, encoding="utf-8")
+            (stage_dir / f"{bundle.js_filename}.map").write_text(bundle.sourcemap_json, encoding="utf-8")
         for chunk_name, chunk_js in bundle.chunks.items():
-            (out_dir / chunk_name).write_text(chunk_js, encoding="utf-8")
+            (stage_dir / chunk_name).write_text(chunk_js, encoding="utf-8")
         if bundle.sitemap_xml:
-            (out_dir / "sitemap.xml").write_text(bundle.sitemap_xml, encoding="utf-8")
+            (stage_dir / "sitemap.xml").write_text(bundle.sitemap_xml, encoding="utf-8")
         if bundle.robots_txt:
-            (out_dir / "robots.txt").write_text(bundle.robots_txt, encoding="utf-8")
-    copied_assets = _copy_static_assets(target_path, out_dir)
+            (stage_dir / "robots.txt").write_text(bundle.robots_txt, encoding="utf-8")
+    copied_assets = _copy_static_assets(target_path, stage_dir)
+    if out_dir.exists():
+        import shutil
+        shutil.rmtree(out_dir)
+    stage_dir.rename(out_dir)
     if not dev_mode:
         print(f"AXOM build successful -> {out_dir}")
         print(f"  - {out_dir / 'index.html'}")
@@ -373,7 +376,7 @@ def main(argv=None) -> int:
             return cmd_check(Path(args.target))
         parser.print_help()
         return 0
-    except (FileNotFoundError, LexerError, ParseError, AxomRuntimeError, TranspileError) as err:
+    except (FileNotFoundError, ValueError, LexerError, ParseError, AxomRuntimeError, TranspileError) as err:
         t_path = Path(getattr(args, "target", "")) if getattr(args, "target", None) else None
         print(_format_rich_error(err, t_path), file=sys.stderr)
         return 1

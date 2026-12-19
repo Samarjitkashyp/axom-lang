@@ -2221,6 +2221,55 @@ class TestAxomLang(unittest.TestCase):
         res = subprocess.run(["node", "-e", node_script], capture_output=True, text=True, check=True)
         self.assertIn("QR_OK", res.stdout)
 
+    def test_v36_phase0_countdown_clear_fallback_global_cleanup_atomic_build_cli_valueerror_qr_limit_and_minify_colmap(self):
+        import json
+        import subprocess
+        from axom.cli import main as cli_main
+        from axom.frontend.runtime import RUNTIME_JS_HELPERS
+
+        # 1. Countdown clearInterval on expiry, _axomOn fallback, _axomCleanupGlobal, and minified col_map
+        src = """
+        pakdo x = 10
+        panna Home {
+            sheershak = "V36"
+            vishay {
+                ulatiGinti("2020-01-01 00:00:00")
+            }
+        }
+        """
+        bundle = WebTranspiler().transpile(Parser(Lexer(src).tokenize()).parse(), minify=True, sourcemap=True)
+        self.assertIn("_axomOn(", bundle.js)
+        self.assertIn("_axomFallbackListeners", bundle.js)
+        self.assertIn("_axomCleanupGlobal()", bundle.js)
+        self.assertIn("clearInterval(el._axomTimerId)", bundle.js)
+        sm = json.loads(bundle.sourcemap_json)
+        self.assertTrue(any(seg for seg in sm["mappings"].split(";") if seg))
+
+        # 2. QR > 53 bytes throws explicit error in Node.js (no silent truncation)
+        qr_fn = next(h for h in RUNTIME_JS_HELPERS if "function _axomQrSvg" in h)
+        node_qr_err = (
+            qr_fn
+            + "\nlet threw = false;"
+            + "\ntry { _axomQrSvg('A'.repeat(60), '160px'); } catch (e) { threw = e.message.includes('53 bytes'); }"
+            + "\nif (!threw) throw new Error('Expected QR > 53 bytes to throw');"
+            + "\nconsole.log('QR_LIMIT_OK');"
+        )
+        res = subprocess.run(["node", "-e", node_qr_err], capture_output=True, text=True, check=True)
+        self.assertIn("QR_LIMIT_OK", res.stdout)
+
+        # 3. Atomic build preserves existing dist/ on failure & CLI catches ValueError cleanly
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            proj = root / "app"
+            create_project(proj, "app")
+            out_dir = root / "dist"
+            self.assertEqual(cli_main(["build", str(proj), "--out", str(out_dir)]), 0)
+            self.assertTrue((out_dir / "index.html").is_file())
+            # Introduce a root-escaping import -> CLI catches ValueError cleanly (exit code 1) & dist stays intact!
+            (proj / "dimag" / "app.ax").write_text('lao "../../outside.ax"\n', encoding="utf-8")
+            self.assertEqual(cli_main(["build", str(proj), "--out", str(out_dir)]), 1)
+            self.assertTrue((out_dir / "index.html").is_file())
+
 
 if __name__ == "__main__":
     unittest.main()
