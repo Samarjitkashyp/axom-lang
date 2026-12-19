@@ -722,8 +722,10 @@ class SlotNode:
 class ComponentDecl:
     name: str
     params: List[str] = field(default_factory=list)
+    param_defaults: Dict[str, Any] = field(default_factory=dict)
     states: List[Tuple[str, Any]] = field(default_factory=list)
     styles: List[Tuple[str, Any]] = field(default_factory=list)
+    on_mount: List[Any] = field(default_factory=list)
     body: List[Any] = field(default_factory=list)
     line: int = 0
 
@@ -740,6 +742,13 @@ class ComponentCallNode:
 class RouteDecl:
     path: str
     page_name: str
+    guard: Optional[Any] = None
+    line: int = 0
+
+
+@dataclass
+class JsImportDecl:
+    path: str
     line: int = 0
 
 

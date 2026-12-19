@@ -1840,6 +1840,65 @@ class TestAxomLang(unittest.TestCase):
         self.assertTrue(any("alt" in w for w in warnings))
         self.assertTrue(any("khojPehchaan" in w for w in warnings))
 
+    def test_frontend_phase_f5_default_props_lifecycle_route_guard_hash_purge_geo_ws(self):
+        code = """
+        jsLao "./custom_analytics.js"
+        pakdo isLoggedIn = galat
+        pakdo lat = 0
+        pakdo lon = 0
+        pakdo wsMsg = ""
+
+        rasta "/" => Home
+        rasta "/admin" => Admin raksha isLoggedIn
+
+        hissa GreetCard(headingText = "Default Title") {
+            stithi hits = 0
+            khulnePar {
+                hits = hits + 1
+            }
+            badaLikho(headingText, 2)
+            likho("Hits: " + hits)
+        }
+
+        panna Home {
+            sheershak = "Home"
+            vishay {
+                GreetCard()
+                dabao("Geo & WS") {
+                    dabanePar {
+                        jagahBatao(lat, lon)
+                        taarJodo("wss://echo.websocket.events", wsMsg)
+                    }
+                }
+            }
+        }
+
+        panna Admin {
+            sheershak = "Admin"
+            vishay {
+                badaLikho("Secret Admin")
+            }
+        }
+        """
+        program = Parser(Lexer(code).tokenize()).parse()
+        bundle = WebTranspiler().transpile(program, minify=True, hash_assets=True)
+
+        # Default props + component onMount lifecycle
+        self.assertIn("Default Title", bundle.html)
+        self.assertIn("_c1_hits = (_c1_hits + 1)", bundle.js)
+        # Route guard + external JS import
+        self.assertIn("_axomGuards", bundle.js)
+        self.assertIn("./custom_analytics.js", bundle.html)
+        # Asset hashing + unused CSS purge
+        self.assertRegex(bundle.css_filename, r"^style\.[0-9a-f]{8}\.css$")
+        self.assertRegex(bundle.js_filename, r"^app\.[0-9a-f]{8}\.js$")
+        self.assertIn(bundle.css_filename, bundle.html)
+        self.assertIn(bundle.js_filename, bundle.html)
+        self.assertNotIn(".axom-dropzone", bundle.css)
+        # Geolocation + WebSocket
+        self.assertIn("_axomGeo(", bundle.js)
+        self.assertIn("_axomWs(", bundle.js)
+
 
 if __name__ == "__main__":
     unittest.main()

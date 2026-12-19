@@ -40,16 +40,17 @@ def _build_target(
     dev_mode: bool = False,
     single_file: bool = False,
     minify: bool = False,
+    hash_assets: bool = False,
 ) -> List[Path]:
     program, watched_files = load_program(target_path)
     bundle = WebTranspiler().transpile(
-        program, dev_mode=dev_mode, single_file=single_file, minify=minify
+        program, dev_mode=dev_mode, single_file=single_file, minify=minify, hash_assets=hash_assets
     )
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "index.html").write_text(bundle.html, encoding="utf-8")
     if not single_file:
-        (out_dir / "style.css").write_text(bundle.css, encoding="utf-8")
-        (out_dir / "app.js").write_text(bundle.js, encoding="utf-8")
+        (out_dir / bundle.css_filename).write_text(bundle.css, encoding="utf-8")
+        (out_dir / bundle.js_filename).write_text(bundle.js, encoding="utf-8")
         if bundle.sitemap_xml:
             (out_dir / "sitemap.xml").write_text(bundle.sitemap_xml, encoding="utf-8")
         if bundle.robots_txt:
@@ -59,8 +60,8 @@ def _build_target(
         print(f"AXOM build successful -> {out_dir}")
         print(f"  - {out_dir / 'index.html'}")
         if not single_file:
-            print(f"  - {out_dir / 'style.css'}")
-            print(f"  - {out_dir / 'app.js'}")
+            print(f"  - {out_dir / bundle.css_filename}")
+            print(f"  - {out_dir / bundle.js_filename}")
         for asset_dir in copied_assets:
             print(f"  - {out_dir / asset_dir}/ (assets copied)")
     return watched_files
@@ -78,8 +79,43 @@ def cmd_build(
     dev_mode: bool = False,
     single_file: bool = False,
     minify: bool = False,
+    hash_assets: bool = False,
 ) -> int:
-    _build_target(Path(file_path), out_dir, dev_mode=dev_mode, single_file=single_file, minify=minify)
+    _build_target(
+        Path(file_path),
+        out_dir,
+        dev_mode=dev_mode,
+        single_file=single_file,
+        minify=minify,
+        hash_assets=hash_assets,
+    )
+    return 0
+
+
+def cmd_preview(out_dir: Path = Path("dist"), port: int = 4173) -> int:
+    target_dir = Path(out_dir)
+    if not target_dir.exists():
+        raise FileNotFoundError(f"Build directory not found: {target_dir}. Run 'axom build' first.")
+
+    class PreviewHandler(http.server.SimpleHTTPRequestHandler):
+        def do_GET(self):
+            req_path = self.path.split("?", 1)[0].lstrip("/")
+            if req_path and not (target_dir / req_path).exists():
+                self.path = "/index.html"
+            super().do_GET()
+
+        def log_message(self, format, *args):
+            pass
+
+    handler = functools.partial(PreviewHandler, directory=str(target_dir))
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", port), handler)
+    print(f"AXOM Preview Server running at http://127.0.0.1:{port} (serving {target_dir})")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\n[axom preview] Stopped.")
+    finally:
+        server.server_close()
     return 0
 
 
@@ -223,6 +259,19 @@ def main(argv=None) -> int:
         action="store_true",
         help="Minify HTML, CSS, and JS for production",
     )
+    build_p.add_argument(
+        "--hash",
+        action="store_true",
+        help="Add content hash to CSS/JS filenames for cache busting",
+    )
+
+    prev_p = subparsers.add_parser(
+        "preview",
+        aliases=["dekho"],
+        help="Preview production dist/ folder locally",
+    )
+    prev_p.add_argument("--out", default="dist", help="Output directory (default: dist)")
+    prev_p.add_argument("--port", type=int, default=4173, help="Port number (default: 4173)")
 
     dev_p = subparsers.add_parser(
         "dev",
@@ -263,7 +312,10 @@ def main(argv=None) -> int:
                 Path(args.out),
                 single_file=args.single_file,
                 minify=args.minify,
+                hash_assets=args.hash,
             )
+        if args.command in ("preview", "dekho"):
+            return cmd_preview(Path(args.out), port=args.port)
         if args.command in ("dev", "chalao"):
             return cmd_dev(Path(args.target), Path(args.out), port=args.port)
         if args.command in ("new", "naya"):

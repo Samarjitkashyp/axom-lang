@@ -11,9 +11,11 @@ from axom.frontend import (
     RUNTIME_JS_HELPERS,
     build_css_rule,
     build_seo_head_and_files,
+    content_hash,
     minify_css,
     minify_html,
     minify_js,
+    purge_unused_css,
     to_css_prop as _to_css_prop,
 )
 from axom.interpreter import BUILTIN_ALIASES, METHOD_ALIASES
@@ -51,6 +53,7 @@ from axom.ast_nodes import (
     IndexAssignStmt,
     IndexExpr,
     InputNode,
+    JsImportDecl,
     LabelNode,
     LinkNode,
     ListItemNode,
@@ -113,6 +116,8 @@ class WebBundle:
     js: str
     sitemap_xml: str = ""
     robots_txt: str = ""
+    css_filename: str = "style.css"
+    js_filename: str = "app.js"
 
 
 class WebTranspiler:
@@ -141,6 +146,7 @@ class WebTranspiler:
         self._animations: Dict[str, AnimateDecl] = {}
         self._tokens: List[Tuple[str, Any]] = []
         self._google_fonts: List[str] = []
+        self._js_imports: List[str] = []
         self._components: Dict[str, ComponentDecl] = {}
         self._comp_instance_counter = 0
         self._scoped_comp_css_done: set = set()
@@ -155,6 +161,7 @@ class WebTranspiler:
         dev_mode: bool = False,
         single_file: bool = False,
         minify: bool = False,
+        hash_assets: bool = False,
     ) -> WebBundle:
         pages = [s for s in program.statements if isinstance(s, PageNode)]
         if not pages:
@@ -172,6 +179,9 @@ class WebTranspiler:
             elif isinstance(s, GoogleFontDecl):
                 if s.family not in self._google_fonts:
                     self._google_fonts.append(s.family)
+            elif isinstance(s, JsImportDecl):
+                if s.path not in self._js_imports:
+                    self._js_imports.append(s.path)
 
         routes = [s for s in program.statements if isinstance(s, RouteDecl)]
         pages_by_name = {p.name: p for p in pages}
@@ -182,7 +192,10 @@ class WebTranspiler:
         logic_stmts = [
             s
             for s in program.statements
-            if not isinstance(s, (PageNode, ComponentDecl, RouteDecl, StyleDecl, AnimateDecl, TokensDecl, GoogleFontDecl))
+            if not isinstance(
+                s,
+                (PageNode, ComponentDecl, RouteDecl, StyleDecl, AnimateDecl, TokensDecl, GoogleFontDecl, JsImportDecl),
+            )
         ]
 
         # Base CSS reset + clean defaults
@@ -590,8 +603,14 @@ class WebTranspiler:
                 }
                 for r in routes
             ]
+            guard_entries = []
+            for r in routes:
+                if getattr(r, "guard", None) is not None:
+                    guard_entries.append(f"{json.dumps(r.path)}: () => Boolean({self._emit_js_expr(r.guard)})")
+            guards_js = "{ " + ", ".join(guard_entries) + " }"
             default_path = routes[0].path
             js_lines.append(f"\nconst _axomRoutes = {json.dumps(route_list)};")
+            js_lines.append(f"const _axomGuards = {guards_js};")
             js_lines.append("let _axomRouteParams = {};")
             js_lines.append(
                 f"function _axomMatchRoute(urlPath) {{\n"
@@ -615,6 +634,9 @@ class WebTranspiler:
                 f"}}\n"
                 f"function _axomNavigate(path, push = true) {{\n"
                 f"  const matched = _axomMatchRoute(path);\n"
+                f"  if (_axomGuards[matched.route.path] && !_axomGuards[matched.route.path]()) {{\n"
+                f"    if (path !== {json.dumps(default_path)}) return _axomNavigate({json.dumps(default_path)}, true);\n"
+                f"  }}\n"
                 f"  _axomRouteParams = matched.params;\n"
                 f"  const target = matched.route;\n"
                 f"  document.querySelectorAll('.axom-page').forEach((el) => {{ el.style.display = 'none'; }});\n"
@@ -654,12 +676,22 @@ class WebTranspiler:
         css_output = "\n\n".join(self._css_rules) + "\n"
         js_output = "\n".join(js_lines) + "\n"
 
+        if minify:
+            css_output = purge_unused_css(css_output, body_html, js_output)
+            css_output = minify_css(css_output)
+            js_output = minify_js(js_output)
+
+        css_filename = f"style.{content_hash(css_output)}.css" if (hash_assets and not single_file) else "style.css"
+        js_filename = f"app.{content_hash(js_output)}.js" if (hash_assets and not single_file) else "app.js"
+        ext_scripts = "\n".join(f'  <script src="{html.escape(p)}"></script>' for p in self._js_imports)
+        ext_block = (ext_scripts + "\n") if ext_scripts else ""
+
         if single_file:
             style_block = f"  <style>\n{css_output.rstrip()}\n  </style>"
-            script_block = f"  <script>\n{js_output.rstrip()}\n  </script>"
+            script_block = f"{ext_block}  <script>\n{js_output.rstrip()}\n  </script>"
         else:
-            style_block = '  <link rel="stylesheet" href="style.css" />'
-            script_block = '  <script src="app.js"></script>'
+            style_block = f'  <link rel="stylesheet" href="{css_filename}" />'
+            script_block = f'{ext_block}  <script src="{js_filename}"></script>'
 
         html_output = (
             "<!DOCTYPE html>\n"
@@ -680,8 +712,6 @@ class WebTranspiler:
 
         if minify:
             html_output = minify_html(html_output)
-            css_output = minify_css(css_output)
-            js_output = minify_js(js_output)
 
         return WebBundle(
             html=html_output,
@@ -689,6 +719,8 @@ class WebTranspiler:
             js=js_output,
             sitemap_xml=sitemap_xml,
             robots_txt=robots_txt,
+            css_filename=css_filename,
+            js_filename=js_filename,
         )
 
     def _render_ui_node(self, node: Any, indent: int = 2, in_form: bool = False) -> str:
@@ -698,11 +730,21 @@ class WebTranspiler:
             if node.name not in self._components:
                 raise TranspileError(f"Undefined component '{node.name}'.")
             comp = self._components[node.name]
-            if len(node.args) != len(comp.params):
+            defaults = getattr(comp, "param_defaults", {}) or {}
+            if len(node.args) > len(comp.params):
                 raise TranspileError(
-                    f"Component '{comp.name}' expects {len(comp.params)} argument(s), got {len(node.args)}."
+                    f"Component '{comp.name}' expects at most {len(comp.params)} argument(s), got {len(node.args)}."
                 )
-            env_map = dict(zip(comp.params, node.args))
+            env_map: Dict[str, Any] = {}
+            for idx, p_name in enumerate(comp.params):
+                if idx < len(node.args):
+                    env_map[p_name] = node.args[idx]
+                elif p_name in defaults:
+                    env_map[p_name] = defaults[p_name]
+                else:
+                    raise TranspileError(
+                        f"Component '{comp.name}' missing required argument '{p_name}'."
+                    )
             if getattr(comp, "states", None):
                 self._comp_instance_counter += 1
                 prefix = f"_c{self._comp_instance_counter}_"
@@ -711,6 +753,10 @@ class WebTranspiler:
                     init_sub = self._substitute_expr(s_init, env_map)
                     self._extra_js_events.insert(0, f"let {scoped_name} = {self._emit_js_expr(init_sub)};")
                     env_map[s_name] = Identifier(name=scoped_name, line=comp.line)
+            if getattr(comp, "on_mount", None):
+                for m_stmt in comp.on_mount:
+                    sub_stmt = self._substitute_stmt(m_stmt, env_map)
+                    self._extra_js_events.append(self._emit_js_stmt(sub_stmt, indent=0))
             expanded = [self._substitute_ui(child, env_map, slot_children=node.children) for child in comp.body]
             rendered = "\n".join(self._render_ui_node(c, indent, in_form=in_form) for c in expanded)
             if getattr(comp, "styles", None):
@@ -1855,5 +1901,16 @@ class WebTranspiler:
                 return f"(new URLSearchParams(location.search).get(String({args[0]})) || '')"
             if callee == "jaao":
                 return f"_axomNavigate(String({args[0]}), true)"
+            if callee == "jagahBatao":
+                if len(expr.args) >= 2 and isinstance(expr.args[0], Identifier) and isinstance(expr.args[1], Identifier):
+                    lat_v = expr.args[0].name
+                    lon_v = expr.args[1].name
+                    return f"_axomGeo((_la, _lo) => {{ {lat_v} = _la; {lon_v} = _lo; }})"
+                return "_axomGeo(() => {})"
+            if callee == "taarJodo":
+                if len(expr.args) >= 2 and isinstance(expr.args[1], Identifier):
+                    msg_v = expr.args[1].name
+                    return f"_axomWs({args[0]}, (_d) => {{ {msg_v} = _d; }})"
+                return f"_axomWs({args[0]}, () => {{}})"
             return f"{callee}({', '.join(args)})"
         raise TranspileError(f"Unsupported JS expression: {type(expr).__name__}")

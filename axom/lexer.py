@@ -153,6 +153,8 @@ KEYWORDS = {
     "stithi": "STATE",
     "andar": "SLOT",
     "slot": "SLOT",
+    "raksha": "GUARD",
+    "jsLao": "JS_IMPORT",
     "madad": "TOOLTIP",
     # Inline & void tags
     "bold": "BOLD",

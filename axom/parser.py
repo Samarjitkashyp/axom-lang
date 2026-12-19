@@ -37,6 +37,7 @@ from axom.ast_nodes import (
     IndexAssignStmt,
     IndexExpr,
     InputNode,
+    JsImportDecl,
     LabelNode,
     LaoStmt,
     LinkNode,
@@ -197,6 +198,11 @@ class Parser:
             return self._parse_tokens_decl()
         if tok.kind == "GOOGLE_FONT":
             return self._parse_google_font_decl()
+        if tok.kind == "JS_IMPORT":
+            self._advance()
+            p_tok = self._expect("STRING", "Expected JS file path string after 'jsLao'")
+            self._consume_optional_semicolon()
+            return JsImportDecl(path=str(p_tok.value), line=tok.line)
         if tok.kind == "SHORTCUT":
             self._advance()
             self._expect("LPAREN", "Expected '(' after 'shortcut'")
@@ -600,24 +606,32 @@ class Parser:
         path_tok = self._expect("STRING", "Expected route path string (e.g. \"/\") after 'route'")
         self._expect("FAT_ARROW", "Expected '=>' after route path")
         page_tok = self._expect("IDENT", "Expected page name after '=>'")
+        guard_expr: Optional[Any] = None
+        if self._match("GUARD"):
+            guard_expr = self._parse_expression()
         self._consume_optional_semicolon()
-        return RouteDecl(path=str(path_tok.value), page_name=str(page_tok.value), line=kw.line)
+        return RouteDecl(path=str(path_tok.value), page_name=str(page_tok.value), guard=guard_expr, line=kw.line)
 
     def _parse_component(self) -> ComponentDecl:
         kw = self._advance()  # component
         name_tok = self._expect("IDENT", "Expected component name after 'component'")
         params: List[str] = []
+        param_defaults: Dict[str, Any] = {}
         if self._match("LPAREN"):
             if not self._check("RPAREN"):
                 while True:
                     p = self._expect_param_name()
-                    params.append(str(p.value))
+                    p_name = str(p.value)
+                    params.append(p_name)
+                    if self._match("EQUAL"):
+                        param_defaults[p_name] = self._parse_expression()
                     if not self._match("COMMA"):
                         break
             self._expect("RPAREN", "Expected ')' after component parameters")
         self._expect("LBRACE", "Expected '{' after component header")
         states: List[Tuple[str, Any]] = []
         styles: List[Tuple[str, Any]] = []
+        on_mount: List[Any] = []
         body: List[Any] = []
         while not self._check("RBRACE") and not self._check("EOF"):
             if self._check("STATE"):
@@ -629,14 +643,19 @@ class Parser:
                 states.append((str(s_tok.value), init_expr))
             elif self._check("STYLE"):
                 styles.extend(self._parse_style_block())
+            elif self._check("ON_LOAD"):
+                self._advance()
+                on_mount.extend(self._parse_block())
             else:
                 body.append(self._parse_ui_element())
         self._expect("RBRACE", "Expected '}' to close component")
         return ComponentDecl(
             name=str(name_tok.value),
             params=params,
+            param_defaults=param_defaults,
             states=states,
             styles=styles,
+            on_mount=on_mount,
             body=body,
             line=kw.line,
         )

@@ -1,8 +1,39 @@
 """Production minifiers and accessibility/SEO linter for AXOM LANG."""
 
+import hashlib
 import re
 from typing import Any, List
 from axom.ast_nodes import HeadingNode, ImageNode, PageNode, Program
+
+
+def content_hash(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:8]
+
+
+_DYNAMIC_JS_CLASSES = {
+    "axom-toast",
+    "axom-toast-safal",
+    "axom-toast-galti",
+    "axom-toast-chetaavni",
+    "axom-visible",
+    "axom-dark",
+    "axom-confetti",
+    "axom-page",
+    "axom-err",
+}
+
+
+def purge_unused_css(css_text: str, html_text: str, js_text: str) -> str:
+    """Drop unused .axom-* widget rules when not present in HTML."""
+    kept: List[str] = []
+    for block in css_text.split("\n"):
+        m = re.match(r"^\.(axom-[a-z0-9-]+)\b", block.strip())
+        if m:
+            cls = m.group(1)
+            if cls not in _DYNAMIC_JS_CLASSES and cls not in html_text:
+                continue
+        kept.append(block)
+    return "\n".join(kept)
 
 
 def minify_css(css_text: str) -> str:
