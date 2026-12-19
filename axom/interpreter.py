@@ -204,6 +204,27 @@ class Interpreter:
             self.classes[stmt.name] = stmt
             return
 
+        if type(stmt).__name__ == "ExportStmt":
+            return
+
+        if type(stmt).__name__ == "ModuleDecl":
+            mod_interp = Interpreter(output_fn=self.output_fn)
+            for ms in stmt.statements:
+                mod_interp._exec(ms, mod_interp.globals)
+            exports_map: Dict[str, Any] = {}
+            for exp_name in stmt.exports:
+                if exp_name in mod_interp.functions:
+                    exports_map[exp_name] = (mod_interp, mod_interp.functions[exp_name])
+                elif exp_name in mod_interp.globals.values:
+                    exports_map[exp_name] = mod_interp.globals.values[exp_name]
+                elif exp_name in mod_interp.classes:
+                    exports_map[exp_name] = mod_interp.classes[exp_name]
+                else:
+                    raise AxomRuntimeError(f"Exported symbol '{exp_name}' not found in module '{stmt.alias}'.", stmt.line)
+            mod_obj = type("AxomModule", (), {"name": stmt.alias, "_axom_exports": exports_map})()
+            env.define(stmt.alias, mod_obj)
+            return
+
         if isinstance(stmt, ReturnStmt):
             val = self._eval(stmt.value, env) if stmt.value is not None else None
             raise _ReturnSignal(val)
@@ -318,11 +339,36 @@ class Interpreter:
                 if expr.name not in target:
                     raise AxomRuntimeError(f"Key '{expr.name}' not found in map.", expr.line)
                 return target[expr.name]
+            if hasattr(target, "_axom_exports"):
+                if expr.name not in target._axom_exports:
+                    raise AxomRuntimeError(f"Symbol '{expr.name}' not exported by module '{target.name}'.", expr.line)
+                return target._axom_exports[expr.name]
             raise AxomRuntimeError(f"Cannot access '.{expr.name}' on {type(target).__name__}.", expr.line)
 
         if isinstance(expr, MethodCallExpr):
             target = self._eval(expr.target, env)
             args = [self._eval(a, env) for a in expr.args]
+            if hasattr(target, "_axom_exports"):
+                if expr.method not in target._axom_exports:
+                    raise AxomRuntimeError(f"Function '{expr.method}' not exported by module '{target.name}'.", expr.line)
+                fn_entry = target._axom_exports[expr.method]
+                if not isinstance(fn_entry, tuple) or len(fn_entry) != 2:
+                    raise AxomRuntimeError(f"'{expr.method}' in module '{target.name}' is not callable.", expr.line)
+                mod_interp, fn_decl = fn_entry
+                if len(args) != len(fn_decl.params):
+                    raise AxomRuntimeError(
+                        f"Function '{fn_decl.name}' expects {len(fn_decl.params)} argument(s), got {len(args)}.",
+                        expr.line,
+                    )
+                fn_env = Environment(parent=mod_interp.globals)
+                for p, a_val in zip(fn_decl.params, args):
+                    fn_env.define(p, a_val)
+                try:
+                    for s in fn_decl.body:
+                        mod_interp._exec(s, fn_env)
+                except _ReturnSignal as ret:
+                    return ret.value
+                return None
             if isinstance(target, AxomInstance):
                 cls_decl = self.classes.get(target.class_name)
                 method_fn = next((m for m in cls_decl.methods if m.name == expr.method), None) if cls_decl else None

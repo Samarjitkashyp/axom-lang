@@ -130,6 +130,22 @@ class ReturnStmt:
 @dataclass
 class LaoStmt:
     path: str
+    line: int
+    alias: Optional[str] = None
+    is_bare: bool = False
+
+
+@dataclass
+class ExportStmt:
+    target_name: str
+    line: int = 0
+
+
+@dataclass
+class ModuleDecl:
+    alias: str
+    statements: List[Any] = field(default_factory=list)
+    exports: List[str] = field(default_factory=list)
     line: int = 0
 
 

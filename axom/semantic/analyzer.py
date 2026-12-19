@@ -142,6 +142,8 @@ class SemanticAnalyzer:
                 if stmt.name in self.pages:
                     self._err(f"Duplicate page declaration '{stmt.name}'.", stmt.line)
                 self.pages.add(stmt.name)
+            elif type(stmt).__name__ == "ModuleDecl":
+                global_scope.define(stmt.alias, "module")
             elif isinstance(stmt, VarDecl):
                 if global_scope.exists_here(stmt.name) and stmt.type_ann:
                     self._warn(f"Variable '{stmt.name}' redeclared in the same scope.", stmt.line)

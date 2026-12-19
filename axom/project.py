@@ -4,7 +4,17 @@ import json
 from pathlib import Path
 from typing import Any, List, Set, Tuple
 
-from axom.ast_nodes import LaoStmt, PageNode, Program, RouteDecl
+from axom.ast_nodes import (
+    ClassDecl,
+    ExportStmt,
+    FuncDecl,
+    LaoStmt,
+    ModuleDecl,
+    PageNode,
+    Program,
+    RouteDecl,
+    VarDecl,
+)
 from axom.lexer import Lexer
 from axom.parser import Parser
 
@@ -21,6 +31,34 @@ def parse_file(file_path: Path) -> Program:
     return Parser(tokens).parse()
 
 
+def _resolve_import_path(stmt: LaoStmt, current_file: Path, root_dir: Path | None) -> Path:
+    if not getattr(stmt, "is_bare", False):
+        import_path = (current_file.parent / stmt.path).resolve()
+        if root_dir is not None and not import_path.is_relative_to(root_dir):
+            raise ValueError(f"Import path '{stmt.path}' escapes project root '{root_dir}'.")
+        if not import_path.exists():
+            raise FileNotFoundError(
+                f"Imported file not found: {stmt.path} (resolved to {import_path})"
+            )
+        return import_path
+
+    # Bare module name resolution: math.ax -> dimag/math.ax -> axom_modules/math/index.ax
+    base_root = root_dir if root_dir is not None else current_file.parent
+    candidates = [
+        (current_file.parent / f"{stmt.path}.ax").resolve(),
+        (base_root / f"{stmt.path}.ax").resolve(),
+        (base_root / "dimag" / f"{stmt.path}.ax").resolve(),
+        (base_root / "axom_modules" / stmt.path / "index.ax").resolve(),
+        (current_file.parent / "axom_modules" / stmt.path / "index.ax").resolve(),
+    ]
+    for cand in candidates:
+        if root_dir is not None and not cand.is_relative_to(root_dir):
+            continue
+        if cand.is_file():
+            return cand
+    raise FileNotFoundError(f"Module '{stmt.path}' not found in project or axom_modules/.")
+
+
 def _load_file_recursive(
     file_path: Path,
     visited: Set[Path],
@@ -28,7 +66,7 @@ def _load_file_recursive(
     root_dir: Path | None = None,
     stack: Set[Path] | None = None,
 ) -> List[Any]:
-    """Parse a file and recursively inline any `lao` file imports."""
+    """Parse a file and recursively resolve `lao` file/module imports."""
     resolved = file_path.resolve()
     active_stack = stack if stack is not None else set()
     if resolved in active_stack:
@@ -45,18 +83,39 @@ def _load_file_recursive(
         statements: List[Any] = []
         for stmt in program.statements:
             if isinstance(stmt, LaoStmt):
-                import_path = (resolved.parent / stmt.path).resolve()
-                if root_dir is not None and not import_path.is_relative_to(root_dir):
-                    raise ValueError(f"Import path '{stmt.path}' escapes project root '{root_dir}'.")
-                if not import_path.exists():
-                    raise FileNotFoundError(
-                        f"Imported file not found: {stmt.path} (resolved to {import_path})"
+                import_path = _resolve_import_path(stmt, resolved, root_dir)
+                if getattr(stmt, "alias", None):
+                    # Namespaced module import with isolated scope & explicit exports
+                    mod_visited: Set[Path] = set()
+                    mod_stmts = _load_file_recursive(
+                        import_path,
+                        mod_visited,
+                        watched_files,
+                        root_dir=root_dir,
+                        stack=active_stack,
                     )
-                statements.extend(
-                    _load_file_recursive(
-                        import_path, visited, watched_files, root_dir=root_dir, stack=active_stack
+                    exports = [s.target_name for s in mod_stmts if isinstance(s, ExportStmt)]
+                    clean_stmts = [s for s in mod_stmts if not isinstance(s, ExportStmt)]
+                    if not exports:
+                        exports = [
+                            s.name
+                            for s in clean_stmts
+                            if isinstance(s, (FuncDecl, VarDecl, ClassDecl))
+                        ]
+                    statements.append(
+                        ModuleDecl(
+                            alias=stmt.alias,
+                            statements=clean_stmts,
+                            exports=exports,
+                            line=stmt.line,
+                        )
                     )
-                )
+                else:
+                    statements.extend(
+                        _load_file_recursive(
+                            import_path, visited, watched_files, root_dir=root_dir, stack=active_stack
+                        )
+                    )
             else:
                 statements.append(stmt)
         return statements

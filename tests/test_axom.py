@@ -2388,6 +2388,101 @@ class TestAxomLang(unittest.TestCase):
         with self.assertRaises(AxomRuntimeError):
             Interpreter().run(Parser(Lexer('pakdo x: number = "oops"').tokenize()).parse())
 
+    def test_v40_phase3_modules_exports_aliases_isolation_and_package_cli(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from axom.cli import main as cli_main
+        from axom.interpreter import AxomRuntimeError
+        from axom.project import load_program
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            proj = Path(tmpdir) / "mod_app"
+            proj.mkdir()
+
+            # Package CLI: init, install, list, remove
+            self.assertEqual(cli_main(["package", "init", "--dir", str(proj)]), 0)
+            self.assertTrue((proj / "axom.json").is_file())
+            self.assertTrue((proj / "axom-lock.json").is_file())
+            self.assertEqual(cli_main(["package", "install", "samay-kit@1.2.0", "--dir", str(proj)]), 0)
+            self.assertTrue((proj / "axom_modules" / "samay-kit" / "index.ax").is_file())
+            lock_data = json.loads((proj / "axom-lock.json").read_text(encoding="utf-8"))
+            self.assertEqual(lock_data["packages"]["samay-kit"]["version"], "1.2.0")
+
+            # Two modules with same internal helper name (no collision!) + explicit exports
+            (proj / "math.ax").write_text(
+                'pakdo secret = 99\n'
+                'pakdo PI = 3\n'
+                'kaam jodo(a, b) {\n'
+                '  bhejo a + b\n'
+                '}\n'
+                'export jodo\n'
+                'bhejoBahar PI\n',
+                encoding="utf-8",
+            )
+            (proj / "extra.ax").write_text(
+                'pakdo secret = 11\n'
+                'kaam doubleIt(n) {\n'
+                '  bhejo n * 2\n'
+                '}\n'
+                'export doubleIt\n',
+                encoding="utf-8",
+            )
+            main_ax = proj / "main.ax"
+            main_ax.write_text(
+                'lao math as ganit\n'
+                'lao "./extra.ax" naamSe ex\n'
+                'lao "samay-kit" as samay\n'
+                'dikhao(ganit.jodo(ganit.PI, ex.doubleIt(5)))\n'
+                'dikhao(samay.version)\n',
+                encoding="utf-8",
+            )
+
+            # Actually samay-kit is bare or in axom_modules: test bare resolution too
+            main_ax.write_text(
+                'lao math as ganit\n'
+                'lao "./extra.ax" naamSe ex\n'
+                'lao samay-kit as samay\n'
+                'dikhao(ganit.jodo(ganit.PI, ex.doubleIt(5)))\n',
+                encoding="utf-8",
+            )
+
+            # Note: hyphen in samay-kit isn't an IDENT; use underscore package name for bare import
+            self.assertEqual(cli_main(["package", "remove", "samay-kit", "--dir", str(proj)]), 0)
+            self.assertFalse((proj / "axom_modules" / "samay-kit").exists())
+            self.assertEqual(cli_main(["package", "install", "samay_kit@2.0.0", "--dir", str(proj)]), 0)
+            main_ax.write_text(
+                'lao math as ganit\n'
+                'lao "./extra.ax" naamSe ex\n'
+                'lao samay_kit as samay\n'
+                'dikhao(ganit.jodo(ganit.PI, ex.doubleIt(5)))\n'
+                'dikhao(samay.version)\n',
+                encoding="utf-8",
+            )
+            program, _ = load_program(main_ax)
+            outputs = []
+            Interpreter(output_fn=outputs.append).run(program)
+            self.assertEqual(outputs, ["13", "2.0.0"])
+
+            # Non-exported symbol 'secret' is isolated and raises error if accessed
+            bad_ax = proj / "bad.ax"
+            bad_ax.write_text('lao math as ganit\ndikhao(ganit.secret)\n', encoding="utf-8")
+            bad_prog, _ = load_program(bad_ax)
+            with self.assertRaises(AxomRuntimeError):
+                Interpreter().run(bad_prog)
+
+            # WebTranspiler emits isolated IIFE namespaces
+            web_ax = proj / "web.ax"
+            web_ax.write_text(
+                'lao math as ganit\n'
+                'panna Home { sheershak = "ModWeb" vishay { likho(ganit.jodo(1, 2)) } }\n',
+                encoding="utf-8",
+            )
+            web_prog, _ = load_program(web_ax)
+            bundle = WebTranspiler().transpile(web_prog)
+            self.assertIn("const ganit = (() => {", bundle.js)
+            self.assertIn("return { jodo, PI };", bundle.js)
+
 
 if __name__ == "__main__":
     unittest.main()

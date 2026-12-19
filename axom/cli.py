@@ -366,6 +366,11 @@ def main(argv=None) -> int:
 
     subparsers.add_parser("version", help="Show AXOM LANG version")
 
+    pkg_p = subparsers.add_parser("package", aliases=["samaan"], help="Manage AXOM packages (init/install/remove/list)")
+    pkg_p.add_argument("action", choices=["init", "install", "remove", "list"], help="Package action")
+    pkg_p.add_argument("pkg", nargs="?", default=None, help="Package name or local path")
+    pkg_p.add_argument("--dir", default=".", help="Project directory (default: .)")
+
     args = parser.parse_args(argv)
 
     try:
@@ -393,6 +398,32 @@ def main(argv=None) -> int:
             return cmd_new(Path(args.name))
         if args.command in ("check", "jaanch"):
             return cmd_check(Path(args.target))
+        if args.command in ("package", "samaan"):
+            from axom.modules import pkg_init, pkg_install, pkg_list, pkg_remove
+            proj = Path(args.dir)
+            if args.action == "init":
+                m = pkg_init(proj)
+                print(f"AXOM package manifest ready -> {m}")
+                return 0
+            if args.action == "install":
+                if not args.pkg:
+                    raise ValueError("Package name or path required for 'axom package install'.")
+                name = pkg_install(proj, args.pkg)
+                print(f"Installed AXOM package '{name}' -> {proj / 'axom_modules' / name}")
+                return 0
+            if args.action == "remove":
+                if not args.pkg:
+                    raise ValueError("Package name required for 'axom package remove'.")
+                ok = pkg_remove(proj, args.pkg)
+                print(f"Removed '{args.pkg}'." if ok else f"Package '{args.pkg}' not in dependencies.")
+                return 0
+            if args.action == "list":
+                items = pkg_list(proj)
+                if not items:
+                    print("No packages installed.")
+                for it in items:
+                    print(f"  - {it['name']} ({it['spec']}) [{it['integrity']}]")
+                return 0
         parser.print_help()
         return 0
     except (FileNotFoundError, ValueError, LexerError, ParseError, AxomRuntimeError, TranspileError) as err:

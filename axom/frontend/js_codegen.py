@@ -54,6 +54,13 @@ def emit_js_stmt(stmt: Any, indent: int = 0, error_cls: Type[Exception] = ValueE
         params = ", ".join(stmt.params)
         body = "\n".join(emit_js_stmt(s, indent + 2, error_cls=error_cls) for s in stmt.body)
         return f"{pad}function {stmt.name}({params}) {{\n{body}\n{pad}}}"
+    from axom.ast_nodes import ExportStmt, ModuleDecl
+    if isinstance(stmt, ExportStmt):
+        return ""
+    if isinstance(stmt, ModuleDecl):
+        mod_body = "\n".join(emit_js_stmt(s, indent + 2, error_cls=error_cls) for s in stmt.statements)
+        exp_list = ", ".join(stmt.exports)
+        return f"{pad}const {stmt.alias} = (() => {{\n{mod_body}\n{pad}  return {{ {exp_list} }};\n{pad}}})();"
     if isinstance(stmt, ClassDecl):
         methods_js = []
         for m in stmt.methods:

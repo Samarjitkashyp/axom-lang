@@ -238,6 +238,8 @@ class Parser:
             return self._parse_return_stmt()
         if tok.kind == "LAO":
             return self._parse_lao_stmt()
+        if tok.kind == "EXPORT":
+            return self._parse_export_stmt()
 
         # Assignment: ident = expr
         if tok.kind == "IDENT" and self._peek(1).kind == "EQUAL":
@@ -424,9 +426,31 @@ class Parser:
 
     def _parse_lao_stmt(self) -> LaoStmt:
         kw = self._advance()  # lao
-        path_tok = self._expect("STRING", "Expected file path string after 'lao'")
+        is_bare = False
+        if self._check("STRING"):
+            path_tok = self._advance()
+            path_val = str(path_tok.value)
+        elif self._check("IDENT"):
+            mod_tok = self._advance()
+            path_val = str(mod_tok.value)
+            is_bare = True
+        else:
+            raise ParseError("Expected file path string or module name after 'lao'", self._current())
+        alias: Optional[str] = None
+        if self._match("AS"):
+            alias_tok = self._expect("IDENT", "Expected alias name after 'as'")
+            alias = str(alias_tok.value)
+        elif is_bare:
+            alias = path_val.split("/")[-1].replace(".ax", "")
         self._consume_optional_semicolon()
-        return LaoStmt(path=str(path_tok.value), line=kw.line)
+        return LaoStmt(path=path_val, line=kw.line, alias=alias, is_bare=is_bare)
+
+    def _parse_export_stmt(self) -> Any:
+        from axom.ast_nodes import ExportStmt
+        kw = self._advance()  # export / bhejoBahar
+        name_tok = self._expect("IDENT", "Expected symbol name after 'export'")
+        self._consume_optional_semicolon()
+        return ExportStmt(target_name=str(name_tok.value), line=kw.line)
 
     # --- Web UI Parsing ---
 
