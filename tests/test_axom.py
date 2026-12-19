@@ -1894,7 +1894,7 @@ class TestAxomLang(unittest.TestCase):
         self.assertRegex(bundle.js_filename, r"^app\.[0-9a-f]{8}\.js$")
         self.assertIn(bundle.css_filename, bundle.html)
         self.assertIn(bundle.js_filename, bundle.html)
-        self.assertNotIn(".axom-dropzone", bundle.css)
+        self.assertNotIn(".axom-skeleton", bundle.css)
         # Geolocation + WebSocket
         self.assertIn("_axomGeo(", bundle.js)
         self.assertIn("_axomWs(", bundle.js)
@@ -2080,7 +2080,7 @@ class TestAxomLang(unittest.TestCase):
             program, ssr=True, split_routes=True, minify=True, sourcemap=True
         )
         self.assertIn("function _axomBindEvents()", bundle.js)
-        self.assertIn("_axomBindEvents(); _axomRender();", bundle.js)
+        self.assertIn("_axomBindEvents(); _axomMountWidgets(el); _axomRender();", bundle.js)
         self.assertIn("dataset.axomBound", bundle.js)
         self.assertIn('user=_hs["user"]', bundle.js.replace(" ", ""))
         sm = json.loads(bundle.sourcemap_json)
@@ -2113,6 +2113,55 @@ class TestAxomLang(unittest.TestCase):
         purged = purge_unused_css(css_in, '<div class="axom-active"></div>', "")
         self.assertIn(".axom-old, .axom-active", purged)
         self.assertNotIn(".axom-dead", purged)
+
+    def test_v33_transpiler_reset_widget_mount_css_comments_is_selector_sourcemap_and_jaanch(self):
+        import json
+        from axom.frontend import minify_js_with_map, purge_unused_css
+
+        # 1. Reusing same WebTranspiler() instance does not leak stale state
+        compiler = WebTranspiler()
+        p1 = Parser(Lexer('panna P1 { sheershak = "One" vishay { badaLikho("First") } }').tokenize()).parse()
+        p2 = Parser(Lexer('panna P2 { sheershak = "Two" vishay { likho("Second") } }').tokenize()).parse()
+        b1 = compiler.transpile(p1)
+        b2 = compiler.transpile(p2)
+        self.assertIn("First", b1.html)
+        self.assertNotIn("First", b2.html)
+        self.assertIn("Second", b2.html)
+
+        # 2. _axomMountWidgets(el) called on lazy page mount with axomWidgetBound guard
+        lazy_src = """
+        rasta "/" => Home
+        rasta "/widgets" => Widgets
+        panna Home { sheershak = "Home" vishay { likho("Hi") } }
+        panna Widgets {
+            sheershak = "Widgets"
+            vishay {
+                khanchaBox { khancha("A") { likho("Tab A") } }
+            }
+        }
+        """
+        lazy_prog = Parser(Lexer(lazy_src).tokenize()).parse()
+        lazy_bundle = WebTranspiler().transpile(lazy_prog, split_routes=True)
+        self.assertIn("function _axomMountWidgets(", lazy_bundle.js)
+        self.assertIn("_axomMountWidgets(el)", lazy_bundle.js)
+        self.assertIn("axomWidgetBound", lazy_bundle.js)
+
+        # 3. CSS purge strips /* { } */ comments, supports :is(...) parens, and preserves js_text classes
+        css_in = "/* fake { brace } */\n:is(.axom-a, .axom-b) { color: red; }\n.axom-dyn { color: blue; }\n.axom-unused { color: gray; }"
+        purged = purge_unused_css(css_in, '<div class="axom-b"></div>', 'el.classList.add("axom-dyn")')
+        self.assertIn(":is(.axom-a, .axom-b)", purged)
+        self.assertIn(".axom-dyn", purged)
+        self.assertNotIn(".axom-unused", purged)
+
+        # 4. Multiline template literal preserved across lines in minify_js_with_map
+        js_tmpl = "const s = `line1\n// keep inside template\nline3`;\n// real comment\nconst z = 1;"
+        min_tmpl, _ = minify_js_with_map(js_tmpl, {4: 10})
+        self.assertIn("// keep inside template", min_tmpl)
+        self.assertNotIn("real comment", min_tmpl)
+
+        # 5. Unmapped lines in sourcemap produce empty segments instead of fake line numbers
+        sm = json.loads(WebTranspiler().transpile(p2, sourcemap=True).sourcemap_json)
+        self.assertIn(";;", sm["mappings"])
 
 
 if __name__ == "__main__":

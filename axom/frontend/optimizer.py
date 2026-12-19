@@ -38,11 +38,13 @@ def build_sourcemap(
     segments: List[str] = []
     prev_src_line = 0
     for gen_idx in range(max(1, line_count)):
-        src_line = max(0, (line_map or {}).get(gen_idx, gen_idx) - 1) if line_map else 0
-        delta_line = src_line - prev_src_line
-        prev_src_line = src_line
-        # gen_col=0, src_idx=0, src_line_delta, src_col=0
-        segments.append(_encode_vlq(0) + _encode_vlq(0) + _encode_vlq(delta_line) + _encode_vlq(0))
+        if line_map and gen_idx in line_map:
+            src_line = max(0, line_map[gen_idx] - 1)
+            delta_line = src_line - prev_src_line
+            prev_src_line = src_line
+            segments.append(_encode_vlq(0) + _encode_vlq(0) + _encode_vlq(delta_line) + _encode_vlq(0))
+        else:
+            segments.append("")
     payload = {
         "version": 3,
         "file": js_filename,
@@ -101,17 +103,41 @@ def _split_css_blocks(css_text: str) -> List[str]:
     return blocks
 
 
+def _split_css_selectors(header: str) -> List[str]:
+    parts: List[str] = []
+    buf: List[str] = []
+    paren_depth = 0
+    for ch in header:
+        if ch == "(":
+            paren_depth += 1
+        elif ch == ")":
+            paren_depth = max(0, paren_depth - 1)
+        elif ch == "," and paren_depth == 0:
+            sel = "".join(buf).strip()
+            if sel:
+                parts.append(sel)
+            buf = []
+            continue
+        buf.append(ch)
+    tail = "".join(buf).strip()
+    if tail:
+        parts.append(tail)
+    return parts
+
+
 def purge_unused_css(css_text: str, html_text: str, js_text: str) -> str:
-    """Drop unused .axom-* widget blocks using a brace-balanced, multi-selector CSS scanner."""
+    """Drop unused .axom-* widget blocks using a comment-safe, paren-aware CSS scanner."""
+    clean_css = _strip_comments_safe(css_text, strip_line_comments=False)
+    combined = html_text + "\n" + js_text
     kept: List[str] = []
-    for block in _split_css_blocks(css_text):
+    for block in _split_css_blocks(clean_css):
         header = block.split("{", 1)[0].strip()
-        selectors = [s.strip() for s in header.split(",") if s.strip()]
-        axom_classes = []
+        selectors = _split_css_selectors(header)
+        axom_classes: List[str] = []
         for sel in selectors:
             axom_classes.extend(re.findall(r"\.(axom-[a-z0-9-]+)\b", sel))
         if axom_classes:
-            if not any(cls in _DYNAMIC_JS_CLASSES or cls in html_text for cls in axom_classes):
+            if not any(cls in _DYNAMIC_JS_CLASSES or cls in combined for cls in axom_classes):
                 continue
         kept.append(block)
     return "\n".join(kept)
@@ -251,16 +277,17 @@ def minify_js(js_text: str) -> str:
 def minify_js_with_map(
     js_text: str, line_map: Dict[int, int]
 ) -> Tuple[str, Dict[int, int]]:
-    """Minify JS line-by-line while preserving accurate source-map line numbers."""
+    """Minify JS preserving multiline template literals and accurate source-map lines."""
+    cleaned_full = _strip_comments_safe(js_text, strip_line_comments=True, regex_aware=True)
     new_lines: List[str] = []
     new_map: Dict[int, int] = {}
-    for orig_idx, raw in enumerate(js_text.splitlines()):
-        cleaned = _strip_comments_safe(raw, strip_line_comments=True, regex_aware=True).strip()
-        if not cleaned:
+    for orig_idx, raw in enumerate(cleaned_full.splitlines()):
+        stripped = raw.strip()
+        if not stripped:
             continue
         if orig_idx in line_map:
             new_map[len(new_lines)] = line_map[orig_idx]
-        new_lines.append(cleaned)
+        new_lines.append(stripped)
     return "\n".join(new_lines), new_map
 
 

@@ -25,6 +25,7 @@ def _load_file_recursive(
     file_path: Path,
     visited: Set[Path],
     watched_files: List[Path],
+    root_dir: Path | None = None,
 ) -> List[Any]:
     """Parse a file and recursively inline any `lao` file imports."""
     resolved = file_path.resolve()
@@ -38,12 +39,14 @@ def _load_file_recursive(
     for stmt in program.statements:
         if isinstance(stmt, LaoStmt):
             import_path = (resolved.parent / stmt.path).resolve()
+            if root_dir is not None and not import_path.is_relative_to(root_dir):
+                raise ValueError(f"Import path '{stmt.path}' escapes project root '{root_dir}'.")
             if not import_path.exists():
                 raise FileNotFoundError(
                     f"Imported file not found: {stmt.path} (resolved to {import_path})"
                 )
             statements.extend(
-                _load_file_recursive(import_path, visited, watched_files)
+                _load_file_recursive(import_path, visited, watched_files, root_dir=root_dir)
             )
         else:
             statements.append(stmt)
@@ -65,7 +68,9 @@ def _load_project(project_dir: Path) -> Tuple[Program, List[Path]]:
         if not layer_dir.is_dir():
             continue
         for ax_file in sorted(layer_dir.rglob("*.ax")):
-            file_stmts = _load_file_recursive(ax_file, visited, watched_files)
+            file_stmts = _load_file_recursive(
+                ax_file, visited, watched_files, root_dir=project_dir.resolve()
+            )
             statements.extend(file_stmts)
             if layer == "panne":
                 stem = ax_file.stem

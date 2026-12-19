@@ -57,6 +57,12 @@ def _build_target(
         split_routes=split_routes,
     )
     out_dir.mkdir(parents=True, exist_ok=True)
+    for pattern in ("style.*.css", "app.*.js", "app.*.js.map", "chunk-*.js"):
+        for old_f in out_dir.glob(pattern):
+            try:
+                old_f.unlink()
+            except OSError:
+                pass
     (out_dir / "index.html").write_text(bundle.html, encoding="utf-8")
     if not single_file:
         (out_dir / bundle.css_filename).write_text(bundle.css, encoding="utf-8")
@@ -151,11 +157,16 @@ def cmd_new(project_dir: Path) -> int:
 def cmd_check(target_path: Path) -> int:
     program, watched_files = load_program(Path(target_path))
     has_pages = any(type(s).__name__ == "PageNode" for s in program.statements)
+    warnings: List[str] = []
     if has_pages:
         WebTranspiler().transpile(program)
-        for warn in lint_accessibility_and_seo(program):
+        warnings = lint_accessibility_and_seo(program)
+        for warn in warnings:
             print(warn)
-    print(f"AXOM jaanch safal! {len(watched_files)} file(s) mein koi syntax error nahi mila.")
+    if warnings:
+        print(f"AXOM jaanch poora hua: {len(watched_files)} file(s) valid hain, {len(warnings)} warning(s) mile.")
+    else:
+        print(f"AXOM jaanch safal! {len(watched_files)} file(s) mein koi syntax error ya warning nahi mila.")
     return 0
 
 
