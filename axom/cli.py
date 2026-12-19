@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 from typing import Dict, List, Optional
 from axom import __version__
+from axom.frontend import lint_accessibility_and_seo
 from axom.interpreter import AxomRuntimeError, Interpreter
 from axom.lexer import LexerError
 from axom.parser import ParseError
@@ -34,11 +35,15 @@ def _copy_static_assets(target_path: Path, out_dir: Path) -> List[str]:
 
 
 def _build_target(
-    target_path: Path, out_dir: Path, dev_mode: bool = False, single_file: bool = False
+    target_path: Path,
+    out_dir: Path,
+    dev_mode: bool = False,
+    single_file: bool = False,
+    minify: bool = False,
 ) -> List[Path]:
     program, watched_files = load_program(target_path)
     bundle = WebTranspiler().transpile(
-        program, dev_mode=dev_mode, single_file=single_file
+        program, dev_mode=dev_mode, single_file=single_file, minify=minify
     )
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "index.html").write_text(bundle.html, encoding="utf-8")
@@ -68,9 +73,13 @@ def cmd_run(file_path: Path) -> int:
 
 
 def cmd_build(
-    file_path: Path, out_dir: Path, dev_mode: bool = False, single_file: bool = False
+    file_path: Path,
+    out_dir: Path,
+    dev_mode: bool = False,
+    single_file: bool = False,
+    minify: bool = False,
 ) -> int:
-    _build_target(Path(file_path), out_dir, dev_mode=dev_mode, single_file=single_file)
+    _build_target(Path(file_path), out_dir, dev_mode=dev_mode, single_file=single_file, minify=minify)
     return 0
 
 
@@ -88,6 +97,8 @@ def cmd_check(target_path: Path) -> int:
     has_pages = any(type(s).__name__ == "PageNode" for s in program.statements)
     if has_pages:
         WebTranspiler().transpile(program)
+        for warn in lint_accessibility_and_seo(program):
+            print(warn)
     print(f"AXOM jaanch safal! {len(watched_files)} file(s) mein koi syntax error nahi mila.")
     return 0
 
@@ -207,6 +218,11 @@ def main(argv=None) -> int:
         action="store_true",
         help="Bundle HTML, CSS, and JS into a single index.html",
     )
+    build_p.add_argument(
+        "--minify",
+        action="store_true",
+        help="Minify HTML, CSS, and JS for production",
+    )
 
     dev_p = subparsers.add_parser(
         "dev",
@@ -243,7 +259,10 @@ def main(argv=None) -> int:
             return cmd_run(Path(args.target))
         if args.command in ("build", "banao"):
             return cmd_build(
-                Path(args.target), Path(args.out), single_file=args.single_file
+                Path(args.target),
+                Path(args.out),
+                single_file=args.single_file,
+                minify=args.minify,
             )
         if args.command in ("dev", "chalao"):
             return cmd_dev(Path(args.target), Path(args.out), port=args.port)

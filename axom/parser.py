@@ -67,6 +67,7 @@ from axom.ast_nodes import (
     SignatureNode,
     SkeletonNode,
     SliderNode,
+    SlotNode,
     StarRatingNode,
     StyleDecl,
     SvgNode,
@@ -615,11 +616,30 @@ class Parser:
                         break
             self._expect("RPAREN", "Expected ')' after component parameters")
         self._expect("LBRACE", "Expected '{' after component header")
+        states: List[Tuple[str, Any]] = []
+        styles: List[Tuple[str, Any]] = []
         body: List[Any] = []
         while not self._check("RBRACE") and not self._check("EOF"):
-            body.append(self._parse_ui_element())
+            if self._check("STATE"):
+                self._advance()
+                s_tok = self._expect("IDENT", "Expected state variable name after 'stithi'")
+                self._expect("EQUAL", "Expected '=' after state variable")
+                init_expr = self._parse_expression()
+                self._consume_optional_semicolon()
+                states.append((str(s_tok.value), init_expr))
+            elif self._check("STYLE"):
+                styles.extend(self._parse_style_block())
+            else:
+                body.append(self._parse_ui_element())
         self._expect("RBRACE", "Expected '}' to close component")
-        return ComponentDecl(name=str(name_tok.value), params=params, body=body, line=kw.line)
+        return ComponentDecl(
+            name=str(name_tok.value),
+            params=params,
+            states=states,
+            styles=styles,
+            body=body,
+            line=kw.line,
+        )
 
     def _parse_page(self) -> PageNode:
         kw = self._advance()  # page
@@ -1472,6 +1492,12 @@ class Parser:
             self._expect("RBRACE", "Expected '}' to close UI loop block")
             return UIForInNode(var_name=str(var_tok.value), iterable=iterable, body=loop_body, line=tok.line)
 
+        if tok.kind == "SLOT":
+            self._advance()
+            self._expect("LPAREN", "Expected '(' after 'andar'")
+            self._expect("RPAREN", "Expected ')' after 'andar('")
+            return SlotNode(line=tok.line)
+
         if tok.kind == "IDENT":
             name_tok = self._advance()
             self._expect("LPAREN", f"Expected '(' after component '{name_tok.value}'")
@@ -1482,7 +1508,12 @@ class Parser:
                     if not self._match("COMMA"):
                         break
             self._expect("RPAREN", "Expected ')' after component arguments")
-            return ComponentCallNode(name=str(name_tok.value), args=args, line=name_tok.line)
+            children: List[Any] = []
+            if self._match("LBRACE"):
+                while not self._check("RBRACE") and not self._check("EOF"):
+                    children.append(self._parse_ui_element())
+                self._expect("RBRACE", "Expected '}' to close component children block")
+            return ComponentCallNode(name=str(name_tok.value), args=args, children=children, line=name_tok.line)
 
         raise ParseError(f"Expected UI element (heading, paragraph, box, button, input, image, link), got '{tok.value}'", tok)
 

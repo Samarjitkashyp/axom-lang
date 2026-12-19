@@ -150,6 +150,9 @@ KEYWORDS = {
     "shortcut": "SHORTCUT",
     "khojPehchaan": "SEO",
     "seo": "SEO",
+    "stithi": "STATE",
+    "andar": "SLOT",
+    "slot": "SLOT",
     "madad": "TOOLTIP",
     # Inline & void tags
     "bold": "BOLD",

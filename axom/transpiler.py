@@ -5,6 +5,17 @@ import json
 import re
 from dataclasses import dataclass, replace
 from typing import Any, Dict, List, Optional, Tuple
+from axom.frontend import (
+    BASE_CSS,
+    CSS_PROP_MAP,
+    RUNTIME_JS_HELPERS,
+    build_css_rule,
+    build_seo_head_and_files,
+    minify_css,
+    minify_html,
+    minify_js,
+    to_css_prop as _to_css_prop,
+)
 from axom.interpreter import BUILTIN_ALIASES, METHOD_ALIASES
 from axom.ast_nodes import (
     AccordionNode,
@@ -69,6 +80,7 @@ from axom.ast_nodes import (
     SignatureNode,
     SkeletonNode,
     SliderNode,
+    SlotNode,
     StarRatingNode,
     StyleDecl,
     SvgNode,
@@ -88,150 +100,6 @@ from axom.ast_nodes import (
     VoidTagNode,
     WhileStmt,
 )
-
-
-CSS_PROP_MAP = {
-    # Colors & Backgrounds
-    "background": "background",
-    "backgroundColor": "background-color",
-    "backgroundImage": "background-image",
-    "backgroundSize": "background-size",
-    "backgroundPosition": "background-position",
-    "backgroundRepeat": "background-repeat",
-    "color": "color",
-    "opacity": "opacity",
-    # Typography
-    "font": "font-family",
-    "fontFamily": "font-family",
-    "fontSize": "font-size",
-    "fontWeight": "font-weight",
-    "fontStyle": "font-style",
-    "lineHeight": "line-height",
-    "letterSpacing": "letter-spacing",
-    "textAlign": "text-align",
-    "align": "text-align",
-    "textTransform": "text-transform",
-    "textDecoration": "text-decoration",
-    "whiteSpace": "white-space",
-    # Spacing
-    "padding": "padding",
-    "paddingTop": "padding-top",
-    "paddingRight": "padding-right",
-    "paddingBottom": "padding-bottom",
-    "paddingLeft": "padding-left",
-    "margin": "margin",
-    "marginTop": "margin-top",
-    "marginRight": "margin-right",
-    "marginBottom": "margin-bottom",
-    "marginLeft": "margin-left",
-    # Borders & Shadows
-    "radius": "border-radius",
-    "borderRadius": "border-radius",
-    "border": "border",
-    "borderTop": "border-top",
-    "borderRight": "border-right",
-    "borderBottom": "border-bottom",
-    "borderLeft": "border-left",
-    "borderColor": "border-color",
-    "borderWidth": "border-width",
-    "borderStyle": "border-style",
-    "outline": "outline",
-    "shadow": "box-shadow",
-    "boxShadow": "box-shadow",
-    # Sizing & Box Model
-    "width": "width",
-    "minWidth": "min-width",
-    "maxWidth": "max-width",
-    "height": "height",
-    "minHeight": "min-height",
-    "maxHeight": "max-height",
-    "boxSizing": "box-sizing",
-    "overflow": "overflow",
-    "overflowX": "overflow-x",
-    "overflowY": "overflow-y",
-    # Layout (Flexbox & Grid)
-    "display": "display",
-    "gap": "gap",
-    "rowGap": "row-gap",
-    "columnGap": "column-gap",
-    "flex": "flex",
-    "flexDirection": "flex-direction",
-    "flexWrap": "flex-wrap",
-    "justifyContent": "justify-content",
-    "alignItems": "align-items",
-    "alignSelf": "align-self",
-    "placeItems": "place-items",
-    "gridColumn": "grid-column",
-    "gridRow": "grid-row",
-    # Positioning & Interaction
-    "position": "position",
-    "top": "top",
-    "right": "right",
-    "bottom": "bottom",
-    "left": "left",
-    "zIndex": "z-index",
-    "cursor": "cursor",
-    "userSelect": "user-select",
-    "pointerEvents": "pointer-events",
-    "transition": "transition",
-    "transform": "transform",
-    "animation": "animation",
-    # Pure Hinglish CSS properties
-    "pichhe": "background",
-    "pichheRang": "background-color",
-    "pichheChitra": "background-image",
-    "rang": "color",
-    "chhupna": "opacity",
-    "likhai": "font-family",
-    "likhaiSize": "font-size",
-    "likhaiMota": "font-weight",
-    "lineUnchai": "line-height",
-    "aksharFaasla": "letter-spacing",
-    "seedha": "text-align",
-    "andarJagah": "padding",
-    "andarUpar": "padding-top",
-    "andarNeeche": "padding-bottom",
-    "andarBaaye": "padding-left",
-    "andarDaaye": "padding-right",
-    "baharJagah": "margin",
-    "baharUpar": "margin-top",
-    "baharNeeche": "margin-bottom",
-    "baharBaaye": "margin-left",
-    "baharDaaye": "margin-right",
-    "golai": "border-radius",
-    "kinara": "border",
-    "kinaraRang": "border-color",
-    "chhaya": "box-shadow",
-    "chaudai": "width",
-    "zyadaChaudai": "max-width",
-    "kamChaudai": "min-width",
-    "unchai": "height",
-    "kamUnchai": "min-height",
-    "zyadaUnchai": "max-height",
-    "dikhaawat": "display",
-    "faasla": "gap",
-    "sajawatDisha": "flex-direction",
-    "beechMein": "justify-content",
-    "seedhMein": "align-items",
-    "jagah": "position",
-    "upar": "top",
-    "neeche": "bottom",
-    "baaye": "left",
-    "daaye": "right",
-    "parat": "z-index",
-    "haath": "cursor",
-    "badlaav": "transition",
-    "ghoomna": "transform",
-    "chalchitra": "animation",
-}
-
-
-def _to_css_prop(key: str) -> str:
-    if key in CSS_PROP_MAP:
-        return CSS_PROP_MAP[key]
-    if key.startswith("--"):
-        return key
-    return re.sub(r"([a-z0-9])([A-Z])", r"\1-\2", key).lower()
 
 
 class TranspileError(Exception):
@@ -274,12 +142,20 @@ class WebTranspiler:
         self._tokens: List[Tuple[str, Any]] = []
         self._google_fonts: List[str] = []
         self._components: Dict[str, ComponentDecl] = {}
+        self._comp_instance_counter = 0
+        self._scoped_comp_css_done: set = set()
 
     def _next_id(self, prefix: str = "axom-el") -> str:
         self._id_counter += 1
         return f"{prefix}-{self._id_counter}"
 
-    def transpile(self, program: Program, dev_mode: bool = False, single_file: bool = False) -> WebBundle:
+    def transpile(
+        self,
+        program: Program,
+        dev_mode: bool = False,
+        single_file: bool = False,
+        minify: bool = False,
+    ) -> WebBundle:
         pages = [s for s in program.statements if isinstance(s, PageNode)]
         if not pages:
             raise TranspileError("No 'page' block found. Add `page Home { ... }` to build a website.")
@@ -310,94 +186,7 @@ class WebTranspiler:
         ]
 
         # Base CSS reset + clean defaults
-        self._css_rules.append(
-            "* { box-sizing: border-box; margin: 0; padding: 0; }\n"
-            "body { font-family: system-ui, -apple-system, sans-serif; line-height: 1.6; padding: 32px; }\n"
-            "button { cursor: pointer; font-size: 1rem; padding: 10px 20px; border: none; "
-            "border-radius: 8px; background: #2563eb; color: #ffffff; transition: opacity 0.15s ease; }\n"
-            "button:hover { opacity: 0.9; }\n"
-            "input { font-size: 1rem; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 8px; "
-            "width: 100%; max-width: 360px; margin-bottom: 12px; display: block; }\n"
-            "img { max-width: 100%; height: auto; border-radius: 8px; display: block; margin-bottom: 12px; }\n"
-            "a { color: #2563eb; text-decoration: none; font-weight: 500; }\n"
-            "a:hover { text-decoration: underline; }\n"
-            "h1 { font-size: 2.25rem; margin-bottom: 12px; }\n"
-            "p { font-size: 1.05rem; margin-bottom: 16px; }\n"
-            "ul, ol { margin: 0 0 16px 24px; }\n"
-            "li { margin-bottom: 6px; }\n"
-            "table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }\n"
-            "th, td { border: 1px solid #cbd5e1; padding: 10px 12px; text-align: left; }\n"
-            "th { background: #f1f5f9; font-weight: 600; }\n"
-            "video, iframe { max-width: 100%; border-radius: 8px; display: block; margin-bottom: 12px; }\n"
-            "audio { width: 100%; max-width: 480px; display: block; margin-bottom: 12px; }\n"
-            "iframe { border: 1px solid #cbd5e1; width: 100%; min-height: 360px; }\n"
-            "form { margin: 16px 0; }\n"
-            "label { display: block; font-weight: 500; margin-bottom: 6px; }\n"
-            "textarea, select { font-size: 1rem; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 8px; "
-            "width: 100%; max-width: 360px; margin-bottom: 12px; display: block; font-family: inherit; }\n"
-            "textarea { min-height: 100px; resize: vertical; }\n"
-            ".axom-check { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; cursor: pointer; font-weight: 400; }\n"
-            ".axom-check input { width: auto; max-width: none; margin-bottom: 0; display: inline-block; }\n"
-            ".axom-box { margin: 16px 0; }\n"
-            ".axom-grid { display: grid; margin: 16px 0; }\n"
-            "@media (max-width: 768px) { .axom-grid { grid-template-columns: 1fr !important; } }\n"
-            "dialog.axom-modal { margin: auto; padding: 24px; border: none; border-radius: 12px; max-width: 520px; width: 90%; box-shadow: 0 20px 40px rgba(0,0,0,0.2); }\n"
-            "dialog.axom-modal::backdrop { background: rgba(15, 23, 42, 0.55); }\n"
-            "progress { width: 100%; max-width: 360px; height: 14px; display: block; margin-bottom: 12px; }\n"
-            "body.axom-dark { background: #0f172a; color: #f8fafc; }\n"
-            ".axom-err { display: block; color: #dc2626; font-size: 0.85rem; margin-top: -8px; margin-bottom: 10px; min-height: 1.1em; }\n"
-            ".axom-skeleton { border-radius: 10px; background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%); background-size: 200% 100%; animation: _axomShimmer 1.4s infinite; margin-bottom: 12px; }\n"
-            "@keyframes _axomShimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }\n"
-            "[data-axom-reveal] { opacity: 0; transform: translateY(16px); transition: opacity 0.6s ease, transform 0.6s ease; }\n"
-            "[data-axom-reveal='zoom'] { transform: scale(0.92); }\n"
-            "[data-axom-reveal].axom-visible { opacity: 1; transform: none; }\n"
-            "#_axom-toast-box { position: fixed; bottom: 24px; right: 24px; display: flex; flex-direction: column; gap: 10px; z-index: 9999; }\n"
-            ".axom-toast { padding: 12px 18px; border-radius: 10px; color: #fff; font-weight: 500; box-shadow: 0 8px 24px rgba(0,0,0,0.18); background: #1e293b; }\n"
-            ".axom-toast-safal { background: #059669; }\n"
-            ".axom-toast-galti { background: #dc2626; }\n"
-            ".axom-toast-chetaavni { background: #d97706; }\n"
-            ".axom-tabs { margin: 16px 0; }\n"
-            ".axom-tab-bar { display: flex; gap: 8px; border-bottom: 2px solid #e2e8f0; margin-bottom: 14px; }\n"
-            ".axom-tab-btn { background: transparent; color: #475569; border-radius: 8px 8px 0 0; padding: 8px 16px; }\n"
-            ".axom-tab-btn.active { background: #2563eb; color: #ffffff; }\n"
-            ".axom-tab-panel { display: none; }\n"
-            ".axom-tab-panel.active { display: block; }\n"
-            ".axom-slider { position: relative; max-width: 600px; margin: 16px 0; }\n"
-            ".axom-slider img { width: 100%; border-radius: 12px; display: block; }\n"
-            ".axom-slider-nav { display: flex; justify-content: space-between; margin-top: 8px; }\n"
-            ".axom-badge { display: inline-block; padding: 4px 12px; font-size: 0.85rem; font-weight: 600; border-radius: 999px; background: #dbeafe; color: #1d4ed8; margin-right: 6px; }\n"
-            ".axom-avatar { border-radius: 50%; object-fit: cover; display: inline-block; }\n"
-            ".axom-accordion { margin: 16px 0; display: flex; flex-direction: column; gap: 10px; }\n"
-            ".axom-faq { border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px 16px; background: #ffffff; }\n"
-            ".axom-faq summary { cursor: pointer; font-weight: 600; list-style: none; }\n"
-            ".axom-faq-body { margin-top: 10px; padding-top: 10px; border-top: 1px solid #e2e8f0; }\n"
-            ".axom-menu { position: relative; display: inline-block; margin: 8px 0; }\n"
-            ".axom-menu-list { display: none; position: absolute; top: 100%; left: 0; min-width: 180px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px; box-shadow: 0 10px 24px rgba(0,0,0,0.12); z-index: 50; margin-top: 6px; }\n"
-            ".axom-menu-list.open { display: flex; flex-direction: column; gap: 8px; }\n"
-            ".axom-codebox { position: relative; background: #0f172a; color: #e2e8f0; border-radius: 10px; padding: 16px; margin: 12px 0; font-family: ui-monospace, SFMono-Regular, monospace; overflow-x: auto; }\n"
-            ".axom-codebox pre { margin: 0; white-space: pre-wrap; }\n"
-            ".axom-copy-btn { position: absolute; top: 10px; right: 10px; font-size: 0.8rem; padding: 4px 10px; background: #334155; }\n"
-            ".axom-pass-wrap { position: relative; display: inline-flex; align-items: center; width: 100%; max-width: 360px; margin-bottom: 12px; }\n"
-            ".axom-pass-wrap input { margin-bottom: 0; padding-right: 42px; width: 100%; }\n"
-            ".axom-eye-btn { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: transparent; color: #475569; padding: 4px 6px; font-size: 1rem; border-radius: 6px; }\n"
-            ".axom-qr { display: inline-block; padding: 8px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; margin: 8px 0; }\n"
-            ".axom-counter { font-weight: 700; font-variant-numeric: tabular-nums; display: inline-block; }\n"
-            "#_axom-offline-banner { position: fixed; top: 0; left: 0; right: 0; background: #dc2626; color: #ffffff; text-align: center; padding: 10px 16px; font-weight: 600; z-index: 9999; display: none; }\n"
-            ".axom-camera { display: flex; flex-direction: column; gap: 10px; max-width: 360px; margin: 12px 0; }\n"
-            ".axom-camera video, .axom-cam-preview { width: 100%; border-radius: 10px; border: 1px solid #cbd5e1; }\n"
-            ".axom-sign-wrap { display: inline-flex; flex-direction: column; gap: 8px; margin: 12px 0; }\n"
-            ".axom-sign-canvas { border: 2px dashed #94a3b8; border-radius: 10px; background: #ffffff; touch-action: none; cursor: crosshair; }\n"
-            ".axom-dropzone { border: 2px dashed #3b82f6; border-radius: 12px; padding: 24px; text-align: center; background: #eff6ff; cursor: pointer; margin: 12px 0; transition: background 0.15s ease; }\n"
-            ".axom-dropzone.dragover { background: #dbeafe; }\n"
-            ".axom-countdown { font-weight: 700; font-variant-numeric: tabular-nums; font-size: 1.25rem; display: inline-block; }\n"
-            ".axom-stars { display: inline-flex; gap: 4px; margin: 8px 0; }\n"
-            ".axom-star { background: transparent; color: #cbd5e1; font-size: 1.6rem; padding: 2px 4px; border-radius: 4px; }\n"
-            ".axom-star.active { color: #f59e0b; }\n"
-            "#_axom-read-progress { position: fixed; top: 0; left: 0; height: 4px; width: 0%; background: #2563eb; z-index: 9998; transition: width 0.08s linear; }\n"
-            "#_axom-top-btn { position: fixed; bottom: 24px; right: 24px; display: none; z-index: 9997; border-radius: 999px; padding: 10px 16px; box-shadow: 0 8px 20px rgba(0,0,0,0.2); }\n"
-            "@keyframes axomFall { 0% { transform: translateY(-10vh) rotate(0deg); opacity: 1; } 100% { transform: translateY(105vh) rotate(540deg); opacity: 0; } }\n"
-            ".axom-confetti { position: fixed; top: 0; width: 10px; height: 10px; z-index: 9999; pointer-events: none; animation: axomFall 2.4s linear forwards; }"
-        )
+        self._css_rules.append(BASE_CSS)
 
         if self._tokens:
             token_lines = [":root {"]
@@ -477,109 +266,11 @@ class WebTranspiler:
                 f'  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family={fam_q}:wght@400;500;600;700&display=swap" />'
             )
 
-        seo = getattr(head_page, "seo", {}) or {}
-        html_lang = html.escape(str(seo.get("bhasha") or seo.get("lang") or "en"))
-        sitemap_xml = ""
-        robots_txt = ""
-        if seo:
-            seo_desc = seo.get("vivaran") or seo.get("description")
-            seo_kw = seo.get("shabd") or seo.get("keywords")
-            seo_img = seo.get("tasveer") or seo.get("image")
-            seo_url = seo.get("pata") or seo.get("url")
-            seo_author = seo.get("lekhak") or seo.get("author")
-            seo_type = seo.get("prakar") or seo.get("type") or "website"
-            seo_index = seo.get("dikhao", seo.get("index", True))
-            seo_schema = seo.get("schema")
-
-            if seo_desc:
-                head_extra_lines.append(f'  <meta name="description" content="{html.escape(str(seo_desc))}" />')
-            if seo_kw:
-                head_extra_lines.append(f'  <meta name="keywords" content="{html.escape(str(seo_kw))}" />')
-            if seo_author:
-                head_extra_lines.append(f'  <meta name="author" content="{html.escape(str(seo_author))}" />')
-            robots_val = "index, follow" if seo_index else "noindex, nofollow"
-            head_extra_lines.append(f'  <meta name="robots" content="{robots_val}" />')
-            if seo_url:
-                head_extra_lines.append(f'  <link rel="canonical" href="{html.escape(str(seo_url))}" />')
-
-            # OpenGraph
-            head_extra_lines.append(f'  <meta property="og:title" content="{page_title}" />')
-            head_extra_lines.append(f'  <meta property="og:type" content="{html.escape(str(seo_type))}" />')
-            if seo_desc:
-                head_extra_lines.append(f'  <meta property="og:description" content="{html.escape(str(seo_desc))}" />')
-            if seo_img:
-                head_extra_lines.append(f'  <meta property="og:image" content="{html.escape(str(seo_img))}" />')
-            if seo_url:
-                head_extra_lines.append(f'  <meta property="og:url" content="{html.escape(str(seo_url))}" />')
-
-            # Twitter / X Card
-            tw_card = "summary_large_image" if seo_img else "summary"
-            head_extra_lines.append(f'  <meta name="twitter:card" content="{tw_card}" />')
-            head_extra_lines.append(f'  <meta name="twitter:title" content="{page_title}" />')
-            if seo_desc:
-                head_extra_lines.append(f'  <meta name="twitter:description" content="{html.escape(str(seo_desc))}" />')
-            if seo_img:
-                head_extra_lines.append(f'  <meta name="twitter:image" content="{html.escape(str(seo_img))}" />')
-
-            # JSON-LD Structured Data
-            ld_data: Dict[str, Any] = {
-                "@context": "https://schema.org",
-                "@type": str(seo_schema or "WebSite"),
-                "name": head_page.title or head_page.name,
-            }
-            if seo_desc:
-                ld_data["description"] = str(seo_desc)
-            if seo_url:
-                ld_data["url"] = str(seo_url)
-            if seo_img:
-                ld_data["image"] = str(seo_img)
-            if seo_author:
-                ld_data["author"] = {"@type": "Person", "name": str(seo_author)}
-            head_extra_lines.append(f'  <script type="application/ld+json">{json.dumps(ld_data, ensure_ascii=False)}</script>')
-
-            # Auto sitemap.xml & robots.txt
-            base_url = str(seo_url or "https://example.com").rstrip("/")
-            route_paths = [r.path for r in routes] if routes else ["/"]
-            url_entries = "\n".join(
-                f"  <url><loc>{html.escape(base_url + (p if p.startswith('/') else '/' + p))}</loc></url>"
-                for p in route_paths
-            )
-            sitemap_xml = (
-                '<?xml version="1.0" encoding="UTF-8"?>\n'
-                '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-                f"{url_entries}\n"
-                "</urlset>\n"
-            )
-            robots_rule = "Allow: /" if seo_index else "Disallow: /"
-            robots_txt = f"User-agent: *\n{robots_rule}\nSitemap: {base_url}/sitemap.xml\n"
-
+        seo_lines, html_lang, sitemap_xml, robots_txt = build_seo_head_and_files(head_page, page_title, routes)
+        head_extra_lines.extend(seo_lines)
         head_extra_html = ("\n" + "\n".join(head_extra_lines)) if head_extra_lines else ""
 
-        js_lines = [
-            "// Generated by AXOM LANG",
-            "try { if (localStorage.getItem('axom_theme') === 'dark') document.body.classList.add('axom-dark'); } catch (_) {}",
-            "function _axomToggleTheme() { document.body.classList.toggle('axom-dark'); try { localStorage.setItem('axom_theme', document.body.classList.contains('axom-dark') ? 'dark' : 'light'); } catch (_) {} }",
-            "function _axomToast(msg, kind = 'jaankari') { let box = document.getElementById('_axom-toast-box'); if (!box) { box = document.createElement('div'); box.id = '_axom-toast-box'; document.body.appendChild(box); } const t = document.createElement('div'); t.className = 'axom-toast axom-toast-' + kind; t.textContent = String(msg); box.appendChild(t); setTimeout(() => t.remove(), 3000); }",
-            "function _axomDownload(filename, content) { const b = new Blob([String(content)], { type: 'text/plain;charset=utf-8' }); const u = URL.createObjectURL(b); const a = document.createElement('a'); a.href = u; a.download = String(filename); document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(u); }",
-            "function _axomSearch(list, q) { const needle = String(q).toLowerCase(); return (list || []).filter((it) => (typeof it === 'object' ? JSON.stringify(it) : String(it)).toLowerCase().includes(needle)); }",
-            "function _axomSpeak(txt) { if (typeof window !== 'undefined' && 'speechSynthesis' in window) { window.speechSynthesis.cancel(); window.speechSynthesis.speak(new SpeechSynthesisUtterance(String(txt))); } }",
-            "function _axomListen(setter) { const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) { _axomToast('Voice input is browser me supported nahi hai', 'chetavni'); return; } const r = new SR(); r.lang = 'en-IN'; r.onresult = (e) => { const t = e.results?.[0]?.[0]?.transcript || ''; setter(t); _axomRender(); }; r.start(); }",
-            "function _axomShare(title, text, url) { const data = { title: String(title || document.title), text: String(text || ''), url: String(url || location.href) }; if (navigator.share) { navigator.share(data).catch(() => {}); } else if (navigator.clipboard) { navigator.clipboard.writeText(data.url); _axomToast('Link copy ho gaya!', 'safalta'); } }",
-            "function _axomPrint() { window.print(); }",
-            "function _axomNetWatch() { let b = document.getElementById('_axom-offline-banner'); if (!b) { b = document.createElement('div'); b.id = '_axom-offline-banner'; b.textContent = 'Internet connection nahi hai'; document.body.appendChild(b); } const upd = () => { b.style.display = navigator.onLine ? 'none' : 'block'; }; window.addEventListener('online', upd); window.addEventListener('offline', upd); upd(); }",
-            "function _axomQrSvg(text, size) { const n = 21; const s = String(text || ''); let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } const isFinder = (r, c, fr, fc) => { const dr = r - fr, dc = c - fc; if (dr < 0 || dr > 6 || dc < 0 || dc > 6) return null; return dr === 0 || dr === 6 || dc === 0 || dc === 6 || (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4); }; let rects = ''; for (let r = 0; r < n; r++) { for (let c = 0; c < n; c++) { let on = isFinder(r, c, 0, 0); if (on === null) on = isFinder(r, c, 0, n - 7); if (on === null) on = isFinder(r, c, n - 7, 0); if (on === null) { if ((r === 6 || c === 6) && r >= 8 && c >= 8) on = (r + c) % 2 === 0; else { h ^= (r * 31 + c * 17 + s.length); h = Math.imul(h, 16777619); on = ((h >>> 0) % 2) === 0; } } if (on) rects += `<rect x=\"${c}\" y=\"${r}\" width=\"1\" height=\"1\" fill=\"#0f172a\"/>`; } } const px = String(size || '160px'); return `<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 ${n} ${n}\" width=\"${px}\" height=\"${px}\" shape-rendering=\"crispEdges\"><rect width=\"${n}\" height=\"${n}\" fill=\"#ffffff\"/>${rects}</svg>`; }",
-            "let _axomLang = 'en'; try { _axomLang = localStorage.getItem('axom_lang') || 'en'; } catch (_) {}",
-            "function _axomSetLang(c) { _axomLang = String(c || 'en'); try { localStorage.setItem('axom_lang', _axomLang); } catch (_) {} _axomRender(); }",
-            "function _axomLangText(m) { if (!m || typeof m !== 'object') return String(m || ''); return m[_axomLang] ?? m.en ?? Object.values(m)[0] ?? ''; }",
-            "function _axomConfetti() { const cols = ['#2563eb', '#16a34a', '#f59e0b', '#dc2626', '#9333ea']; for (let i = 0; i < 36; i++) { const d = document.createElement('div'); d.className = 'axom-confetti'; d.style.left = Math.random() * 100 + 'vw'; d.style.background = cols[i % cols.length]; d.style.animationDelay = (Math.random() * 0.4) + 's'; document.body.appendChild(d); setTimeout(() => d.remove(), 2900); } }",
-            "function _axomWordCount(t) { const s = String(t || '').trim(); return s ? s.split(/\\s+/).length : 0; }",
-            "function _axomReadTime(t) { const mins = Math.max(1, Math.ceil(_axomWordCount(t) / 200)); return mins + ' min padhne mein lagenge'; }",
-            "function _axomCopy(t) { if (navigator.clipboard) { navigator.clipboard.writeText(String(t ?? '')); _axomToast('Copy ho gaya!', 'safalta'); } }",
-            "async function _axomPaste(setter) { if (navigator.clipboard && navigator.clipboard.readText) { try { const t = await navigator.clipboard.readText(); setter(t); _axomRender(); } catch (_) {} } }",
-            "function _axomScrollTopBtn() { let b = document.getElementById('_axom-top-btn'); if (!b) { b = document.createElement('button'); b.id = '_axom-top-btn'; b.type = 'button'; b.textContent = 'Upar Jaao'; b.onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' }); document.body.appendChild(b); window.addEventListener('scroll', () => { b.style.display = window.scrollY > 150 ? 'block' : 'none'; }); } }",
-            "function _axomScrollProgress() { let p = document.getElementById('_axom-read-progress'); if (!p) { p = document.createElement('div'); p.id = '_axom-read-progress'; document.body.appendChild(p); const upd = () => { const h = document.documentElement.scrollHeight - window.innerHeight; p.style.width = (h > 0 ? Math.min(100, (window.scrollY / h) * 100) : 0) + '%'; }; window.addEventListener('scroll', upd); upd(); } }",
-            "function _axomMatchShortcut(e, combo) { const parts = String(combo).toLowerCase().split('+').map((s) => s.trim()); const key = parts[parts.length - 1]; const needCtrl = parts.includes('ctrl'); const needAlt = parts.includes('alt'); const needShift = parts.includes('shift'); return e.ctrlKey === needCtrl && e.altKey === needAlt && e.shiftKey === needShift && e.key.toLowerCase() === key; }",
-        ]
+        js_lines = list(RUNTIME_JS_HELPERS)
         for stmt in logic_stmts:
             js_lines.append(self._emit_js_stmt(stmt, indent=0))
 
@@ -891,35 +582,59 @@ class WebTranspiler:
             js_lines.append("_axomRender();")
 
         if routes:
-            route_map = {
-                r.path: {
+            route_list = [
+                {
+                    "path": r.path,
                     "id": f"axom-page-{r.page_name}",
                     "title": pages_by_name[r.page_name].title or r.page_name,
                 }
                 for r in routes
-            }
+            ]
             default_path = routes[0].path
-            js_lines.append(f"\nconst _axomRoutes = {json.dumps(route_map)};")
+            js_lines.append(f"\nconst _axomRoutes = {json.dumps(route_list)};")
+            js_lines.append("let _axomRouteParams = {};")
             js_lines.append(
+                f"function _axomMatchRoute(urlPath) {{\n"
+                f"  const clean = (urlPath || '/').split('?')[0];\n"
+                f"  for (const r of _axomRoutes) {{\n"
+                f"    if (r.path === '*') continue;\n"
+                f"    if (r.path === clean) return {{ route: r, params: {{}} }};\n"
+                f"    const rSegs = r.path.split('/').filter(Boolean);\n"
+                f"    const uSegs = clean.split('/').filter(Boolean);\n"
+                f"    if (rSegs.length === uSegs.length) {{\n"
+                f"      const p = {{}}; let ok = true;\n"
+                f"      for (let i = 0; i < rSegs.length; i++) {{\n"
+                f"        if (rSegs[i].startsWith(':')) p[rSegs[i].slice(1)] = decodeURIComponent(uSegs[i]);\n"
+                f"        else if (rSegs[i] !== uSegs[i]) {{ ok = false; break; }}\n"
+                f"      }}\n"
+                f"      if (ok) return {{ route: r, params: p }};\n"
+                f"    }}\n"
+                f"  }}\n"
+                f"  const notFound = _axomRoutes.find((r) => r.path === '*');\n"
+                f"  return {{ route: notFound || _axomRoutes[0], params: {{}} }};\n"
+                f"}}\n"
                 f"function _axomNavigate(path, push = true) {{\n"
-                f"  const target = _axomRoutes[path] || _axomRoutes[{json.dumps(default_path)}];\n"
+                f"  const matched = _axomMatchRoute(path);\n"
+                f"  _axomRouteParams = matched.params;\n"
+                f"  const target = matched.route;\n"
                 f"  document.querySelectorAll('.axom-page').forEach((el) => {{ el.style.display = 'none'; }});\n"
                 f"  const active = document.getElementById(target.id);\n"
                 f"  if (active) active.style.display = 'block';\n"
                 f"  document.title = target.title;\n"
-                f"  if (push && location.pathname !== path) history.pushState({{}}, '', path);\n"
+                f"  if (push && (location.pathname + location.search) !== path) history.pushState({{}}, '', path);\n"
+                f"  _axomRender();\n"
                 f"}}\n"
                 f"document.addEventListener('click', (e) => {{\n"
                 f"  const a = e.target.closest('a');\n"
                 f"  if (!a) return;\n"
                 f"  const href = a.getAttribute('href');\n"
-                f"  if (href && _axomRoutes[href]) {{\n"
+                f"  if (href && href.startsWith('/')) {{\n"
                 f"    e.preventDefault();\n"
                 f"    _axomNavigate(href, true);\n"
                 f"  }}\n"
                 f"}});\n"
-                f"window.addEventListener('popstate', () => _axomNavigate(location.pathname, false));\n"
-                f"_axomNavigate(location.pathname, false);"
+                f"window.addEventListener('popstate', () => _axomNavigate(location.pathname + location.search, false));\n"
+                f"_axomNavigate(location.pathname + location.search, false);"
             )
 
         if dev_mode:
@@ -963,6 +678,11 @@ class WebTranspiler:
             "</html>\n"
         )
 
+        if minify:
+            html_output = minify_html(html_output)
+            css_output = minify_css(css_output)
+            js_output = minify_js(js_output)
+
         return WebBundle(
             html=html_output,
             css=css_output,
@@ -983,8 +703,26 @@ class WebTranspiler:
                     f"Component '{comp.name}' expects {len(comp.params)} argument(s), got {len(node.args)}."
                 )
             env_map = dict(zip(comp.params, node.args))
-            expanded = [self._substitute_ui(child, env_map) for child in comp.body]
-            return "\n".join(self._render_ui_node(c, indent, in_form=in_form) for c in expanded)
+            if getattr(comp, "states", None):
+                self._comp_instance_counter += 1
+                prefix = f"_c{self._comp_instance_counter}_"
+                for s_name, s_init in comp.states:
+                    scoped_name = f"{prefix}{s_name}"
+                    init_sub = self._substitute_expr(s_init, env_map)
+                    self._extra_js_events.insert(0, f"let {scoped_name} = {self._emit_js_expr(init_sub)};")
+                    env_map[s_name] = Identifier(name=scoped_name, line=comp.line)
+            expanded = [self._substitute_ui(child, env_map, slot_children=node.children) for child in comp.body]
+            rendered = "\n".join(self._render_ui_node(c, indent, in_form=in_form) for c in expanded)
+            if getattr(comp, "styles", None):
+                comp_cls = f"axom-comp-{comp.name}"
+                if comp.name not in self._scoped_comp_css_done:
+                    self._scoped_comp_css_done.add(comp.name)
+                    self._css_rules.append(self._build_css_rule(f".{comp_cls}", comp.styles))
+                return f'{pad}<div class="{comp_cls}">\n{rendered}\n{pad}</div>'
+            return rendered
+
+        if isinstance(node, SlotNode):
+            return ""
 
         if isinstance(node, HeadingNode):
             el_id = self._resolve_id(node.attrs, "heading")
@@ -1646,7 +1384,13 @@ class WebTranspiler:
             ]
         raise TranspileError(f"Unsupported element inside 'har ... mein' UI loop: {type(child).__name__}")
 
-    def _substitute_ui(self, node: Any, env: Dict[str, Any]) -> Any:
+    def _substitute_ui(
+        self, node: Any, env: Dict[str, Any], slot_children: Optional[List[Any]] = None
+    ) -> Any:
+        if isinstance(node, SlotNode):
+            if slot_children:
+                return BoxNode(children=list(slot_children), line=node.line)
+            return SlotNode(line=node.line)
         if isinstance(node, HeadingNode):
             return replace(node, text=self._substitute_expr(node.text, env))
         if isinstance(node, ParagraphNode):
@@ -1654,7 +1398,11 @@ class WebTranspiler:
         if isinstance(node, TextStyleNode):
             return replace(node, text=self._substitute_expr(node.text, env))
         if isinstance(node, ButtonNode):
-            return replace(node, label=self._substitute_expr(node.label, env))
+            return replace(
+                node,
+                label=self._substitute_expr(node.label, env),
+                on_click=[self._substitute_stmt(s, env) for s in node.on_click],
+            )
         if isinstance(node, ImageNode):
             return replace(
                 node,
@@ -1668,11 +1416,11 @@ class WebTranspiler:
                 href=self._substitute_expr(node.href, env),
             )
         if isinstance(node, BoxNode):
-            return replace(node, children=[self._substitute_ui(c, env) for c in node.children])
+            return replace(node, children=[self._substitute_ui(c, env, slot_children) for c in node.children])
         if isinstance(node, SemanticBoxNode):
-            return replace(node, children=[self._substitute_ui(c, env) for c in node.children])
+            return replace(node, children=[self._substitute_ui(c, env, slot_children) for c in node.children])
         if isinstance(node, ListNode):
-            return replace(node, children=[self._substitute_ui(c, env) for c in node.children])
+            return replace(node, children=[self._substitute_ui(c, env, slot_children) for c in node.children])
         if isinstance(node, ListItemNode):
             return replace(node, text=self._substitute_expr(node.text, env))
         if isinstance(node, TableNode):
@@ -1692,7 +1440,14 @@ class WebTranspiler:
         if isinstance(node, LabelNode):
             return replace(node, text=self._substitute_expr(node.text, env))
         if isinstance(node, InputNode):
-            return replace(node, placeholder=self._substitute_expr(node.placeholder, env))
+            b_var = env[node.bind_var].name if node.bind_var in env and isinstance(env[node.bind_var], Identifier) else node.bind_var
+            return replace(
+                node,
+                bind_var=b_var,
+                placeholder=self._substitute_expr(node.placeholder, env),
+                on_change=[self._substitute_stmt(s, env) for s in node.on_change],
+                on_key_press=[self._substitute_stmt(s, env) for s in node.on_key_press],
+            )
         if isinstance(node, TextareaNode):
             return replace(node, placeholder=self._substitute_expr(node.placeholder, env))
         if isinstance(node, SelectNode):
@@ -1751,7 +1506,28 @@ class WebTranspiler:
                 target=self._substitute_expr(expr.target, env),
                 index=self._substitute_expr(expr.index, env),
             )
+        if isinstance(expr, CallExpr):
+            return replace(expr, args=[self._substitute_expr(a, env) for a in expr.args])
         return expr
+
+    def _substitute_stmt(self, stmt: Any, env: Dict[str, Any]) -> Any:
+        if isinstance(stmt, AssignStmt):
+            target_name = env[stmt.name].name if stmt.name in env and isinstance(env[stmt.name], Identifier) else stmt.name
+            return replace(stmt, name=target_name, value=self._substitute_expr(stmt.value, env))
+        if isinstance(stmt, VarDecl):
+            return replace(stmt, value=self._substitute_expr(stmt.value, env))
+        if isinstance(stmt, ExprStmt):
+            return replace(stmt, expr=self._substitute_expr(stmt.expr, env))
+        if isinstance(stmt, PrintStmt):
+            return replace(stmt, expr=self._substitute_expr(stmt.expr, env))
+        if isinstance(stmt, IfStmt):
+            return replace(
+                stmt,
+                condition=self._substitute_expr(stmt.condition, env),
+                then_body=[self._substitute_stmt(s, env) for s in stmt.then_body],
+                else_body=[self._substitute_stmt(s, env) for s in stmt.else_body],
+            )
+        return stmt
 
     def _safe_js_ident(self, raw: str) -> str:
         return re.sub(r"[^a-zA-Z0-9_]", "_", raw)
@@ -1843,13 +1619,7 @@ class WebTranspiler:
         return ""
 
     def _build_css_rule(self, selector: str, styles: List[Tuple[str, Any]]) -> str:
-        lines = [f"{selector} {{"]
-        for key, val_expr in styles:
-            css_prop = _to_css_prop(key)
-            val = val_expr.value if isinstance(val_expr, Literal) else str(val_expr)
-            lines.append(f"  {css_prop}: {val};")
-        lines.append("}")
-        return "\n".join(lines)
+        return build_css_rule(selector, styles)
 
     def _emit_js_stmt(self, stmt: Any, indent: int = 0) -> str:
         pad = " " * indent
@@ -2079,5 +1849,11 @@ class WebTranspiler:
                 return "_axomScrollTopBtn()"
             if callee == "padhaiPatrika":
                 return "_axomScrollProgress()"
+            if callee == "raastaParam":
+                return f"(_axomRouteParams[String({args[0]})] || '')"
+            if callee == "queryParam":
+                return f"(new URLSearchParams(location.search).get(String({args[0]})) || '')"
+            if callee == "jaao":
+                return f"_axomNavigate(String({args[0]}), true)"
             return f"{callee}({', '.join(args)})"
         raise TranspileError(f"Unsupported JS expression: {type(expr).__name__}")

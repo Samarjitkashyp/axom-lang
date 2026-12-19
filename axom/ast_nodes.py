@@ -714,9 +714,16 @@ class LinkNode:
 
 
 @dataclass
+class SlotNode:
+    line: int = 0
+
+
+@dataclass
 class ComponentDecl:
     name: str
     params: List[str] = field(default_factory=list)
+    states: List[Tuple[str, Any]] = field(default_factory=list)
+    styles: List[Tuple[str, Any]] = field(default_factory=list)
     body: List[Any] = field(default_factory=list)
     line: int = 0
 
@@ -725,6 +732,7 @@ class ComponentDecl:
 class ComponentCallNode:
     name: str
     args: List[Any] = field(default_factory=list)
+    children: List[Any] = field(default_factory=list)
     line: int = 0
 
 
