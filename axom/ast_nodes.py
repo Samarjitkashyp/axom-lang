@@ -16,6 +16,7 @@ class VarDecl:
     name: str
     value: Any
     line: int
+    type_ann: Optional[str] = None
 
 
 @dataclass
@@ -102,6 +103,8 @@ class FuncDecl:
     params: List[str]
     body: List[Any]
     line: int
+    param_types: Dict[str, Optional[str]] = field(default_factory=dict)
+    return_type: Optional[str] = None
 
 
 @dataclass

@@ -46,6 +46,12 @@ def _build_target(
     split_routes: bool = False,
 ) -> List[Path]:
     program, watched_files = load_program(target_path)
+    from axom.semantic import analyze_program
+    sem = analyze_program(program)
+    if not sem.ok:
+        for err in sem.errors:
+            print(f"[Semantic] {err.format()}", file=sys.stderr)
+        raise ValueError(sem.errors[0].format())
     bundle = WebTranspiler().transpile(
         program,
         dev_mode=dev_mode,
@@ -92,6 +98,12 @@ def _build_target(
 
 def cmd_run(file_path: Path) -> int:
     program, _ = load_program(Path(file_path))
+    from axom.semantic import analyze_program
+    sem = analyze_program(program)
+    if not sem.ok:
+        for err in sem.errors:
+            print(f"[Semantic] {err.format()}", file=sys.stderr)
+        return 1
     Interpreter().run(program)
     return 0
 
@@ -159,13 +171,20 @@ def cmd_new(project_dir: Path) -> int:
 
 def cmd_check(target_path: Path) -> int:
     program, watched_files = load_program(Path(target_path))
+    from axom.semantic import analyze_program
+    sem = analyze_program(program)
     has_pages = any(type(s).__name__ == "PageNode" for s in program.statements)
-    warnings: List[str] = []
+    warnings: List[str] = [f"[Semantic] {w.format()}" for w in sem.warnings]
+    for err in sem.errors:
+        print(f"[Semantic] {err.format()}")
     if has_pages:
         WebTranspiler().transpile(program)
-        warnings = lint_accessibility_and_seo(program)
-        for warn in warnings:
-            print(warn)
+        warnings.extend(lint_accessibility_and_seo(program))
+    for warn in warnings:
+        print(warn)
+    if not sem.ok:
+        print(f"AXOM jaanch asafal: {len(sem.errors)} semantic error(s), {len(warnings)} warning(s) mile.")
+        return 1
     if warnings:
         print(f"AXOM jaanch poora hua: {len(watched_files)} file(s) valid hain, {len(warnings)} warning(s) mile.")
     else:

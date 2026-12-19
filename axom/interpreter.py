@@ -154,6 +154,14 @@ class Interpreter:
 
         if isinstance(stmt, VarDecl):
             val = self._eval(stmt.value, env)
+            type_ann = getattr(stmt, "type_ann", None)
+            if type_ann:
+                from axom.semantic.types import normalize_type, runtime_matches
+                if not runtime_matches(type_ann, val):
+                    raise AxomRuntimeError(
+                        f"Type mismatch for '{stmt.name}': expected '{normalize_type(type_ann)}', got {type(val).__name__}.",
+                        stmt.line,
+                    )
             env.define(stmt.name, val)
             return
 
@@ -498,12 +506,27 @@ class Interpreter:
                     expr.line,
                 )
             fn_env = Environment(parent=self.globals)
+            ptypes = getattr(fn, "param_types", {})
+            from axom.semantic.types import normalize_type, runtime_matches
             for param, arg_expr in zip(fn.params, expr.args):
-                fn_env.define(param, self._eval(arg_expr, env))
+                arg_val = self._eval(arg_expr, env)
+                p_ann = ptypes.get(param)
+                if p_ann and not runtime_matches(p_ann, arg_val):
+                    raise AxomRuntimeError(
+                        f"Parameter '{param}' of '{fn.name}' expects '{normalize_type(p_ann)}', got {type(arg_val).__name__}.",
+                        expr.line,
+                    )
+                fn_env.define(param, arg_val)
+            ret_type = getattr(fn, "return_type", None)
             try:
                 for s in fn.body:
                     self._exec(s, fn_env)
             except _ReturnSignal as ret:
+                if ret_type and not runtime_matches(ret_type, ret.value):
+                    raise AxomRuntimeError(
+                        f"Return value of '{fn.name}' expects '{normalize_type(ret_type)}', got {type(ret.value).__name__}.",
+                        expr.line,
+                    )
                 return ret.value
             return None
 

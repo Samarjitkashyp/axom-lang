@@ -267,28 +267,60 @@ class Parser:
         self._expect("RBRACE", "Expected '}' to close block")
         return stmts
 
+    def _parse_type_annotation(self) -> str:
+        tok = self._current()
+        if tok.kind in ("EOF", "RBRACE", "LBRACE", "RPAREN", "LPAREN", "COMMA", "EQUAL", "SEMICOLON", "COLON"):
+            raise ParseError("Expected type name after ':'", tok)
+        base = str(self._advance().value)
+        if self._match("LT"):
+            args: List[str] = []
+            while True:
+                args.append(self._parse_type_annotation())
+                if not self._match("COMMA"):
+                    break
+            self._expect("GT", "Expected '>' to close generic type")
+            return f"{base}<{','.join(args)}>"
+        return base
+
     def _parse_var_decl(self) -> VarDecl:
         kw = self._advance()  # pakdo
         name_tok = self._expect("IDENT", "Expected variable name after 'pakdo'")
+        type_ann: Optional[str] = None
+        if self._match("COLON"):
+            type_ann = self._parse_type_annotation()
         self._expect("EQUAL", "Expected '=' in variable declaration")
         value = self._parse_expression()
         self._consume_optional_semicolon()
-        return VarDecl(name=str(name_tok.value), value=value, line=kw.line)
+        return VarDecl(name=str(name_tok.value), value=value, line=kw.line, type_ann=type_ann)
 
     def _parse_func_decl(self) -> FuncDecl:
         kw = self._advance()  # kaam
         name_tok = self._expect("IDENT", "Expected function name after 'kaam'")
         self._expect("LPAREN", "Expected '(' after function name")
         params: List[str] = []
+        param_types: Dict[str, Optional[str]] = {}
         if not self._check("RPAREN"):
             while True:
                 p = self._expect_param_name()
-                params.append(str(p.value))
+                p_name = str(p.value)
+                params.append(p_name)
+                if self._match("COLON"):
+                    param_types[p_name] = self._parse_type_annotation()
                 if not self._match("COMMA"):
                     break
         self._expect("RPAREN", "Expected ')' after parameters")
+        return_type: Optional[str] = None
+        if self._match("COLON"):
+            return_type = self._parse_type_annotation()
         body = self._parse_block()
-        return FuncDecl(name=str(name_tok.value), params=params, body=body, line=kw.line)
+        return FuncDecl(
+            name=str(name_tok.value),
+            params=params,
+            body=body,
+            line=kw.line,
+            param_types=param_types,
+            return_type=return_type,
+        )
 
     def _parse_class_decl(self) -> ClassDecl:
         kw = self._advance()  # class

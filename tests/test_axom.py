@@ -2333,6 +2333,61 @@ class TestAxomLang(unittest.TestCase):
         res = subprocess.run(["node", "-e", node_stress], capture_output=True, text=True, check=True)
         self.assertIn("PHASE1_RUNTIME_100X_OK", res.stdout)
 
+    def test_v38_phase2_semantic_analyzer_optional_types_scopes_and_diagnostics(self):
+        import io
+        from contextlib import redirect_stdout
+        from axom.interpreter import AxomRuntimeError
+        from axom.semantic import analyze_program
+
+        # 1. Valid typed program (Hinglish + English aliases + generic list<number>) runs cleanly
+        valid_code = """
+        pakdo naam: text = "Samarjit"
+        pakdo umar: ank = 31
+        pakdo active: boolean = sahi
+        pakdo scores: list<number> = [80, 90, 95]
+
+        kaam jodo(a: number, b: number): number {
+            bhejo a + b
+        }
+
+        pakdo kul: number = jodo(10, umar)
+        dikhao(naam + ":" + kul)
+        """
+        prog_ok = Parser(Lexer(valid_code).tokenize()).parse()
+        rep_ok = analyze_program(prog_ok)
+        self.assertTrue(rep_ok.ok, f"Unexpected semantic errors: {[e.format() for e in rep_ok.errors]}")
+
+        out_buf = io.StringIO()
+        with redirect_stdout(out_buf):
+            Interpreter().run(prog_ok)
+        self.assertIn("Samarjit:41", out_buf.getvalue())
+
+        # 2. Type mismatch on declaration, assignment, call args, return type, arity & unreachable warning
+        bad_code = """
+        pakdo count: number = "not-a-number"
+        count = sahi
+
+        kaam add(x: number, y: number): number {
+            bhejo "wrong"
+            dikhao("unreachable")
+        }
+
+        pakdo res = add("bad")
+        """
+        prog_bad = Parser(Lexer(bad_code).tokenize()).parse()
+        rep_bad = analyze_program(prog_bad)
+        self.assertFalse(rep_bad.ok)
+        err_msgs = "\n".join(e.format() for e in rep_bad.errors)
+        self.assertIn("expected 'number', got 'text'", err_msgs)
+        self.assertIn("Cannot assign 'boolean' to 'count'", err_msgs)
+        self.assertIn("Invalid return type: expected 'number', got 'text'", err_msgs)
+        self.assertIn("expects 2 argument(s), got 1", err_msgs)
+        self.assertTrue(any("Unreachable code" in w.format() for w in rep_bad.warnings))
+
+        # 3. Runtime type enforcement in Interpreter for typed variables
+        with self.assertRaises(AxomRuntimeError):
+            Interpreter().run(Parser(Lexer('pakdo x: number = "oops"').tokenize()).parse())
+
 
 if __name__ == "__main__":
     unittest.main()
