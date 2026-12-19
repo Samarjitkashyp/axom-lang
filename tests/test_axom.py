@@ -2186,11 +2186,40 @@ class TestAxomLang(unittest.TestCase):
         self.assertIn("_axomUnmountWidgets(el)", bundle.js)
         self.assertIn("clearInterval(el._axomTimerId)", bundle.js)
         self.assertIn("getTracks()", bundle.js)
-        self.assertIn("removeEventListener('mouseup'", bundle.js)
+        self.assertIn("_axomAC.abort()", bundle.js)
 
         # 3. Column-aware Base64-VLQ sourcemap encoding
         sm = json.loads(build_sourcemap("app.js", line_count=2, col_map={0: (1, 4), 1: (2, 8)}))
         self.assertEqual(sm["mappings"], "AAAI;AACI")
+
+    def test_v35_abort_controller_camera_race_real_iso_qr_and_node_runtime_execution(self):
+        import subprocess
+        from axom.frontend.runtime import RUNTIME_JS_HELPERS
+
+        # 1. AbortController & camera async race guard in generated JS
+        src = """
+        rasta "/" => Home
+        rasta "/widgets" => Widgets
+        panna Home { sheershak = "Home" vishay { qrBanao("https://axom.dev", "160px") } }
+        panna Widgets { sheershak = "Widgets" vishay { ulatiGinti("2026-12-31 23:59:59") } }
+        """
+        bundle = WebTranspiler().transpile(Parser(Lexer(src).tokenize()).parse(), sourcemap=True)
+        self.assertIn("new AbortController()", bundle.js)
+        self.assertIn("_axomAC.abort()", bundle.js)
+        self.assertIn("cam.dataset.axomActive !== '1'", bundle.js)
+
+        # 2. Real ISO-18004 QR encoder executed in Node.js (GF(256) Reed-Solomon + V1 21x21 + V2 25x25)
+        qr_fn = next(h for h in RUNTIME_JS_HELPERS if "function _axomQrSvg" in h)
+        node_script = (
+            qr_fn
+            + "\nconst s1 = _axomQrSvg('AXOM', '160px');"
+            + "\nconst s2 = _axomQrSvg('https://github.com/Samarjitkashyp/axom-lang', '200px');"
+            + "\nif (!s1.includes('viewBox=\"0 0 25 25\"')) throw new Error('Expected V1 21+4=25 viewBox');"
+            + "\nif (!s2.includes('viewBox=\"0 0 33 33\"')) throw new Error('Expected V3 29+4=33 viewBox');"
+            + "\nconsole.log('QR_OK');"
+        )
+        res = subprocess.run(["node", "-e", node_script], capture_output=True, text=True, check=True)
+        self.assertIn("QR_OK", res.stdout)
 
 
 if __name__ == "__main__":

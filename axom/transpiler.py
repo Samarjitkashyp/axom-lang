@@ -327,13 +327,16 @@ class WebTranspiler:
 
         js_lines = list(RUNTIME_JS_HELPERS)
         js_line_map: Dict[int, int] = {}
+        js_col_map: Dict[int, Tuple[int, int]] = {}
         cur_js_line = sum(len(x.splitlines()) or 1 for x in js_lines)
         for stmt in logic_stmts:
             emitted = self._emit_js_stmt(stmt, indent=0)
             src_ln = getattr(stmt, "line", 0) or 1
+            src_col = getattr(stmt, "col", 0) or 0
             emitted_lines = emitted.splitlines() or [""]
             for offset in range(len(emitted_lines)):
                 js_line_map[cur_js_line + offset] = src_ln
+                js_col_map[cur_js_line + offset] = (src_ln, src_col if offset == 0 else 0)
             cur_js_line += len(emitted_lines)
             js_lines.append(emitted)
 
@@ -579,6 +582,7 @@ class WebTranspiler:
             "  });\n"
             "}, { threshold: 0.1 }) : null;\n"
             "function _axomMountWidgets(root = document) {\n"
+            "  const _mkSig = (el) => { if (typeof AbortController === 'undefined') return undefined; el._axomAC = new AbortController(); return el._axomAC.signal; };\n"
             "  root.querySelectorAll('.axom-tab-btn').forEach((btn) => {\n"
             "    if (btn.dataset.axomWidgetBound) return; btn.dataset.axomWidgetBound = '1';\n"
             "    btn.addEventListener('click', () => {\n"
@@ -586,19 +590,19 @@ class WebTranspiler:
             "      const idx = btn.getAttribute('data-tab-idx');\n"
             "      box.querySelectorAll('.axom-tab-btn').forEach((b) => b.classList.toggle('active', b === btn));\n"
             "      box.querySelectorAll('.axom-tab-panel').forEach((p) => p.classList.toggle('active', p.getAttribute('data-tab-idx') === idx));\n"
-            "    });\n"
+            "    }, { signal: _mkSig(btn) });\n"
             "  });\n"
             "  root.querySelectorAll('.axom-menu-btn').forEach((btn) => {\n"
             "    if (btn.dataset.axomWidgetBound) return; btn.dataset.axomWidgetBound = '1';\n"
-            "    btn.addEventListener('click', () => { const list = btn.parentElement?.querySelector('.axom-menu-list'); if (list) list.classList.toggle('open'); });\n"
+            "    btn.addEventListener('click', () => { const list = btn.parentElement?.querySelector('.axom-menu-list'); if (list) list.classList.toggle('open'); }, { signal: _mkSig(btn) });\n"
             "  });\n"
             "  root.querySelectorAll('.axom-copy-btn').forEach((btn) => {\n"
             "    if (btn.dataset.axomWidgetBound) return; btn.dataset.axomWidgetBound = '1';\n"
-            "    btn.addEventListener('click', () => { const codeEl = btn.parentElement?.querySelector('code'); if (codeEl) { navigator.clipboard?.writeText(codeEl.textContent || ''); btn.textContent = 'Copied!'; setTimeout(() => { btn.textContent = 'Copy'; }, 1500); } });\n"
+            "    btn.addEventListener('click', () => { const codeEl = btn.parentElement?.querySelector('code'); if (codeEl) { navigator.clipboard?.writeText(codeEl.textContent || ''); btn.textContent = 'Copied!'; setTimeout(() => { btn.textContent = 'Copy'; }, 1500); } }, { signal: _mkSig(btn) });\n"
             "  });\n"
             "  root.querySelectorAll('.axom-eye-btn').forEach((btn) => {\n"
             "    if (btn.dataset.axomWidgetBound) return; btn.dataset.axomWidgetBound = '1';\n"
-            "    btn.addEventListener('click', () => { const inp = btn.parentElement?.querySelector('input'); if (inp) inp.type = inp.type === 'password' ? 'text' : 'password'; });\n"
+            "    btn.addEventListener('click', () => { const inp = btn.parentElement?.querySelector('input'); if (inp) inp.type = inp.type === 'password' ? 'text' : 'password'; }, { signal: _mkSig(btn) });\n"
             "  });\n"
             "  root.querySelectorAll('.axom-countdown').forEach((el) => {\n"
             "    if (el.dataset.axomWidgetBound) return; el.dataset.axomWidgetBound = '1';\n"
@@ -614,31 +618,30 @@ class WebTranspiler:
             "  root.querySelectorAll('.axom-sign-wrap').forEach((wrap) => {\n"
             "    if (wrap.dataset.axomWidgetBound) return; wrap.dataset.axomWidgetBound = '1';\n"
             "    const cv = wrap.querySelector('.axom-sign-canvas'); const clr = wrap.querySelector('.axom-sign-clear'); if (!cv) return;\n"
-            "    const ctx = cv.getContext('2d'); let draw = false;\n"
+            "    const ctx = cv.getContext('2d'); let draw = false; const sig = _mkSig(wrap);\n"
             "    const pos = (e) => { const r = cv.getBoundingClientRect(); const p = e.touches ? e.touches[0] : e; return { x: p.clientX - r.left, y: p.clientY - r.top }; };\n"
             "    const start = (e) => { draw = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); };\n"
             "    const move = (e) => { if (!draw) return; const p = pos(e); ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.lineTo(p.x, p.y); ctx.stroke(); };\n"
             "    const end = () => { if (!draw) return; draw = false; wrap.dispatchEvent(new CustomEvent('axom-sign', { detail: cv.toDataURL('image/png') })); };\n"
-            "    wrap._axomMouseUp = end;\n"
-            "    cv.addEventListener('mousedown', start); cv.addEventListener('mousemove', move); window.addEventListener('mouseup', end);\n"
-            "    cv.addEventListener('touchstart', start); cv.addEventListener('touchmove', move); cv.addEventListener('touchend', end);\n"
-            "    clr?.addEventListener('click', () => { ctx.clearRect(0, 0, cv.width, cv.height); wrap.dispatchEvent(new CustomEvent('axom-sign', { detail: '' })); });\n"
+            "    cv.addEventListener('mousedown', start, { signal: sig }); cv.addEventListener('mousemove', move, { signal: sig }); window.addEventListener('mouseup', end, { signal: sig });\n"
+            "    cv.addEventListener('touchstart', start, { signal: sig }); cv.addEventListener('touchmove', move, { signal: sig }); cv.addEventListener('touchend', end, { signal: sig });\n"
+            "    clr?.addEventListener('click', () => { ctx.clearRect(0, 0, cv.width, cv.height); wrap.dispatchEvent(new CustomEvent('axom-sign', { detail: '' })); }, { signal: sig });\n"
             "  });\n"
             "  root.querySelectorAll('.axom-camera').forEach((cam) => {\n"
-            "    if (cam.dataset.axomWidgetBound) return; cam.dataset.axomWidgetBound = '1';\n"
-            "    const vid = cam.querySelector('video'), img = cam.querySelector('.axom-cam-preview');\n"
+            "    if (cam.dataset.axomWidgetBound) return; cam.dataset.axomWidgetBound = '1'; cam.dataset.axomActive = '1';\n"
+            "    const vid = cam.querySelector('video'), img = cam.querySelector('.axom-cam-preview'); const sig = _mkSig(cam);\n"
             "    const startBtn = cam.querySelector('.axom-cam-start'), snapBtn = cam.querySelector('.axom-cam-snap');\n"
-            "    startBtn?.addEventListener('click', async () => { try { const stream = await navigator.mediaDevices.getUserMedia({ video: true }); if (vid) vid.srcObject = stream; } catch (_) { _axomToast('Camera access nahi mila', 'chetavni'); } });\n"
-            "    snapBtn?.addEventListener('click', () => { if (!vid || !vid.videoWidth) return; const c = document.createElement('canvas'); c.width = vid.videoWidth; c.height = vid.videoHeight; c.getContext('2d').drawImage(vid, 0, 0); const url = c.toDataURL('image/png'); if (img) { img.src = url; img.style.display = 'block'; } cam.dispatchEvent(new CustomEvent('axom-snap', { detail: url })); });\n"
+            "    startBtn?.addEventListener('click', async () => { try { const stream = await navigator.mediaDevices.getUserMedia({ video: true }); if (cam.dataset.axomActive !== '1') { stream.getTracks().forEach((t) => t.stop()); return; } if (vid) vid.srcObject = stream; } catch (_) { _axomToast('Camera access nahi mila', 'chetavni'); } }, { signal: sig });\n"
+            "    snapBtn?.addEventListener('click', () => { if (!vid || !vid.videoWidth) return; const c = document.createElement('canvas'); c.width = vid.videoWidth; c.height = vid.videoHeight; c.getContext('2d').drawImage(vid, 0, 0); const url = c.toDataURL('image/png'); if (img) { img.src = url; img.style.display = 'block'; } cam.dispatchEvent(new CustomEvent('axom-snap', { detail: url })); }, { signal: sig });\n"
             "  });\n"
             "  root.querySelectorAll('.axom-dropzone').forEach((dz) => {\n"
-            "    if (dz.dataset.axomWidgetBound) return; dz.dataset.axomWidgetBound = '1';\n"
+            "    if (dz.dataset.axomWidgetBound) return; dz.dataset.axomWidgetBound = '1'; const sig = _mkSig(dz);\n"
             "    const inp = dz.querySelector('input[type=file]'), info = dz.querySelector('.axom-drop-info');\n"
             "    const pick = (f) => { if (!f) return; if (info) info.textContent = `${f.name} (${Math.round(f.size / 1024)} KB)`; dz.dispatchEvent(new CustomEvent('axom-drop', { detail: f.name })); };\n"
-            "    dz.addEventListener('click', () => inp?.click()); inp?.addEventListener('change', () => pick(inp.files?.[0]));\n"
-            "    dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('dragover'); });\n"
-            "    dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));\n"
-            "    dz.addEventListener('drop', (e) => { e.preventDefault(); dz.classList.remove('dragover'); pick(e.dataTransfer?.files?.[0]); });\n"
+            "    dz.addEventListener('click', () => inp?.click(), { signal: sig }); inp?.addEventListener('change', () => pick(inp.files?.[0]), { signal: sig });\n"
+            "    dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('dragover'); }, { signal: sig });\n"
+            "    dz.addEventListener('dragleave', () => dz.classList.remove('dragover'), { signal: sig });\n"
+            "    dz.addEventListener('drop', (e) => { e.preventDefault(); dz.classList.remove('dragover'); pick(e.dataTransfer?.files?.[0]); }, { signal: sig });\n"
             "  });\n"
             "  root.querySelectorAll('dialog.axom-modal').forEach((dlg) => {\n"
             "    if (dlg.dataset.axomWidgetBound) return; dlg.dataset.axomWidgetBound = '1';\n"
@@ -648,17 +651,17 @@ class WebTranspiler:
             "      if (!f.length) return; const first = f[0], last = f[f.length - 1];\n"
             "      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }\n"
             "      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }\n"
-            "    });\n"
+            "    }, { signal: _mkSig(dlg) });\n"
             "  });\n"
             "  if (_axomObs) root.querySelectorAll('[data-axom-reveal], .axom-counter').forEach((el) => _axomObs.observe(el));\n"
             "  else root.querySelectorAll('.axom-counter').forEach(_axomRunCounter);\n"
             "}\n"
             "function _axomUnmountWidgets(root = document) {\n"
             "  root.querySelectorAll('.axom-countdown').forEach((el) => { if (el._axomTimerId) { clearInterval(el._axomTimerId); el._axomTimerId = null; } });\n"
+            "  root.querySelectorAll('.axom-camera').forEach((cam) => { cam.dataset.axomActive = '0'; });\n"
             "  root.querySelectorAll('.axom-camera video').forEach((vid) => { const st = vid.srcObject; if (st && st.getTracks) { st.getTracks().forEach((t) => t.stop()); vid.srcObject = null; } });\n"
-            "  root.querySelectorAll('.axom-sign-wrap').forEach((wrap) => { if (wrap._axomMouseUp) { window.removeEventListener('mouseup', wrap._axomMouseUp); wrap._axomMouseUp = null; } });\n"
             "  if (_axomObs) root.querySelectorAll('[data-axom-reveal], .axom-counter').forEach((el) => _axomObs.unobserve(el));\n"
-            "  root.querySelectorAll('[data-axom-widget-bound]').forEach((el) => { delete el.dataset.axomWidgetBound; });\n"
+            "  root.querySelectorAll('[data-axom-widget-bound]').forEach((el) => { if (el._axomAC) { el._axomAC.abort(); el._axomAC = null; } delete el.dataset.axomWidgetBound; });\n"
             "}\n"
             "_axomMountWidgets(document);"
         )
@@ -794,6 +797,7 @@ class WebTranspiler:
                 js_filename,
                 line_count=len(js_output.splitlines()),
                 line_map=js_line_map,
+                col_map=None if minify else js_col_map,
             )
             js_output = js_output.rstrip() + f"\n//# sourceMappingURL={js_filename}.map\n"
 

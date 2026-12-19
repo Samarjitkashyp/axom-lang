@@ -12,7 +12,40 @@ RUNTIME_JS_HELPERS = [
     "function _axomShare(title, text, url) { const data = { title: String(title || document.title), text: String(text || ''), url: String(url || location.href) }; if (navigator.share) { navigator.share(data).catch(() => {}); } else if (navigator.clipboard) { navigator.clipboard.writeText(data.url); _axomToast('Link copy ho gaya!', 'safalta'); } }",
     "function _axomPrint() { window.print(); }",
     "function _axomNetWatch() { let b = document.getElementById('_axom-offline-banner'); if (!b) { b = document.createElement('div'); b.id = '_axom-offline-banner'; b.textContent = 'Internet connection nahi hai'; document.body.appendChild(b); } const upd = () => { b.style.display = navigator.onLine ? 'none' : 'block'; }; window.addEventListener('online', upd); window.addEventListener('offline', upd); upd(); }",
-    "function _axomQrSvg(text, size) { const n = 21; const s = String(text || ''); let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } const isFinder = (r, c, fr, fc) => { const dr = r - fr, dc = c - fc; if (dr < 0 || dr > 6 || dc < 0 || dc > 6) return null; return dr === 0 || dr === 6 || dc === 0 || dc === 6 || (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4); }; let rects = ''; for (let r = 0; r < n; r++) { for (let c = 0; c < n; c++) { let on = isFinder(r, c, 0, 0); if (on === null) on = isFinder(r, c, 0, n - 7); if (on === null) on = isFinder(r, c, n - 7, 0); if (on === null) { if ((r === 6 || c === 6) && r >= 8 && c >= 8) on = (r + c) % 2 === 0; else { h ^= (r * 31 + c * 17 + s.length); h = Math.imul(h, 16777619); on = ((h >>> 0) % 2) === 0; } } if (on) rects += `<rect x=\"${c}\" y=\"${r}\" width=\"1\" height=\"1\" fill=\"#0f172a\"/>`; } } const px = String(size || '160px'); return `<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 ${n} ${n}\" width=\"${px}\" height=\"${px}\" shape-rendering=\"crispEdges\"><rect width=\"${n}\" height=\"${n}\" fill=\"#ffffff\"/>${rects}</svg>`; }",
+    (
+        "function _axomQrSvg(text, size) {\n"
+        "  const bytes = Array.from(new TextEncoder().encode(String(text || '')));\n"
+        "  const cfg = bytes.length <= 17 ? { v: 1, n: 21, data: 19, ec: 7, align: [] } : bytes.length <= 32 ? { v: 2, n: 25, data: 34, ec: 10, align: [18] } : { v: 3, n: 29, data: 55, ec: 15, align: [22] };\n"
+        "  const payload = bytes.slice(0, cfg.data - 2);\n"
+        "  const bits = []; const pushBits = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1); };\n"
+        "  pushBits(0b0100, 4); pushBits(payload.length, 8); payload.forEach((b) => pushBits(b, 8));\n"
+        "  for (let i = 0; i < 4 && bits.length < cfg.data * 8; i++) bits.push(0);\n"
+        "  while (bits.length % 8) bits.push(0);\n"
+        "  const cw = []; for (let i = 0; i < bits.length; i += 8) cw.push(parseInt(bits.slice(i, i + 8).join(''), 2));\n"
+        "  for (let i = 0; cw.length < cfg.data; i++) cw.push(i % 2 === 0 ? 0xEC : 0x11);\n"
+        "  const exp = new Uint8Array(512), log = new Uint8Array(256);\n"
+        "  for (let i = 0, x = 1; i < 255; i++) { exp[i] = x; log[x] = i; x <<= 1; if (x & 0x100) x ^= 0x11D; }\n"
+        "  for (let i = 255; i < 512; i++) exp[i] = exp[i - 255];\n"
+        "  const mul = (a, b) => (a === 0 || b === 0) ? 0 : exp[log[a] + log[b]];\n"
+        "  let gen = [1]; for (let i = 0; i < cfg.ec; i++) { const next = new Array(gen.length + 1).fill(0); for (let j = 0; j < gen.length; j++) { next[j] ^= gen[j]; next[j + 1] ^= mul(gen[j], exp[i]); } gen = next; }\n"
+        "  const rem = cw.concat(new Array(cfg.ec).fill(0));\n"
+        "  for (let i = 0; i < cw.length; i++) { const f = rem[i]; if (f !== 0) for (let j = 0; j < gen.length; j++) rem[i + j] ^= mul(gen[j], f); }\n"
+        "  const allCw = cw.concat(rem.slice(cw.length));\n"
+        "  const n = cfg.n, m = Array.from({ length: n }, () => new Array(n).fill(null));\n"
+        "  const setRes = (r, c, v) => { if (r >= 0 && r < n && c >= 0 && c < n) m[r][c] = v ? 1 : 0; };\n"
+        "  const drawFinder = (fr, fc) => { for (let r = -1; r <= 7; r++) for (let c = -1; c <= 7; c++) { const inBox = r >= 0 && r <= 6 && c >= 0 && c <= 6; const on = inBox && (r === 0 || r === 6 || c === 0 || c === 6 || (r >= 2 && r <= 4 && c >= 2 && c <= 4)); setRes(fr + r, fc + c, on); } };\n"
+        "  drawFinder(0, 0); drawFinder(0, n - 7); drawFinder(n - 7, 0);\n"
+        "  for (let i = 8; i < n - 8; i++) { setRes(6, i, i % 2 === 0); setRes(i, 6, i % 2 === 0); }\n"
+        "  cfg.align.forEach((ar) => cfg.align.forEach((ac) => { for (let r = -2; r <= 2; r++) for (let c = -2; c <= 2; c++) setRes(ar + r, ac + c, Math.max(Math.abs(r), Math.abs(c)) !== 1); }));\n"
+        "  setRes(4 * cfg.v + 9, 8, 1);\n"
+        "  for (let i = 0; i < 15; i++) { const fmtBit = (0x77C4 >> i) & 1; if (i < 6) setRes(8, i, fmtBit); else if (i === 6) setRes(8, 7, fmtBit); else if (i === 7) setRes(8, 8, fmtBit); else if (i === 8) setRes(7, 8, fmtBit); else setRes(14 - i, 8, fmtBit); if (i < 8) setRes(n - 1 - i, 8, fmtBit); else setRes(8, n - 15 + i, fmtBit); }\n"
+        "  const stream = []; allCw.forEach((b) => { for (let i = 7; i >= 0; i--) stream.push((b >> i) & 1); });\n"
+        "  let bi = 0, up = true; for (let c = n - 1; c > 0; c -= 2) { if (c === 6) c--; for (let i = 0; i < n; i++) { const r = up ? n - 1 - i : i; for (let dc = 0; dc < 2; dc++) { const cc = c - dc; if (m[r][cc] === null) { const bit = bi < stream.length ? stream[bi++] : 0; m[r][cc] = bit ^ (((r + cc) % 2 === 0) ? 1 : 0); } } } up = !up; }\n"
+        "  let rects = ''; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (m[r][c] === 1) rects += `<rect x=\"${c + 2}\" y=\"${r + 2}\" width=\"1\" height=\"1\" fill=\"#0f172a\"/>`;\n"
+        "  const px = String(size || '160px'), vb = n + 4;\n"
+        "  return `<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 ${vb} ${vb}\" width=\"${px}\" height=\"${px}\" shape-rendering=\"crispEdges\"><rect width=\"${vb}\" height=\"${vb}\" fill=\"#ffffff\"/>${rects}</svg>`;\n"
+        "}"
+    ),
     "let _axomLang = 'en'; try { _axomLang = localStorage.getItem('axom_lang') || 'en'; } catch (_) {}",
     "function _axomSetLang(c) { _axomLang = String(c || 'en'); try { localStorage.setItem('axom_lang', _axomLang); } catch (_) {} _axomRender(); }",
     "function _axomLangText(m) { if (!m || typeof m !== 'object') return String(m || ''); return m[_axomLang] ?? m.en ?? Object.values(m)[0] ?? ''; }",
