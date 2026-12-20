@@ -5,10 +5,20 @@
   "patterns": [
     { "include": "#comments" },
     { "include": "#strings" },
+    { "include": "#colors" },
     { "include": "#numbers" },
-    { "include": "#keywords" },
-    { "include": "#web-keywords" },
     { "include": "#constants" },
+    { "include": "#types" },
+    { "include": "#stdlib-modules" },
+    { "include": "#keywords" },
+    { "include": "#http-methods" },
+    { "include": "#builtins" },
+    { "include": "#list-methods" },
+    { "include": "#css-pseudo-and-at-rules" },
+    { "include": "#css-properties" },
+    { "include": "#web-keywords" },
+    { "include": "#seo-keys" },
+    { "include": "#attributes" },
     { "include": "#functions" },
     { "include": "#operators" }
   ],
@@ -36,6 +46,14 @@
             {
               "name": "constant.character.escape.axom",
               "match": "\\\\."
+            },
+            {
+              "name": "constant.other.color.rgb-value.axom",
+              "match": "#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\\b"
+            },
+            {
+              "name": "variable.other.interpolation.axom",
+              "match": "\\$\\{[^}]+\\}"
             }
           ]
         },
@@ -47,8 +65,20 @@
             {
               "name": "constant.character.escape.axom",
               "match": "\\\\."
+            },
+            {
+              "name": "constant.other.color.rgb-value.axom",
+              "match": "#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\\b"
             }
           ]
+        }
+      ]
+    },
+    "colors": {
+      "patterns": [
+        {
+          "name": "constant.other.color.rgb-value.axom",
+          "match": "#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\\b"
         }
       ]
     },
@@ -56,7 +86,39 @@
       "patterns": [
         {
           "name": "constant.numeric.axom",
-          "match": "\\b\\d+(\\.\\d+)?\\b"
+          "match": "\\b\\d+(?:\\.\\d+)?(?:px|rem|em|vh|vw|%|ms|s|deg)?\\b"
+        }
+      ]
+    },
+    "constants": {
+      "patterns": [
+        {
+          "name": "constant.language.boolean.axom",
+          "match": "\\b(sahi|galat|true|false)\\b"
+        },
+        {
+          "name": "constant.language.null.axom",
+          "match": "\\b(khali|null|none)\\b"
+        },
+        {
+          "name": "constant.language.math.axom",
+          "match": "\\b(PI|E)\\b"
+        }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "name": "storage.type.axom",
+          "match": "\\b(ank|shabd|tark|suchi|naksha|khaali|kuchbhi|number|int|float|text|string|str|boolean|bool|list|map|void|any)\\b"
+        }
+      ]
+    },
+    "stdlib-modules": {
+      "patterns": [
+        {
+          "name": "support.class.stdlib.axom",
+          "match": "\\b(math|ganit|file|fayal|date|samay|crypto|gupt|env|mahaul)\\b(?=\\s*\\.)"
         }
       ]
     },
@@ -68,11 +130,55 @@
         },
         {
           "name": "keyword.declaration.axom",
-          "match": "\\b(pakdo|kaam|class|dhancha|naya|yeh|page|panna|component|hissa|route|rasta|lao)\\b"
+          "match": "\\b(pakdo|kaam|class|dhancha|shreni|naya|yeh|page|panna|component|hissa|route|rasta|server|seva|lao|export|bhejoBahar|as|naamSe|jsLao|stithi|raksha)\\b"
         },
         {
+          "name": "keyword.other.lifecycle.axom",
+          "match": "\\b(onLoad|khulnePar|mount|unmount|bandHonePar|onClick|dabanePar|onSubmit|bhejnePar|onChange|badalnePar|onKeyPress|likhnePar)\\b"
+        }
+      ]
+    },
+    "http-methods": {
+      "patterns": [
+        {
+          "name": "keyword.other.http-method.axom",
+          "match": "\\b(get|laao|post|bhejodata|bhejoData|put|badlo|delete|hatao)\\b(?=\\s*\\()"
+        }
+      ]
+    },
+    "builtins": {
+      "patterns": [
+        {
           "name": "support.function.builtin.axom",
-          "match": "\\b(dikhao|alert)\\b"
+          "match": "\\b(dikhao|alert|length|lambai|upper|bada|lower|chhota|trim|kaato|split|todDo|replace|badlo|contains|kyaHai|khojo|toNumber|numberBanao|toText|textBanao|jsonParse|jsonKholo|jsonStringify|jsonBanao|saveData|yaadRakho|loadData|yaadLao|deleteData|bhoolJao|navigate|leJao|scrollToTop|uparJao|copyText|nakalKaro|random|ankChuno|round|goloKaro|json|response|jawaab|serverStart|sevaChalaao|json_response|text_response|sqrt|pow|abs|min|max|floor|ceil|read|padho|write|exists|haiKya|now|abhi|timestamp|formatDate|sha256|uuid|base64Encode|base64Decode)\\b"
+        }
+      ]
+    },
+    "list-methods": {
+      "patterns": [
+        {
+          "name": "support.function.method.axom",
+          "match": "(?<=\\.)\\s*(add|daalo|remove|hatao|clear|saaf|includes|shamil|join|jodoText|reverse|ulta|sort|sajaao|length)\\b"
+        }
+      ]
+    },
+    "css-pseudo-and-at-rules": {
+      "patterns": [
+        {
+          "name": "entity.other.attribute-name.pseudo-class.axom",
+          "match": "\\b(hover|uparAanePar|focus|dhyanPar|active|dabteWaqt|disabled|bandPar|dark|raat|firstChild|pehla|lastChild|aakhri|nthChild|before|pehle|after|baad|placeholder|halkaText|mobile|chhotaScreen|tablet|beechScreen|desktop|badaScreen)\\b"
+        },
+        {
+          "name": "keyword.control.at-rule.axom",
+          "match": "\\b(media|container|supports|layer|selector|attr|animate|chal|shuru|ant)\\b"
+        }
+      ]
+    },
+    "css-properties": {
+      "patterns": [
+        {
+          "name": "support.type.property-name.css.axom",
+          "match": "\\b(background|backgroundColor|backgroundImage|backgroundSize|backgroundPosition|backgroundRepeat|color|opacity|font|fontFamily|fontSize|fontWeight|fontStyle|lineHeight|letterSpacing|textAlign|align|textTransform|textDecoration|whiteSpace|padding|paddingTop|paddingRight|paddingBottom|paddingLeft|margin|marginTop|marginRight|marginBottom|marginLeft|radius|borderRadius|border|borderTop|borderRight|borderBottom|borderLeft|borderColor|borderWidth|borderStyle|outline|shadow|boxShadow|width|minWidth|maxWidth|height|minHeight|maxHeight|boxSizing|overflow|overflowX|overflowY|display|gap|rowGap|columnGap|flex|flexDirection|flexWrap|justifyContent|alignItems|alignSelf|placeItems|gridColumn|gridRow|position|top|right|bottom|left|zIndex|cursor|userSelect|pointerEvents|transition|transform|animation|pichhe|pichheRang|pichheChitra|rang|chhupna|likhai|likhaiSize|likhaiMota|lineUnchai|aksharFaasla|seedha|andarJagah|andarUpar|andarNeeche|andarBaaye|andarDaaye|baharJagah|baharUpar|baharNeeche|baharBaaye|baharDaaye|golai|kinara|kinaraRang|chhaya|chaudai|zyadaChaudai|kamChaudai|unchai|kamUnchai|zyadaUnchai|dikhaawat|faasla|sajawatDisha|beechMein|seedhMein|jagah|upar|neeche|baaye|daaye|parat|haath|badlaav|ghoomna|chalchitra)\\b"
         }
       ]
     },
@@ -80,15 +186,23 @@
       "patterns": [
         {
           "name": "entity.name.tag.axom",
-          "match": "\\b(title|sheershak|meta|jaankari|favicon|chhotaChinh|style|roop|use|lagao|hover|uparAanePar|focus|dhyanPar|active|dabteWaqt|disabled|bandPar|before|pehle|after|baad|placeholder|halkaText|firstChild|pehla|lastChild|aakhri|nthChild|media|container|supports|layer|selector|attr|animate|chal|shuru|ant|tokens|rangKhazana|googleFont|sundarLikhai|dark|raat|tablet|beechScreen|desktop|badaScreen|mobile|chhotaScreen|tooltip|madad|grid|jaal|modal|khidki|progress|pragati|intezarBox|tabBox|khanchaBox|tab|khancha|tasveerSlider|billa|chehra|sawaalJawaab|sawaal|menuBox|soochiMenu|codeBox|likhaiBox|qrBanao|gintiChalaao|aankhDikhao|photoKheencho|dastkhatBox|fileDaalo|ulatiGinti|sitareDo|shortcut|kachaBachao|khojPehchaan|seo|stithi|andar|slot|raksha|jsLao|body|vishay|heading|badaLikho|paragraph|likho|button|dabao|input|likhneKa|image|tasveer|link|kadi|box|dabba|header|sir|footer|pair|nav|rastaBar|main|mukhya|section|bhaag|article|lekh|aside|bagal|blockquote|uddharan|details|chhupaKholo|summary|sankshipt|figure|chitraBox|figcaption|chitraNaam|canvas|svg|bold|mota|italic|tirchha|code|divider|rekha|lineBreak|nayiLine|list|suchi|item|bindu|table|taalika|row|pankti|headerCell|sirKhana|cell|khana|video|chalchitraBox|audio|awaaz|iframe|baahariKhidki|form|kagaz|label|chhap|textarea|badaLikhneKa|select|chuno|checkbox|tikLagao|radio|golaChuno|onLoad|khulnePar|mount|unmount|bandHonePar|onClick|dabanePar|onSubmit|bhejnePar|onChange|badalnePar|onKeyPress|likhnePar)\\b"
+          "match": "\\b(title|sheershak|meta|jaankari|favicon|chhotaChinh|style|roop|use|lagao|tokens|rangKhazana|googleFont|sundarLikhai|tooltip|madad|grid|jaal|modal|khidki|progress|pragati|intezarBox|tabBox|khanchaBox|tab|khancha|tasveerSlider|billa|chehra|sawaalJawaab|sawaal|menuBox|soochiMenu|codeBox|likhaiBox|qrBanao|gintiChalaao|aankhDikhao|photoKheencho|dastkhatBox|fileDaalo|ulatiGinti|sitareDo|shortcut|kachaBachao|khojPehchaan|seo|andar|slot|body|vishay|heading|badaLikho|paragraph|likho|button|dabao|input|likhneKa|image|tasveer|link|kadi|box|dabba|header|sir|footer|pair|nav|rastaBar|main|mukhya|section|bhaag|article|lekh|aside|bagal|blockquote|uddharan|details|chhupaKholo|summary|sankshipt|figure|chitraBox|figcaption|chitraNaam|canvas|svg|bold|mota|italic|tirchha|code|divider|rekha|lineBreak|nayiLine|item|bindu|table|taalika|row|pankti|headerCell|sirKhana|cell|khana|video|chalchitraBox|audio|awaaz|iframe|baahariKhidki|form|kagaz|label|chhap|textarea|badaLikhneKa|select|chuno|checkbox|tikLagao|radio|golaChuno)\\b"
         }
       ]
     },
-    "constants": {
+    "seo-keys": {
       "patterns": [
         {
-          "name": "constant.language.axom",
-          "match": "\\b(sahi|galat|khali)\\b"
+          "name": "variable.other.seo.axom",
+          "match": "\\b(bhasha|lang|vivaran|description|keywords|pata|url|lekhak|author|prakar|schema)\\b"
+        }
+      ]
+    },
+    "attributes": {
+      "patterns": [
+        {
+          "name": "entity.other.attribute-name.axom",
+          "match": "\\b(id|pehchan|target|kahanKhule|level|ordered|controls|type|viewBox|zaroori|kamSeKam|galatSandesh|dikhnePar|aria_[A-Za-z0-9_]+|data_[A-Za-z0-9_]+)\\b"
         }
       ]
     },
@@ -104,7 +218,7 @@
       "patterns": [
         {
           "name": "keyword.operator.axom",
-          "match": "(=>|==|!=|>=|<=|>|<|=|\\+|-|\\*|/|%|!)"
+          "match": "(=>|==|!=|>=|<=|>|<|=|\\+|-|\\*|/|%|!|\\.|,|;|:)"
         }
       ]
     }

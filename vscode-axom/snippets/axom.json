@@ -1,28 +1,197 @@
 {
-  "AXOM Panna (Page)": {
+  "Page (panna)": {
     "prefix": "panna",
     "body": [
-      "panna ${1:Ghar} {",
-      "    sheershak = \"${2:Meri Site}\"",
+      "panna ${1:Home} {",
+      "    sheershak = \"${2:My AXOM App}\"",
       "    vishay {",
       "        ${0}",
       "    }",
       "}"
     ],
-    "description": "Create a pure Hinglish AXOM page"
+    "description": "Create a full AXOM web page with title and body block."
   },
-  "AXOM Hissa (Component)": {
+  "Component (hissa)": {
     "prefix": "hissa",
     "body": [
-      "hissa ${1:Card}(${2:naam}) {",
+      "hissa ${1:Card}(${2:title}, ${3:subtitle}) {",
       "    dabba {",
+      "        badaLikho(${2:title})",
+      "        likho(${3:subtitle})",
       "        ${0}",
       "    }",
       "}"
     ],
-    "description": "Create a reusable AXOM component"
+    "description": "Create a reusable AXOM UI component."
   },
-  "AXOM Dabba (Box)": {
+  "Component with Lifecycle (hissaLifecycle)": {
+    "prefix": "hissaLifecycle",
+    "body": [
+      "hissa ${1:LiveWidget}() {",
+      "    stithi ${2:count} = ${3:0}",
+      "",
+      "    mount {",
+      "        dikhao(\"Mounted ${1:LiveWidget}\")",
+      "        ${0}",
+      "    }",
+      "",
+      "    bandHonePar {",
+      "        dikhao(\"Unmounted ${1:LiveWidget}\")",
+      "    }",
+      "",
+      "    dabba {",
+      "        likho(\"Count: \" + ${2:count})",
+      "    }",
+      "}"
+    ],
+    "description": "Create a stateful component with mount and unmount lifecycle hooks."
+  },
+  "Backend Route (seva)": {
+    "prefix": "seva",
+    "body": [
+      "seva \"${1:/api/items}\" {",
+      "    laao(req) {",
+      "        bhejo json({ \"ok\": sahi, \"data\": [] })",
+      "    }",
+      "",
+      "    bhejoData(req) {",
+      "        pakdo payload = req.body",
+      "        bhejo json({ \"received\": payload }, 201)",
+      "    }",
+      "}"
+    ],
+    "description": "Create a backend HTTP API route block with GET and POST handlers."
+  },
+  "Named Style (roop)": {
+    "prefix": "roop",
+    "body": [
+      "roop ${1:CardStyle} {",
+      "    pichhe = \"${2:#ffffff}\"",
+      "    andarJagah = \"${3:24px}\"",
+      "    golai = \"${4:12px}\"",
+      "    chhaya = \"${5:0 4px 16px rgba(0,0,0,0.08)}\"",
+      "    ${0}",
+      "}"
+    ],
+    "description": "Create a reusable named style block."
+  },
+  "Design Tokens (rangKhazana)": {
+    "prefix": "rangKhazana",
+    "body": [
+      "rangKhazana {",
+      "    primary = \"${1:#2563eb}\"",
+      "    secondary = \"${2:#0ea5e9}\"",
+      "    surface = \"${3:#0f172a}\"",
+      "    text = \"${4:#f8fafc}\"",
+      "    ${0}",
+      "}"
+    ],
+    "description": "Define global color and theme design tokens."
+  },
+  "SEO Metadata (khojPehchaan)": {
+    "prefix": "khojPehchaan",
+    "body": [
+      "khojPehchaan {",
+      "    bhasha = \"${1:en}\"",
+      "    vivaran = \"${2:Fast, modern web application built with AXOM LANG.}\"",
+      "    shabd = \"${3:axom, web, app}\"",
+      "    pata = \"${4:https://example.com}\"",
+      "    lekhak = \"${5:Author Name}\"",
+      "    prakar = \"${6:website}\"",
+      "    dikhao = sahi",
+      "}"
+    ],
+    "description": "Add SEO metadata, Open Graph, Twitter Card, and JSON-LD configuration."
+  },
+  "Route Definition (rasta)": {
+    "prefix": "rasta",
+    "body": [
+      "rasta \"${1:/about}\" -> ${2:AboutPage}"
+    ],
+    "description": "Map a URL path to an AXOM page component."
+  },
+  "Function (kaam)": {
+    "prefix": "kaam",
+    "body": [
+      "kaam ${1:greet}(${2:name}) {",
+      "    bhejo \"Namaste, \" + ${2:name}",
+      "}"
+    ],
+    "description": "Define a standard AXOM function."
+  },
+  "Typed Function (kaamTyped)": {
+    "prefix": "kaamTyped",
+    "body": [
+      "kaam ${1:add}(${2:a}: ${3:ank}, ${4:b}: ${5:ank}): ${6:ank} {",
+      "    bhejo ${2:a} + ${4:b}",
+      "}"
+    ],
+    "description": "Define a statically typed AXOM function with parameter and return types."
+  },
+  "Typed Variable (pakdoTyped)": {
+    "prefix": "pakdoTyped",
+    "body": [
+      "pakdo ${1:count}: ${2|ank,shabd,tark,suchi,naksha,kuchbhi|} = ${3:0}"
+    ],
+    "description": "Declare a variable with an explicit static type annotation."
+  },
+  "Class Definition (dhancha)": {
+    "prefix": "dhancha",
+    "body": [
+      "dhancha ${1:User} {",
+      "    kaam init(${2:name}) {",
+      "        yeh.${2:name} = ${2:name}",
+      "    }",
+      "",
+      "    kaam ${3:greet}() {",
+      "        bhejo \"Hello, \" + yeh.${2:name}",
+      "    }",
+      "}"
+    ],
+    "description": "Define a class with constructor and methods."
+  },
+  "If / Else (agar)": {
+    "prefix": "agar",
+    "body": [
+      "agar (${1:condition}) {",
+      "    ${2}",
+      "} warna {",
+      "    ${0}",
+      "}"
+    ],
+    "description": "Create an if / else conditional block."
+  },
+  "For-In Loop (har)": {
+    "prefix": "har",
+    "body": [
+      "har ${1:item} mein ${2:items} {",
+      "    ${0}",
+      "}"
+    ],
+    "description": "Iterate over items in a list or collection."
+  },
+  "While Loop (jabtak)": {
+    "prefix": "jabtak",
+    "body": [
+      "jabtak (${1:condition}) {",
+      "    ${0}",
+      "}"
+    ],
+    "description": "Create a while loop."
+  },
+  "Try / Catch (koshish)": {
+    "prefix": "koshish",
+    "body": [
+      "koshish {",
+      "    ${1}",
+      "} pakdo_error (${2:err}) {",
+      "    dikhao(\"Error: \" + ${2:err})",
+      "    ${0}",
+      "}"
+    ],
+    "description": "Handle runtime errors with try / catch."
+  },
+  "Container Box (dabba)": {
     "prefix": "dabba",
     "body": [
       "dabba {",
@@ -31,52 +200,123 @@
       "    ${0}",
       "}"
     ],
-    "description": "Create an AXOM container box"
+    "description": "Create a styled container box element."
   },
-  "AXOM Roop (Named Style)": {
-    "prefix": "roop",
-    "body": [
-      "roop ${1:CardStyle} {",
-      "    pichhe = \"${2:#ffffff}\"",
-      "    andarJagah = \"${3:20px}\"",
-      "    golai = \"${4:12px}\"",
-      "    ${0}",
-      "}"
-    ],
-    "description": "Create a reusable AXOM named style"
-  },
-  "AXOM Dabao (Button)": {
+  "Button with Click Handler (dabao)": {
     "prefix": "dabao",
     "body": [
-      "dabao(\"${1:Click Karo}\") {",
+      "dabao(\"${1:Click Me}\") {",
       "    dabanePar {",
       "        ${0}",
       "    }",
       "}"
     ],
-    "description": "Create an AXOM button with dabanePar handler"
+    "description": "Create an interactive button with an onClick handler."
   },
-  "AXOM TabBox": {
-    "prefix": "tabBox",
+  "Form (kagaz)": {
+    "prefix": "kagaz",
     "body": [
-      "tabBox {",
-      "    tab(\"${1:Tab 1}\") {",
-      "        ${2:likho(\"Pehla tab\")}",
+      "kagaz {",
+      "    bhejnePar {",
+      "        ${0}",
       "    }",
-      "    tab(\"${3:Tab 2}\") {",
-      "        ${4:likho(\"Doosra tab\")}",
+      "    chhap(\"${1:Email}\")",
+      "    likhneKa(\"${2:you@example.com}\") { zaroori = sahi }",
+      "    dabao(\"${3:Submit}\")",
+      "}"
+    ],
+    "description": "Create an interactive form with label, required input, and submit handler."
+  },
+  "Data Table (taalika)": {
+    "prefix": "taalika",
+    "body": [
+      "taalika {",
+      "    pankti {",
+      "        sirKhana(\"${1:Name}\")",
+      "        sirKhana(\"${2:Role}\")",
+      "    }",
+      "    pankti {",
+      "        khana(\"${3:Alice}\")",
+      "        khana(\"${4:Developer}\")",
       "    }",
       "}"
     ],
-    "description": "Create an interactive AXOM tabBox"
+    "description": "Create a structured data table with header and body rows."
   },
-  "AXOM Mangaao (API Fetch)": {
+  "List (suchi)": {
+    "prefix": "suchi",
+    "body": [
+      "suchi {",
+      "    bindu(\"${1:First item}\")",
+      "    bindu(\"${2:Second item}\")",
+      "    ${0}",
+      "}"
+    ],
+    "description": "Create a bulleted list element."
+  },
+  "Modal Dialog (khidki)": {
+    "prefix": "khidki",
+    "body": [
+      "khidki(\"${1:Confirm Action}\") {",
+      "    likho(\"${2:Are you sure you want to continue?}\")",
+      "    dabao(\"${3:Confirm}\") {",
+      "        dabanePar {",
+      "            ${0}",
+      "        }",
+      "    }",
+      "}"
+    ],
+    "description": "Create a modal dialog window."
+  },
+  "Tab Container (tabBox)": {
+    "prefix": "tabBox",
+    "body": [
+      "tabBox {",
+      "    tab(\"${1:Overview}\") {",
+      "        ${2:likho(\"Overview content\")}",
+      "    }",
+      "    tab(\"${3:Details}\") {",
+      "        ${4:likho(\"Details content\")}",
+      "    }",
+      "}"
+    ],
+    "description": "Create an interactive tabbed container widget."
+  },
+  "Accordion (sawaalJawaab)": {
+    "prefix": "sawaalJawaab",
+    "body": [
+      "sawaalJawaab {",
+      "    sawaal(\"${1:What is AXOM LANG?}\") {",
+      "        likho(\"${2:A modern bilingual Hinglish and English web language.}\")",
+      "    }",
+      "    sawaal(\"${3:How do I run a file?}\") {",
+      "        likho(\"${4:Run python -m axom run app.ax}\")",
+      "    }",
+      "}"
+    ],
+    "description": "Create an interactive FAQ accordion widget."
+  },
+  "QR Code Widget (qrBanao)": {
+    "prefix": "qrBanao",
+    "body": [
+      "qrBanao(\"${1:https://example.com}\")"
+    ],
+    "description": "Render a client-side QR code SVG widget."
+  },
+  "Countdown Timer (ulatiGinti)": {
+    "prefix": "ulatiGinti",
+    "body": [
+      "ulatiGinti(${1:60})"
+    ],
+    "description": "Render a live countdown timer widget (in seconds)."
+  },
+  "Fetch API Data (mangaao)": {
     "prefix": "mangaao",
     "body": [
       "mangaao(\"${1:https://api.example.com/data}\", ${2:res}) {",
       "    ${0}",
       "}"
     ],
-    "description": "Fetch JSON data from an API in Hinglish"
+    "description": "Fetch JSON data asynchronously from an HTTP API endpoint."
   }
 }

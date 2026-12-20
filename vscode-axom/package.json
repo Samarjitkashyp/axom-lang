@@ -1,9 +1,10 @@
 {
   "name": "axom-lang",
   "displayName": "AXOM LANG",
-  "description": "Syntax highlighting for AXOM LANG (.ax) Hinglish programming language",
-  "version": "1.1.0",
+  "description": "Full language support, IntelliSense, LSP diagnostics, syntax highlighting, snippets, and CLI commands for AXOM LANG (.ax) — the modern Hinglish & English web programming language.",
+  "version": "1.3.0",
   "publisher": "axom-lang",
+  "icon": "images/icon.png",
   "main": "./src/extension.js",
   "activationEvents": [
     "onLanguage:axom"
@@ -12,29 +13,132 @@
     "vscode": "^1.80.0"
   },
   "categories": [
-    "Programming Languages"
+    "Programming Languages",
+    "Snippets",
+    "Linters",
+    "Formatters"
   ],
+  "keywords": [
+    "axom",
+    "ax",
+    "hinglish",
+    "web",
+    "ui",
+    "css",
+    "lsp",
+    "intellisense",
+    "snippets"
+  ],
+  "scripts": {
+    "package": "npx @vscode/vsce package",
+    "check": "node --check src/extension.js"
+  },
   "contributes": {
+    "commands": [
+      {
+        "command": "axom.run",
+        "title": "AXOM: Run File",
+        "icon": "$(play)",
+        "category": "AXOM"
+      },
+      {
+        "command": "axom.build",
+        "title": "AXOM: Build Project",
+        "icon": "$(package)",
+        "category": "AXOM"
+      },
+      {
+        "command": "axom.dev",
+        "title": "AXOM: Start Dev Server",
+        "icon": "$(radio-tower)",
+        "category": "AXOM"
+      },
+      {
+        "command": "axom.check",
+        "title": "AXOM: Check File",
+        "icon": "$(check-all)",
+        "category": "AXOM"
+      },
+      {
+        "command": "axom.format",
+        "title": "AXOM: Format Document",
+        "icon": "$(wand)",
+        "category": "AXOM"
+      },
+      {
+        "command": "axom.restartLsp",
+        "title": "AXOM: Restart Language Server",
+        "icon": "$(refresh)",
+        "category": "AXOM"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "axom.run",
+          "when": "resourceLangId == axom",
+          "group": "navigation@1"
+        },
+        {
+          "command": "axom.check",
+          "when": "resourceLangId == axom",
+          "group": "navigation@2"
+        },
+        {
+          "command": "axom.format",
+          "when": "resourceLangId == axom",
+          "group": "navigation@3"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "axom.run",
+          "when": "resourceLangId == axom",
+          "group": "axom@1"
+        },
+        {
+          "command": "axom.build",
+          "when": "resourceLangId == axom",
+          "group": "axom@2"
+        },
+        {
+          "command": "axom.check",
+          "when": "resourceLangId == axom",
+          "group": "axom@3"
+        },
+        {
+          "command": "axom.format",
+          "when": "resourceLangId == axom",
+          "group": "axom@4"
+        }
+      ]
+    },
     "configuration": {
       "title": "AXOM LANG",
       "properties": {
         "axom.lsp.enabled": {
           "type": "boolean",
           "default": true,
-          "description": "Enable AXOM LANG Language Server (diagnostics, autocomplete, hover)."
+          "description": "Enable the AXOM LANG Language Server for diagnostics, context-aware autocomplete, hover docs, and color swatches."
         },
         "axom.lsp.pythonPath": {
           "type": "string",
           "default": "python",
-          "description": "Python executable used to launch `python -m axom lsp`."
+          "description": "Path to the Python executable used to run `python -m axom` CLI commands and launch the Language Server."
         }
       }
     },
     "languages": [
       {
         "id": "axom",
-        "aliases": ["AXOM LANG", "axom"],
-        "extensions": [".ax"],
+        "aliases": [
+          "AXOM LANG",
+          "axom",
+          "Axom"
+        ],
+        "extensions": [
+          ".ax"
+        ],
         "configuration": "./language-configuration.json"
       }
     ],
@@ -51,5 +155,8 @@
         "path": "./snippets/axom.json"
       }
     ]
+  },
+  "optionalDependencies": {
+    "vscode-languageclient": "^9.0.1"
   }
 }
