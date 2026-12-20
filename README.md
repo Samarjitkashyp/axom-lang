@@ -72,7 +72,7 @@ Har command ka Hinglish alias (jahan available ho) bracket mein diya gaya hai. D
 
 | Command | Hinglish Alias | Kaam (Description) |
 |---|---|---|
-| `axom run <target>` | — | `.ax` script ya project folder ko terminal mein run karta hai |
+| `axom run <target> [--allow-fs <dir>]` | — | `.ax` script ya project folder ko terminal mein run karta hai (optional filesystem sandbox ke saath) |
 | `axom build <target> [flags]` | `banao` | HTML/CSS/JS production bundle banata hai (`--out`, `--single-file`, `--minify`, `--hash`, `--ssr`, `--sourcemap`, `--split`) |
 | `axom preview [flags]` | `dekho` | Production `dist/` folder ko local HTTP server par serve karta hai (`--out`, `--port`) |
 | `axom dev [target] [flags]` | `chalao` | Live-reload dev server chalata hai (`--out`, `--port`) |
@@ -82,7 +82,7 @@ Har command ka Hinglish alias (jahan available ho) bracket mein diya gaya hai. D
 | `axom format [target] [--check]` | `sajaao` | `.ax` files ko format karta hai ya `--check` se verify karta hai |
 | `axom repl` | — | Interactive AXOM LANG terminal REPL start karta hai |
 | `axom lsp` | — | AXOM Language Server (stdio JSON-RPC) start karta hai |
-| `axom version` | — | Installed AXOM LANG version dikhata hai (`AXOM LANG v1.0.0`) |
+| `axom version` | — | Installed AXOM LANG version dikhata hai (`AXOM LANG v1.2.0`) |
 
 ---
 
@@ -94,3 +94,6 @@ Poori reference ke liye niche di gayi documentation files padhein:
 - **[Language Guide (docs/LANGUAGE.md)](docs/LANGUAGE.md)** — Keywords (Hinglish & English), variables, optional static types + generics, functions, classes, loops, conditions, try/catch, modules/exports/aliases.
 - **[Frontend & SSR Guide (docs/FRONTEND.md)](docs/FRONTEND.md)** — `panna`/`page`, `hissa`/`component`, `stithi`/`state`, `andar`/`slot`, `mount`/`bandHonePar`, SPA routing, `roop`/`style`, `khojPehchaan`/`seo`, widgets, keyed lists, scroll restoration, aur SSR hydration mismatch detection.
 - **[Backend & Stdlib Guide (docs/BACKEND_STDLIB.md)](docs/BACKEND_STDLIB.md)** — `server`/`seva` HTTP routes, `req` object, `json()`, `serverStart`/`sevaChalaao`, aur saare stdlib modules (`math`/`ganit`, `file`/`fayal`, `date`/`samay`, `crypto`/`gupt`, `env`/`mahaul`).
+- **[Testing Guide (docs/TESTING.md)](docs/TESTING.md)** — Unit tests aur Playwright real-browser E2E tests (`tests/e2e/test_browser_e2e.py`) chalane ka complete guide.
+- **[VS Code Extension Guide (docs/VSCODE.md)](docs/VSCODE.md)** — `vscode-axom/` LSP settings, `.vsix` packaging, local install, aur Marketplace publish.
+- **[PyPI & Release Guide (docs/PUBLISHING.md)](docs/PUBLISHING.md)** — `.whl`/`.tar.gz` build, TestPyPI, official PyPI (`pip install axom-lang`), aur automated GitHub Actions publishing.
