@@ -6,8 +6,10 @@
   <title>AXOM LANG — Official Documentation</title>
   <meta name="description" content="Official documentation for AXOM LANG: the modern bilingual Hinglish & English programming language for terminal scripts, multi-page websites, SSR, SEO, and backend HTTP APIs." />
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="theme-extra.css" />
 </head>
 <body>
+  <div class="reading-progress" id="readingProgress"></div>
   <header class="topbar">
     <div class="brand-wrap">
       <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="Toggle Menu">Menu</button>
@@ -77,6 +79,14 @@
               <a class="btn-secondary" href="#first-website">Build Your First Website</a>
               <a class="btn-secondary" href="https://github.com/Samarjitkashyp/axom-lang" target="_blank" rel="noopener">View on GitHub</a>
             </div>
+          </div>
+
+          <div class="stat-row">
+            <div class="stat-box"><strong>91+</strong><span>Automated Tests</span></div>
+            <div class="stat-box"><strong>11</strong><span>CLI Commands</span></div>
+            <div class="stat-box"><strong>5</strong><span>Stdlib Modules</span></div>
+            <div class="stat-box"><strong>27</strong><span>VS Code Snippets</span></div>
+            <div class="stat-box"><strong>MIT</strong><span>Open Source</span></div>
           </div>
 
           <h2>Why AXOM LANG?</h2>
@@ -493,6 +503,22 @@ rasta "*" => NotFound</pre>
             <li><strong>Keyed List Reconciliation:</strong> <code>har it mein items { ... }</code> uses <code>data-axom-key</code> directly on single-child elements (valid HTML inside <code>&lt;ul&gt;</code>/<code>&lt;table&gt;</code>!).</li>
             <li><strong>SSR Hydration Mismatch Detection:</strong> <code>--ssr</code> builds compare server DOM against client output and log any mismatched IDs in <code>window.__AXOM_HYDRATION_MISMATCHES__</code>.</li>
           </ul>
+
+          <h2>Complete UI Elements &amp; Interactive Widgets</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Category</th><th>AXOM Keywords (EN / Hinglish)</th></tr></thead>
+              <tbody>
+                <tr><td>Content</td><td><code>heading</code>/<code>badaLikho</code>, <code>paragraph</code>/<code>likho</code>, <code>button</code>/<code>dabao</code>, <code>input</code>/<code>likhneKa</code>, <code>image</code>/<code>tasveer</code>, <code>link</code>/<code>kadi</code>, <code>box</code>/<code>dabba</code>, <code>bold</code>/<code>mota</code>, <code>italic</code>/<code>tirchha</code>, <code>code</code>, <code>divider</code>/<code>rekha</code>, <code>lineBreak</code>/<code>nayiLine</code></td></tr>
+                <tr><td>Semantic HTML</td><td><code>header</code>/<code>sir</code>, <code>footer</code>/<code>pair</code>, <code>nav</code>/<code>rastaBar</code>, <code>main</code>/<code>mukhya</code>, <code>section</code>/<code>bhaag</code>, <code>article</code>/<code>lekh</code>, <code>aside</code>/<code>bagal</code>, <code>blockquote</code>/<code>uddharan</code>, <code>details</code>/<code>chhupaKholo</code>, <code>summary</code>/<code>sankshipt</code>, <code>figure</code>/<code>chitraBox</code>, <code>figcaption</code>/<code>chitraNaam</code>, <code>canvas</code>, <code>svg</code></td></tr>
+                <tr><td>Lists, Tables &amp; Media</td><td><code>list</code>/<code>suchi</code>, <code>item</code>/<code>bindu</code>, <code>table</code>/<code>taalika</code>, <code>row</code>/<code>pankti</code>, <code>headerCell</code>/<code>sirKhana</code>, <code>cell</code>/<code>khana</code>, <code>video</code>/<code>chalchitraBox</code>, <code>audio</code>/<code>awaaz</code>, <code>iframe</code>/<code>baahariKhidki</code></td></tr>
+                <tr><td>Forms</td><td><code>form</code>/<code>kagaz</code>, <code>label</code>/<code>chhap</code>, <code>textarea</code>/<code>badaLikhneKa</code>, <code>select</code>/<code>chuno</code>, <code>checkbox</code>/<code>tikLagao</code>, <code>radio</code>/<code>golaChuno</code></td></tr>
+                <tr><td>Events</td><td><code>onClick</code>/<code>dabanePar</code>, <code>onSubmit</code>/<code>bhejnePar</code>, <code>onChange</code>/<code>badalnePar</code>, <code>onKeyPress</code>/<code>likhnePar</code></td></tr>
+                <tr><td>Built-in Widgets</td><td><code>grid</code>/<code>jaal</code>, <code>modal</code>/<code>khidki</code>, <code>progress</code>/<code>pragati</code>, <code>intezarBox</code>, <code>tabBox</code>/<code>khanchaBox</code>, <code>tab</code>/<code>khancha</code>, <code>tasveerSlider</code>, <code>billa</code>, <code>chehra</code>, <code>sawaalJawaab</code>, <code>sawaal</code>, <code>menuBox</code>/<code>soochiMenu</code>, <code>codeBox</code>/<code>likhaiBox</code>, <code>tooltip</code>/<code>madad</code>, <code>qrBanao</code>, <code>gintiChalaao</code>, <code>photoKheencho</code>, <code>dastkhatBox</code>, <code>fileDaalo</code>, <code>ulatiGinti</code>, <code>sitareDo</code>, <code>shortcut</code></td></tr>
+                <tr><td>Attributes</td><td><code>id</code>/<code>pehchan</code>, <code>class</code>/<code>shreni</code>, <code>target</code>/<code>kahanKhule</code>, <code>level</code></td></tr>
+              </tbody>
+            </table>
+          </div>
         </section>
 
         <!-- 9. STYLING -->
@@ -535,9 +561,20 @@ roop HeroBtn {
                 <tr><td><code>dikhaawat</code></td><td><code>display</code></td><td><code>faasla</code></td><td><code>gap</code></td></tr>
                 <tr><td><code>chhupna</code></td><td><code>opacity</code></td><td><code>badlaav</code></td><td><code>transition</code></td></tr>
                 <tr><td><code>ghoomna</code></td><td><code>transform</code></td><td><code>chalchitra</code></td><td><code>animation</code></td></tr>
+                <tr><td><code>pichhe</code></td><td><code>background</code></td><td><code>pichheChitra</code></td><td><code>background-image</code></td></tr>
+                <tr><td><code>likhai</code></td><td><code>font-family</code></td><td><code>likhaiSize</code></td><td><code>font-size</code></td></tr>
+                <tr><td><code>likhaiMota</code></td><td><code>font-weight</code></td><td><code>lineUnchai</code></td><td><code>line-height</code></td></tr>
+                <tr><td><code>aksharFaasla</code></td><td><code>letter-spacing</code></td><td><code>seedha</code></td><td><code>text-align</code></td></tr>
+                <tr><td><code>sajawatDisha</code></td><td><code>flex-direction</code></td><td><code>beechMein</code></td><td><code>justify-content</code></td></tr>
+                <tr><td><code>seedhMein</code></td><td><code>align-items</code></td><td><code>jagah</code></td><td><code>position</code></td></tr>
+                <tr><td><code>upar</code> / <code>neeche</code></td><td><code>top</code> / <code>bottom</code></td><td><code>baaye</code> / <code>daaye</code></td><td><code>left</code> / <code>right</code></td></tr>
+                <tr><td><code>parat</code></td><td><code>z-index</code></td><td><code>haath</code></td><td><code>cursor</code></td></tr>
+                <tr><td><code>kinaraRang</code></td><td><code>border-color</code></td><td><code>zyadaChaudai</code> / <code>kamChaudai</code></td><td><code>max-width</code> / <code>min-width</code></td></tr>
+                <tr><td><code>andarUpar</code> / <code>andarNeeche</code></td><td><code>padding-top</code> / <code>padding-bottom</code></td><td><code>baharUpar</code> / <code>baharNeeche</code></td><td><code>margin-top</code> / <code>margin-bottom</code></td></tr>
               </tbody>
             </table>
           </div>
+          <p><em>Tip: Standard English camelCase CSS properties (like <code>backgroundColor</code>, <code>flexWrap</code>, <code>gridColumn</code>) and custom CSS variables (<code>--primary</code>) also work out of the box!</em></p>
           <p><strong>Pseudo-states &amp; At-rules:</strong> <code>uparAanePar</code>/<code>hover</code>, <code>dhyanPar</code>/<code>focus</code>, <code>dabteWaqt</code>/<code>active</code>, <code>bandPar</code>/<code>disabled</code>, <code>raat</code>/<code>dark</code>, <code>pehle</code>/<code>before</code>, <code>baad</code>/<code>after</code>, <code>chhotaScreen</code>/<code>mobile</code>, <code>beechScreen</code>/<code>tablet</code>, <code>badaScreen</code>/<code>desktop</code>.</p>
         </section>
 
@@ -560,6 +597,22 @@ roop HeroBtn {
     dikhao = sahi
     schema = "WebSite"
 }</pre>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Hinglish Key</th><th>English Key</th><th>Default</th><th>Generated Output</th></tr></thead>
+              <tbody>
+                <tr><td><code>bhasha</code></td><td><code>lang</code></td><td><code>"en"</code></td><td><code>&lt;html lang="..."&gt;</code></td></tr>
+                <tr><td><code>vivaran</code></td><td><code>description</code></td><td>—</td><td><code>meta[name=description]</code>, <code>og:description</code>, <code>twitter:description</code>, JSON-LD</td></tr>
+                <tr><td><code>shabd</code></td><td><code>keywords</code></td><td>—</td><td><code>meta[name=keywords]</code></td></tr>
+                <tr><td><code>tasveer</code></td><td><code>image</code></td><td>—</td><td><code>og:image</code>, <code>twitter:image</code> (<code>summary_large_image</code>), JSON-LD</td></tr>
+                <tr><td><code>pata</code></td><td><code>url</code></td><td><code>https://example.com</code></td><td>canonical URL, <code>og:url</code>, <code>sitemap.xml</code>, <code>robots.txt</code></td></tr>
+                <tr><td><code>lekhak</code></td><td><code>author</code></td><td>—</td><td><code>meta[name=author]</code>, JSON-LD <code>author</code></td></tr>
+                <tr><td><code>prakar</code></td><td><code>type</code></td><td><code>"website"</code></td><td><code>og:type</code></td></tr>
+                <tr><td><code>dikhao</code></td><td><code>index</code></td><td><code>sahi</code></td><td><code>meta[name=robots]</code> &amp; <code>robots.txt</code></td></tr>
+                <tr><td><code>schema</code></td><td><code>schema</code></td><td><code>"WebSite"</code></td><td>JSON-LD <code>@type</code></td></tr>
+              </tbody>
+            </table>
           </div>
           <p>Run <code>axom jaanch .</code> to audit missing image <code>alt</code> text, WCAG color contrast, heading hierarchy, missing SEO blocks, and security issues before deploying.</p>
         </section>
@@ -589,6 +642,21 @@ roop HeroBtn {
 serverStart(8080, galat, sahi)</pre>
           </div>
           <p>Hinglish aliases: <code>seva</code> = <code>server</code>, <code>laao</code> = <code>get</code>, <code>bhejoData</code> = <code>post</code>, <code>badlo</code> = <code>put</code>, <code>hatao</code> = <code>delete</code>, <code>jawaab</code> = <code>response</code>, <code>sevaChalaao</code> = <code>serverStart</code>.</p>
+
+          <h3>Request Object (<code>req</code>) Fields</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Field</th><th>Description</th></tr></thead>
+              <tbody>
+                <tr><td><code>req.path</code></td><td>Request pathname (e.g. <code>"/api/users/42"</code>)</td></tr>
+                <tr><td><code>req.method</code></td><td>HTTP method (<code>"GET"</code>, <code>"POST"</code>, <code>"PUT"</code>, <code>"DELETE"</code>)</td></tr>
+                <tr><td><code>req.query</code></td><td>Parsed URL query string dictionary</td></tr>
+                <tr><td><code>req.params</code></td><td>Dynamic route params (e.g. <code>:id</code> &rarr; <code>req.params.id</code>)</td></tr>
+                <tr><td><code>req.body</code></td><td>Auto-parsed JSON object when <code>Content-Type: application/json</code>, else raw string</td></tr>
+                <tr><td><code>req.headers</code></td><td>Incoming HTTP headers dictionary</td></tr>
+              </tbody>
+            </table>
+          </div>
 
           <h2>Standard Library Modules</h2>
           <div class="table-wrap">

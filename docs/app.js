@@ -153,6 +153,47 @@
     });
   }
 
+  // Reading progress bar
+  const progressBar = document.getElementById("readingProgress");
+  if (progressBar) {
+    window.addEventListener("scroll", () => {
+      const h = document.documentElement.scrollHeight - window.innerHeight;
+      progressBar.style.width = `${h > 0 ? Math.min(100, (window.scrollY / h) * 100) : 0}%`;
+    });
+  }
+
+  // Lightweight AXOM syntax highlighting for code blocks
+  const kwRe = /\b(pakdo|agar|warna|kaam|bhejo|bhejoBahar|export|dikhao|lao|as|naamSe|jabtak|har|mein|koshish|pakdo_error|dhancha|class|naya|yeh|sahi|galat|khali|and|or|not|panna|page|rasta|route|raksha|guard|hissa|component|stithi|andar|slot|sheershak|title|vishay|body|roop|style|lagao|use|rangKhazana|tokens|khojPehchaan|seo|mount|unmount|bandHonePar|server|seva|get|laao|post|bhejoData|put|badlo|delete|hatao|uparAanePar|hover|dhyanPar|focus|chhotaScreen|mobile|dabanePar|onClick|bhejnePar|onSubmit|badalnePar|onChange|likhnePar|onKeyPress)\b/g;
+  const typeRe = /\b(ank|shabd|tark|suchi|naksha|khaali|kuchbhi|number|text|boolean|list|map|void|any|null)\b/g;
+
+  function highlightLine(line) {
+    const escaped = line
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+    if (escaped.trim().startsWith("//") || escaped.trim().startsWith("#")) {
+      return `<span class="tok-com">${escaped}</span>`;
+    }
+    const strings = [];
+    let work = escaped.replace(/("(?:\\.|[^"])*"|'(?:\\.|[^'])*')/g, (m) => {
+      const idx = strings.push(`<span class="tok-str">${m}</span>`) - 1;
+      return `\u0000STR${idx}\u0000`;
+    });
+    work = work.replace(/\b(\d+(?:\.\d+)?)\b/g, '<span class="tok-num">$1</span>');
+    work = work.replace(kwRe, '<span class="tok-kw">$1</span>');
+    work = work.replace(typeRe, '<span class="tok-type">$1</span>');
+    work = work.replace(/\u0000STR(\d+)\u0000/g, (_, i) => strings[Number(i)]);
+    return work;
+  }
+
+  document.querySelectorAll(".code-block").forEach((block) => {
+    const pre = block.querySelector("pre");
+    const hdr = block.querySelector(".code-header span")?.textContent?.toLowerCase() || "";
+    if (pre && (hdr.includes("axom") || hdr.endsWith(".ax"))) {
+      pre.innerHTML = (pre.textContent || "").split("\n").map(highlightLine).join("\n");
+    }
+  });
+
   // Copy buttons on code blocks
   document.querySelectorAll(".code-block").forEach((block) => {
     const btn = block.querySelector(".copy-btn");
