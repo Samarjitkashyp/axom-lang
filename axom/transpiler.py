@@ -518,7 +518,14 @@ class WebTranspiler:
             if self._validations:
                 js_lines.append("    if (typeof _axomValidateForm === 'function' && !_axomValidateForm(e.target)) return;")
             for s in stmts:
-                js_lines.append(self._emit_js_stmt(s, indent=4))
+                emitted = self._emit_js_stmt(s, indent=4)
+                src_line = getattr(s, "line", 0)
+                if src_line and emitted:
+                    base_idx = len("\n".join(js_lines).splitlines())
+                    for off, ln in enumerate(emitted.splitlines()):
+                        js_line_map[base_idx + off] = src_line
+                        js_col_map[base_idx + off] = (len(ln) - len(ln.lstrip()), 0)
+                js_lines.append(emitted)
             js_lines.append("    _axomRender();")
             js_lines.append("  }")
             js_lines.append(
@@ -530,7 +537,14 @@ class WebTranspiler:
             fn_name = f"_onChange_{self._safe_js_ident(el_id)}"
             js_lines.append(f"  function {fn_name}() {{")
             for s in stmts:
-                js_lines.append(self._emit_js_stmt(s, indent=4))
+                emitted = self._emit_js_stmt(s, indent=4)
+                src_line = getattr(s, "line", 0)
+                if src_line and emitted:
+                    base_idx = len("\n".join(js_lines).splitlines())
+                    for off, ln in enumerate(emitted.splitlines()):
+                        js_line_map[base_idx + off] = src_line
+                        js_col_map[base_idx + off] = (len(ln) - len(ln.lstrip()), 0)
+                js_lines.append(emitted)
             js_lines.append("    _axomRender();")
             js_lines.append("  }")
             js_lines.append(
@@ -542,7 +556,14 @@ class WebTranspiler:
             fn_name = f"_onKeyPress_{self._safe_js_ident(el_id)}"
             js_lines.append(f"  function {fn_name}(e) {{")
             for s in stmts:
-                js_lines.append(self._emit_js_stmt(s, indent=4))
+                emitted = self._emit_js_stmt(s, indent=4)
+                src_line = getattr(s, "line", 0)
+                if src_line and emitted:
+                    base_idx = len("\n".join(js_lines).splitlines())
+                    for off, ln in enumerate(emitted.splitlines()):
+                        js_line_map[base_idx + off] = src_line
+                        js_col_map[base_idx + off] = (len(ln) - len(ln.lstrip()), 0)
+                js_lines.append(emitted)
             js_lines.append("    _axomRender();")
             js_lines.append("  }")
             js_lines.append(
@@ -554,8 +575,15 @@ class WebTranspiler:
         for el_id, stmts in self._click_handlers:
             fn_name = f"_onClick_{self._safe_js_ident(el_id)}"
             fn_lines = [f"function {fn_name}() {{"]
+            click_marks: List[Tuple[int, int, int]] = []
             for s in stmts:
-                fn_lines.append(self._emit_js_stmt(s, indent=2))
+                emitted = self._emit_js_stmt(s, indent=2)
+                src_line = getattr(s, "line", 0)
+                if src_line and emitted:
+                    start_off = len(fn_lines)
+                    for off, ln in enumerate(emitted.splitlines()):
+                        click_marks.append((start_off + off, src_line, len(ln) - len(ln.lstrip())))
+                fn_lines.append(emitted)
             fn_lines.append("  _axomRender();")
             fn_lines.append("}")
             fn_lines.append(
@@ -564,7 +592,12 @@ class WebTranspiler:
             if el_id in split_el_to_page:
                 split_page_handlers[split_el_to_page[el_id]].extend(fn_lines)
             else:
-                js_lines.append("\n" + "\n".join(fn_lines))
+                js_lines.append("")
+                base_idx = len("\n".join(js_lines).splitlines())
+                for rel_idx, src_line, gen_col in click_marks:
+                    js_line_map[base_idx + rel_idx] = src_line
+                    js_col_map[base_idx + rel_idx] = (gen_col, 0)
+                js_lines.extend(fn_lines)
 
         js_lines.append("\n_axomBindEvents();\n_axomRender();")
         js_lines.append(

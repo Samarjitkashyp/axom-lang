@@ -40,13 +40,13 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 class TestV1ReleaseMetadata(unittest.TestCase):
     def test_package_version_is_1_0_0(self) -> None:
-        self.assertEqual(axom.__version__, "1.0.1")
+        self.assertEqual(axom.__version__, "1.1.0")
 
     def test_pyproject_version_is_1_0_0(self) -> None:
         pyproject_path = REPO_ROOT / "pyproject.toml"
         with pyproject_path.open("rb") as fh:
             data = tomllib.load(fh)
-        self.assertEqual(data["project"]["version"], "1.0.1")
+        self.assertEqual(data["project"]["version"], "1.1.0")
 
 
 class TestSecurityPathJoin(unittest.TestCase):
@@ -267,6 +267,36 @@ class TestV101SecurityWiringAndSemanticLists(unittest.TestCase):
         bundle = WebTranspiler().transpile(prog, ssr=True)
         self.assertIn("\\u003c/script\\u003e", bundle.html)
         self.assertIn("\\u2028", bundle.html)
+
+
+class TestV110HandlerSourceMapsAndModuleEntry(unittest.TestCase):
+    def test_click_and_submit_handlers_emit_sourcemap_segments(self) -> None:
+        code = """
+        pakdo count = 0
+        panna Home {
+            sheershak = "Maps"
+            vishay {
+                dabao("Inc") {
+                    dabanePar {
+                        count = count + 1
+                    }
+                }
+            }
+        }
+        """
+        prog = Parser(Lexer(code).tokenize()).parse()
+        bundle = WebTranspiler().transpile(prog, sourcemap=True)
+        sm = json.loads(bundle.sourcemap_json)
+        non_empty = [seg for seg in sm["mappings"].split(";") if seg]
+        self.assertGreaterEqual(len(non_empty), 2)
+
+    def test_python_m_axom_version_and_vscode_extension(self) -> None:
+        import subprocess
+        res = subprocess.run(["python", "-m", "axom", "version"], cwd=str(REPO_ROOT), capture_output=True, text=True, check=True)
+        self.assertEqual(res.stdout.strip(), "AXOM LANG v1.1.0")
+        pkg = json.loads((REPO_ROOT / "vscode-axom" / "package.json").read_text(encoding="utf-8"))
+        self.assertEqual(pkg["main"], "./src/extension.js")
+        self.assertTrue((REPO_ROOT / "vscode-axom" / "src" / "extension.js").is_file())
 
 
 if __name__ == "__main__":

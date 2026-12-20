@@ -2,8 +2,12 @@
   "name": "axom-lang",
   "displayName": "AXOM LANG",
   "description": "Syntax highlighting for AXOM LANG (.ax) Hinglish programming language",
-  "version": "0.21.0",
+  "version": "1.1.0",
   "publisher": "axom-lang",
+  "main": "./src/extension.js",
+  "activationEvents": [
+    "onLanguage:axom"
+  ],
   "engines": {
     "vscode": "^1.80.0"
   },
@@ -11,6 +15,21 @@
     "Programming Languages"
   ],
   "contributes": {
+    "configuration": {
+      "title": "AXOM LANG",
+      "properties": {
+        "axom.lsp.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable AXOM LANG Language Server (diagnostics, autocomplete, hover)."
+        },
+        "axom.lsp.pythonPath": {
+          "type": "string",
+          "default": "python",
+          "description": "Python executable used to launch `python -m axom lsp`."
+        }
+      }
+    },
     "languages": [
       {
         "id": "axom",
