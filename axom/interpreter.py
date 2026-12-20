@@ -154,9 +154,9 @@ class Interpreter:
             return ret.value
         return None
 
-    def start_server(self, port: int = 8080, background: bool = False) -> Any:
+    def start_server(self, port: int = 8080, background: bool = False, cors: bool = False) -> Any:
         from axom.stdlib.http_server import AxomBackendServer
-        srv = AxomBackendServer(self.server_routes, self, port=int(port))
+        srv = AxomBackendServer(self.server_routes, self, port=int(port), cors=bool(cors))
         self._active_server = srv
         if background:
             import threading
@@ -595,11 +595,20 @@ class Interpreter:
             if callee == "json":
                 from axom.stdlib import json_response
                 val = self._eval(expr.args[0], env) if expr.args else None
-                return json_response(val)
+                status = int(self._eval(expr.args[1], env)) if len(expr.args) > 1 else 200
+                hdrs = self._eval(expr.args[2], env) if len(expr.args) > 2 else None
+                return json_response(val, status=status, headers=hdrs)
+            if callee in ("response", "jawaab"):
+                from axom.stdlib.builtins_std import text_response
+                val = self._eval(expr.args[0], env) if expr.args else ""
+                status = int(self._eval(expr.args[1], env)) if len(expr.args) > 1 else 200
+                hdrs = self._eval(expr.args[2], env) if len(expr.args) > 2 else None
+                return text_response(val, status=status, headers=hdrs)
             if callee in ("serverStart", "sevaChalaao"):
                 port = int(self._eval(expr.args[0], env)) if expr.args else 8080
                 bg = bool(self._eval(expr.args[1], env)) if len(expr.args) > 1 else False
-                return self.start_server(port=port, background=bg)
+                cors = bool(self._eval(expr.args[2], env)) if len(expr.args) > 2 else False
+                return self.start_server(port=port, background=bg, cors=cors)
             if callee not in self.functions:
                 raise AxomRuntimeError(f"Undefined function '{expr.callee}'.", expr.line)
             fn = self.functions[expr.callee]

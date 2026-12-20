@@ -23,16 +23,35 @@ def _match_route(pattern: str, req_path: str) -> Optional[Dict[str, str]]:
 
 
 class AxomBackendServer:
-    def __init__(self, routes: List[Any], interpreter: Any, host: str = "127.0.0.1", port: int = 8080) -> None:
+    def __init__(
+        self,
+        routes: List[Any],
+        interpreter: Any,
+        host: str = "127.0.0.1",
+        port: int = 8080,
+        cors: bool = False,
+    ) -> None:
         self.routes = routes
         self.interpreter = interpreter
         self.host = host
+        self.cors = cors
 
         outer = self
 
         class _Handler(BaseHTTPRequestHandler):
             def log_message(self, format: str, *args: Any) -> None:
                 return
+
+            def _send_cors(self) -> None:
+                if outer.cors:
+                    self.send_header("Access-Control-Allow-Origin", "*")
+                    self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+                    self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+
+            def do_OPTIONS(self) -> None:
+                self.send_response(204)
+                self._send_cors()
+                self.end_headers()
 
             def _handle(self, method: str) -> None:
                 parsed = urlparse(self.path)
@@ -76,17 +95,29 @@ class AxomBackendServer:
                 }
                 try:
                     res = outer.interpreter._run_http_handler(req_param, req_obj, body_stmts)
+                    status_code = 200
+                    extra_headers: Dict[str, str] = {}
                     if isinstance(res, dict) and res.get("__axom_json__"):
                         payload = json.dumps(res["body"], ensure_ascii=False).encode("utf-8")
                         ctype = "application/json; charset=utf-8"
+                        status_code = int(res.get("status", 200))
+                        extra_headers = dict(res.get("headers") or {})
+                    elif isinstance(res, dict) and res.get("__axom_response__"):
+                        payload = str(res["body"]).encode("utf-8")
+                        ctype = "text/plain; charset=utf-8"
+                        status_code = int(res.get("status", 200))
+                        extra_headers = dict(res.get("headers") or {})
                     elif isinstance(res, (dict, list)):
                         payload = json.dumps(res, ensure_ascii=False).encode("utf-8")
                         ctype = "application/json; charset=utf-8"
                     else:
                         payload = ("" if res is None else str(res)).encode("utf-8")
                         ctype = "text/plain; charset=utf-8"
-                    self.send_response(200)
+                    self.send_response(status_code)
                     self.send_header("Content-Type", ctype)
+                    self._send_cors()
+                    for hk, hv in extra_headers.items():
+                        self.send_header(str(hk), str(hv))
                     self.send_header("Content-Length", str(len(payload)))
                     self.end_headers()
                     self.wfile.write(payload)

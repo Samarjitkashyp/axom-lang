@@ -40,13 +40,13 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 class TestV1ReleaseMetadata(unittest.TestCase):
     def test_package_version_is_1_0_0(self) -> None:
-        self.assertEqual(axom.__version__, "1.1.0")
+        self.assertEqual(axom.__version__, "1.2.0")
 
     def test_pyproject_version_is_1_0_0(self) -> None:
         pyproject_path = REPO_ROOT / "pyproject.toml"
         with pyproject_path.open("rb") as fh:
             data = tomllib.load(fh)
-        self.assertEqual(data["project"]["version"], "1.1.0")
+        self.assertEqual(data["project"]["version"], "1.2.0")
 
 
 class TestSecurityPathJoin(unittest.TestCase):
@@ -293,10 +293,47 @@ class TestV110HandlerSourceMapsAndModuleEntry(unittest.TestCase):
     def test_python_m_axom_version_and_vscode_extension(self) -> None:
         import subprocess
         res = subprocess.run(["python", "-m", "axom", "version"], cwd=str(REPO_ROOT), capture_output=True, text=True, check=True)
-        self.assertEqual(res.stdout.strip(), "AXOM LANG v1.1.0")
+        self.assertEqual(res.stdout.strip(), "AXOM LANG v1.2.0")
         pkg = json.loads((REPO_ROOT / "vscode-axom" / "package.json").read_text(encoding="utf-8"))
         self.assertEqual(pkg["main"], "./src/extension.js")
         self.assertTrue((REPO_ROOT / "vscode-axom" / "src" / "extension.js").is_file())
+
+
+class TestV120HttpStatusCorsAndModuleSemantics(unittest.TestCase):
+    def test_custom_status_headers_and_cors(self) -> None:
+        from axom.interpreter import Interpreter
+        code = """
+        server "/api/items" {
+            post {
+                bhejo json({ "ok": sahi }, 201, { "X-Axom": "1.2" })
+            }
+        }
+        """
+        interp = Interpreter()
+        interp.run(Parser(Lexer(code).tokenize()).parse())
+        srv = interp.start_server(port=0, background=True, cors=True)
+        try:
+            req = urllib.request.Request(
+                f"http://127.0.0.1:{srv.port}/api/items",
+                data=b"{}",
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req) as resp:
+                self.assertEqual(resp.status, 201)
+                self.assertEqual(resp.headers.get("X-Axom"), "1.2")
+                self.assertEqual(resp.headers.get("Access-Control-Allow-Origin"), "*")
+                self.assertEqual(json.loads(resp.read().decode("utf-8")), {"ok": True})
+        finally:
+            srv.shutdown()
+
+    def test_semantic_analyzer_flags_undefined_module_export(self) -> None:
+        from axom.ast_nodes import ModuleDecl
+        from axom.semantic import analyze_program
+        prog = Program(statements=[ModuleDecl(alias="m", statements=[], exports=["missingSym"], line=1)])
+        rep = analyze_program(prog)
+        self.assertFalse(rep.ok)
+        self.assertTrue(any("missingSym" in e.message for e in rep.errors))
 
 
 if __name__ == "__main__":

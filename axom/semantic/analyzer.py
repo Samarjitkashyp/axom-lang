@@ -309,6 +309,23 @@ class SemanticAnalyzer:
                 self._analyze_block(stmt.on_load, _LexicalScope(scope), expected_return=None)
             return
 
+        if type(stmt).__name__ == "ModuleDecl":
+            mod_scope = _LexicalScope(parent=None)
+            declared: Set[str] = set()
+            for ms in stmt.statements:
+                if isinstance(ms, (FuncDecl, ClassDecl, VarDecl)):
+                    declared.add(ms.name)
+                if isinstance(ms, FuncDecl):
+                    mod_scope.define(ms.name, "function")
+            self._analyze_block(stmt.statements, mod_scope, expected_return=None)
+            for exp_name in stmt.exports:
+                if exp_name not in declared:
+                    self._err(
+                        f"Module '{stmt.alias}' exports undefined symbol '{exp_name}'.",
+                        stmt.line,
+                    )
+            return
+
     def _infer_expr(self, expr: Any, scope: _LexicalScope) -> str:
         if expr is None:
             return "null"

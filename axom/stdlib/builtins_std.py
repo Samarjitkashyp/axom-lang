@@ -17,8 +17,22 @@ class StdlibNamespace:
         self._stdlib_members = members
 
 
-def json_response(data: Any) -> Dict[str, Any]:
-    return {"__axom_json__": True, "body": data}
+def json_response(data: Any, status: int = 200, headers: Dict[str, str] | None = None) -> Dict[str, Any]:
+    return {
+        "__axom_json__": True,
+        "body": data,
+        "status": int(status),
+        "headers": {str(k): str(v) for k, v in (headers or {}).items()},
+    }
+
+
+def text_response(data: Any, status: int = 200, headers: Dict[str, str] | None = None) -> Dict[str, Any]:
+    return {
+        "__axom_response__": True,
+        "body": "" if data is None else str(data),
+        "status": int(status),
+        "headers": {str(k): str(v) for k, v in (headers or {}).items()},
+    }
 
 
 def build_stdlib_modules(fs_root: Path | str | None = None) -> Dict[str, StdlibNamespace]:
