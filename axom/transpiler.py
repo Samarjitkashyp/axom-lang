@@ -845,12 +845,8 @@ class WebTranspiler:
                 for s in logic_stmts
                 if isinstance(s, VarDecl)
             }
-            safe_json = (
-                json.dumps(state_data, ensure_ascii=False)
-                .replace("<", "\\u003c")
-                .replace(">", "\\u003e")
-                .replace("&", "\\u0026")
-            )
+            from axom.security import sanitize_ssr_json
+            safe_json = sanitize_ssr_json(state_data)
             ssr_state_block = f'  <script type="application/json" id="__AXOM_STATE__">{safe_json}</script>\n'
             body_attrs = ' data-axom-hydrated="true"'
 
@@ -1521,6 +1517,7 @@ class WebTranspiler:
 
     def _emit_loop_render_js(self, loop_id: str, node: UIForInNode) -> str:
         c_var = f"_loop_{loop_id.replace('-', '_')}"
+        single_child = len(node.body) == 1
         lines = [
             f'  const {c_var} = document.getElementById("{loop_id}");',
             f"  if ({c_var}) {{",
@@ -1531,15 +1528,32 @@ class WebTranspiler:
             f"    for (const {node.var_name} of {self._emit_js_expr(node.iterable)}) {{",
             f"      const _k = ({node.var_name} && typeof {node.var_name} === 'object' && ('id' in {node.var_name} || 'key' in {node.var_name})) ? String({node.var_name}.id ?? {node.var_name}.key) : String(_idx);",
             f"      _idx++;",
-            f"      const _frag = document.createElement('div');",
-            f"      _frag.setAttribute('data-axom-key', _k);",
         ]
-        for idx, child in enumerate(node.body):
-            lines.extend(self._emit_loop_child_js(child, "_frag", f"_item_{idx}"))
+        if single_child:
+            lines.append("      const _frag = document.createDocumentFragment();")
+            lines.extend(self._emit_loop_child_js(node.body[0], "_frag", "_item_0"))
+            lines.extend([
+                "      const _el = _frag.firstElementChild;",
+                "      if (_el) {",
+                "        _el.setAttribute('data-axom-key', _k);",
+                "        const _old = _prevByKey.get(_k);",
+                "        if (_old && _old.outerHTML === _el.outerHTML) { _nextEls.push(_old); }",
+                "        else { _nextEls.push(_el); }",
+                "      }",
+            ])
+        else:
+            lines.extend([
+                "      const _frag = document.createElement('div');",
+                "      _frag.setAttribute('data-axom-key', _k);",
+            ])
+            for idx, child in enumerate(node.body):
+                lines.extend(self._emit_loop_child_js(child, "_frag", f"_item_{idx}"))
+            lines.extend([
+                "      const _old = _prevByKey.get(_k);",
+                "      if (_old && _old.innerHTML === _frag.innerHTML) { _nextEls.push(_old); }",
+                "      else { _nextEls.push(_frag); }",
+            ])
         lines.extend([
-            f"      const _old = _prevByKey.get(_k);",
-            f"      if (_old && _old.innerHTML === _frag.innerHTML) {{ _nextEls.push(_old); }}",
-            f"      else {{ _nextEls.push(_frag); }}",
             f"    }}",
             f"    {c_var}.replaceChildren(..._nextEls);",
             f"  }}",

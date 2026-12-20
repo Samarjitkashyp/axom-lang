@@ -40,13 +40,13 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 class TestV1ReleaseMetadata(unittest.TestCase):
     def test_package_version_is_1_0_0(self) -> None:
-        self.assertEqual(axom.__version__, "1.0.0")
+        self.assertEqual(axom.__version__, "1.0.1")
 
     def test_pyproject_version_is_1_0_0(self) -> None:
         pyproject_path = REPO_ROOT / "pyproject.toml"
         with pyproject_path.open("rb") as fh:
             data = tomllib.load(fh)
-        self.assertEqual(data["project"]["version"], "1.0.0")
+        self.assertEqual(data["project"]["version"], "1.0.1")
 
 
 class TestSecurityPathJoin(unittest.TestCase):
@@ -223,6 +223,50 @@ class TestPerformanceBenchmark(unittest.TestCase):
             self.assertIn("AXOM v1.0.0", bundle.html)
         elapsed = time.perf_counter() - start
         self.assertLess(elapsed, 2.0, f"{iterations} lex+parse+transpile runs took {elapsed:.3f}s")
+
+
+class TestV101SecurityWiringAndSemanticLists(unittest.TestCase):
+    def test_single_child_list_loop_avoids_div_wrapper(self) -> None:
+        code = """
+        pakdo items = ["One", "Two"]
+        panna Home {
+            sheershak = "List"
+            vishay {
+                suchi {
+                    har it mein items {
+                        bindu(it)
+                    }
+                }
+            }
+        }
+        """
+        prog = Parser(Lexer(code).tokenize()).parse()
+        bundle = WebTranspiler().transpile(prog)
+        self.assertIn("document.createDocumentFragment()", bundle.js)
+        self.assertIn("_el.setAttribute('data-axom-key', _k);", bundle.js)
+
+    def test_file_stdlib_sandbox_blocks_traversal(self) -> None:
+        from axom.interpreter import AxomRuntimeError, Interpreter
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "sandbox"
+            root.mkdir()
+            interp = Interpreter(fs_root=root)
+            ok_code = 'fayal.likho("note.txt", "safe")\ndikhao(fayal.padho("note.txt"))'
+            outputs = []
+            interp.output_fn = outputs.append
+            interp.run(Parser(Lexer(ok_code).tokenize()).parse())
+            self.assertEqual(outputs, ["safe"])
+
+            bad_code = 'fayal.padho("../secret.txt")'
+            with self.assertRaises(AxomRuntimeError):
+                interp.run(Parser(Lexer(bad_code).tokenize()).parse())
+
+    def test_ssr_uses_sanitize_ssr_json_for_line_separators(self) -> None:
+        code = 'pakdo s = "a\u2028b</script>"\npanna Home { sheershak = "SSR" vishay { likho(s) } }'
+        prog = Parser(Lexer(code).tokenize()).parse()
+        bundle = WebTranspiler().transpile(prog, ssr=True)
+        self.assertIn("\\u003c/script\\u003e", bundle.html)
+        self.assertIn("\\u2028", bundle.html)
 
 
 if __name__ == "__main__":

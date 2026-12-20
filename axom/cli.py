@@ -96,7 +96,7 @@ def _build_target(
     return watched_files
 
 
-def cmd_run(file_path: Path) -> int:
+def cmd_run(file_path: Path, allow_fs: Optional[Path] = None) -> int:
     program, _ = load_program(Path(file_path))
     from axom.semantic import analyze_program
     sem = analyze_program(program)
@@ -104,7 +104,7 @@ def cmd_run(file_path: Path) -> int:
         for err in sem.errors:
             print(f"[Semantic] {err.format()}", file=sys.stderr)
         return 1
-    Interpreter().run(program)
+    Interpreter(fs_root=allow_fs).run(program)
     return 0
 
 
@@ -180,6 +180,9 @@ def cmd_check(target_path: Path) -> int:
     if has_pages:
         WebTranspiler().transpile(program)
         warnings.extend(lint_accessibility_and_seo(program))
+    from axom.security import check_project_security
+    for finding in check_project_security(program):
+        warnings.append(f"[Security:{finding.severity}] {finding.message}")
     for warn in warnings:
         print(warn)
     if not sem.ok:
@@ -294,6 +297,7 @@ def main(argv=None) -> int:
 
     run_p = subparsers.add_parser("run", help="Run a Hinglish .ax script in terminal")
     run_p.add_argument("target", help="Path to .ax file or project folder")
+    run_p.add_argument("--allow-fs", default=None, help="Restrict file/fayal stdlib access to this directory")
 
     build_p = subparsers.add_parser(
         "build",
@@ -385,7 +389,8 @@ def main(argv=None) -> int:
             print(f"AXOM LANG v{__version__}")
             return 0
         if args.command == "run":
-            return cmd_run(Path(args.target))
+            fs_dir = Path(args.allow_fs) if args.allow_fs else None
+            return cmd_run(Path(args.target), allow_fs=fs_dir)
         if args.command in ("build", "banao"):
             return cmd_build(
                 Path(args.target),

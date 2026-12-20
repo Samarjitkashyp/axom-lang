@@ -32,10 +32,15 @@ def parse_file(file_path: Path) -> Program:
 
 
 def _resolve_import_path(stmt: LaoStmt, current_file: Path, root_dir: Path | None) -> Path:
+    from axom.security import safe_path_join
     if not getattr(stmt, "is_bare", False):
         import_path = (current_file.parent / stmt.path).resolve()
-        if root_dir is not None and not import_path.is_relative_to(root_dir):
-            raise ValueError(f"Import path '{stmt.path}' escapes project root '{root_dir}'.")
+        if root_dir is not None:
+            try:
+                rel = import_path.relative_to(root_dir.resolve())
+                import_path = safe_path_join(root_dir, rel)
+            except ValueError:
+                raise ValueError(f"Import path '{stmt.path}' escapes project root '{root_dir}'.")
         if not import_path.exists():
             raise FileNotFoundError(
                 f"Imported file not found: {stmt.path} (resolved to {import_path})"

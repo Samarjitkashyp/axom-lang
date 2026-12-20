@@ -131,7 +131,7 @@ class AxomInstance:
 
 
 class Interpreter:
-    def __init__(self, output_fn=print):
+    def __init__(self, output_fn=print, fs_root=None):
         self.globals = Environment()
         self.functions: Dict[str, FuncDecl] = {}
         self.classes: Dict[str, ClassDecl] = {}
@@ -140,7 +140,7 @@ class Interpreter:
         self._active_server = None
         self.output_fn = output_fn
         from axom.stdlib import build_stdlib_modules
-        for mod_name, mod_ns in build_stdlib_modules().items():
+        for mod_name, mod_ns in build_stdlib_modules(fs_root=fs_root).items():
             self.globals.define(mod_name, mod_ns)
 
     def _run_http_handler(self, req_param: Optional[str], req_obj: Dict[str, Any], body_stmts: List[Any]) -> Any:

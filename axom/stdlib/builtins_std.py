@@ -21,7 +21,15 @@ def json_response(data: Any) -> Dict[str, Any]:
     return {"__axom_json__": True, "body": data}
 
 
-def build_stdlib_modules() -> Dict[str, StdlibNamespace]:
+def build_stdlib_modules(fs_root: Path | str | None = None) -> Dict[str, StdlibNamespace]:
+    from axom.security import safe_path_join
+    sandbox_root = Path(fs_root).resolve() if fs_root is not None else None
+
+    def _resolve_fs(p: Any) -> Path:
+        if sandbox_root is not None:
+            return safe_path_join(sandbox_root, str(p))
+        return Path(str(p))
+
     math_members: Dict[str, Any] = {
         "PI": math.pi,
         "E": math.e,
@@ -35,19 +43,19 @@ def build_stdlib_modules() -> Dict[str, StdlibNamespace]:
     }
 
     def _file_read(p: str) -> str:
-        return Path(str(p)).read_text(encoding="utf-8")
+        return _resolve_fs(p).read_text(encoding="utf-8")
 
     def _file_write(p: str, data: Any) -> bool:
-        target = Path(str(p))
+        target = _resolve_fs(p)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(str(data), encoding="utf-8")
         return True
 
     def _file_exists(p: str) -> bool:
-        return Path(str(p)).exists()
+        return _resolve_fs(p).exists()
 
     def _file_delete(p: str) -> bool:
-        target = Path(str(p))
+        target = _resolve_fs(p)
         if target.is_file():
             target.unlink()
             return True
