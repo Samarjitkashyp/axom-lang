@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AXOM LANG — Official Documentation</title>
+  <meta name="description" content="Official documentation for AXOM LANG: the modern bilingual Hinglish & English programming language for terminal scripts, multi-page websites, SSR, SEO, and backend HTTP APIs." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-wrap">
+      <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="Toggle Menu">Menu</button>
+      <a class="brand" href="#intro">
+        <span class="brand-badge">A</span>
+        <span>AXOM LANG</span>
+      </a>
+      <span class="version-pill">v1.2.0</span>
+    </div>
+
+    <div class="search-wrap">
+      <input class="search-input" id="searchInput" type="search" placeholder="Search documentation..." autocomplete="off" />
+      <span class="search-kbd">Ctrl K</span>
+      <div class="search-results" id="searchResults"></div>
+    </div>
+
+    <div class="topbar-actions">
+      <a class="nav-link" href="https://pypi.org/project/axom-lang/" target="_blank" rel="noopener">PyPI</a>
+      <a class="nav-link" href="https://marketplace.visualstudio.com/items?itemName=axom-lang.axom-lang" target="_blank" rel="noopener">VS Code</a>
+      <a class="nav-link" href="https://github.com/Samarjitkashyp/axom-lang" target="_blank" rel="noopener">GitHub</a>
+      <button class="icon-btn" id="themeBtn" type="button">Dark</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar">
+      <div class="nav-group">
+        <div class="nav-group-title">Getting Started</div>
+        <a class="side-link active" href="#intro">Introduction</a>
+        <a class="side-link" href="#story">Creator &amp; Story</a>
+        <a class="side-link" href="#how-it-works">How It Works</a>
+        <a class="side-link" href="#quickstart">Quick Start</a>
+        <a class="side-link" href="#first-website">Build Your First Website</a>
+      </div>
+      <div class="nav-group">
+        <div class="nav-group-title">Core Language</div>
+        <a class="side-link" href="#language">Language &amp; Types</a>
+        <a class="side-link" href="#modules">Modules &amp; Packages</a>
+      </div>
+      <div class="nav-group">
+        <div class="nav-group-title">Web &amp; Frontend</div>
+        <a class="side-link" href="#frontend">Pages, Components &amp; Routing</a>
+        <a class="side-link" href="#styling">Styling &amp; CSS System</a>
+        <a class="side-link" href="#seo">SEO &amp; Accessibility</a>
+      </div>
+      <div class="nav-group">
+        <div class="nav-group-title">Backend &amp; Ecosystem</div>
+        <a class="side-link" href="#backend">Backend HTTP &amp; Stdlib</a>
+        <a class="side-link" href="#cli">CLI Reference</a>
+        <a class="side-link" href="#vscode">VS Code Extension &amp; LSP</a>
+        <a class="side-link" href="#security-testing">Security &amp; Testing</a>
+        <a class="side-link" href="#faq">FAQ &amp; Roadmap</a>
+      </div>
+    </aside>
+
+    <main class="content-wrap">
+      <div class="content">
+
+        <!-- 1. INTRO -->
+        <section class="doc-section active" id="intro" data-title="Introduction" data-summary="What is AXOM LANG, key features, and why it is unique">
+          <div class="hero">
+            <div class="eyebrow" style="color:#93c5fd;">Official Documentation</div>
+            <h1>Build websites, scripts &amp; APIs in Hinglish or English.</h1>
+            <p>AXOM LANG is a modern, bilingual programming language and web toolchain that compiles clean <code>.ax</code> source files into production-ready HTML, CSS, JavaScript, SEO assets, or runs backend HTTP servers and terminal scripts directly.</p>
+            <div class="hero-actions">
+              <a class="btn-primary" href="#quickstart">Get Started</a>
+              <a class="btn-secondary" href="#first-website">Build Your First Website</a>
+              <a class="btn-secondary" href="https://github.com/Samarjitkashyp/axom-lang" target="_blank" rel="noopener">View on GitHub</a>
+            </div>
+          </div>
+
+          <h2>Why AXOM LANG?</h2>
+          <p>Most beginners struggle to memorize complex English boilerplate across separate HTML, CSS, JavaScript, bundler, and SEO tools. AXOM LANG unifies the entire web stack into one readable language where keywords work naturally in both <strong>Hinglish</strong> and <strong>English</strong>.</p>
+
+          <div class="card-grid">
+            <div class="card">
+              <h3>One Language, Full Stack</h3>
+              <p>Write UI pages (<code>panna</code>), styles (<code>roop</code>), reactive logic (<code>stithi</code>), SEO (<code>khojPehchaan</code>), and backend APIs (<code>seva</code>) using one consistent syntax.</p>
+            </div>
+            <div class="card">
+              <h3>Production Web Compiler</h3>
+              <p>Zero-config bundling with minification, content hashing, lazy route chunks, SSR pre-rendering, hydration mismatch detection, and source maps.</p>
+            </div>
+            <div class="card">
+              <h3>Optional Static Types</h3>
+              <p>Start dynamically or add types (<code>ank</code>, <code>shabd</code>, <code>tark</code>, <code>suchi&lt;T&gt;</code>, <code>naksha&lt;K,V&gt;</code>) checked by the built-in semantic analyzer.</p>
+            </div>
+            <div class="card">
+              <h3>Official Developer Tooling</h3>
+              <p>Includes <code>axom format</code>, interactive <code>axom repl</code>, a stdio LSP server, and the official <strong>VS Code Marketplace</strong> extension with color swatches.</p>
+            </div>
+          </div>
+
+          <div class="callout tip">
+            <strong>Live Packages:</strong> Install the CLI from PyPI with <code>pip install axom-lang</code> and install the official editor extension <code>axom-lang.axom-lang</code> from the VS Code Marketplace.
+          </div>
+        </section>
+
+        <!-- 2. STORY -->
+        <section class="doc-section" id="story" data-title="Creator & Story" data-summary="Who created AXOM LANG, why it was built, and its mission">
+          <div class="eyebrow">About</div>
+          <h1>Creator &amp; Story</h1>
+          <p class="lead">The vision behind creating a bilingual programming language for the next generation of developers.</p>
+
+          <h2>Who Created AXOM LANG?</h2>
+          <p><strong>AXOM LANG</strong> was created by <strong>Samarjit Kashyap</strong> (<a href="https://github.com/Samarjitkashyp" target="_blank" rel="noopener">@Samarjitkashyp</a>) as an independent, open-source programming language and frontend/backend toolchain.</p>
+
+          <h2>Why Was It Built?</h2>
+          <p>Millions of talented students and builders think in everyday Hinglish, yet every programming tool forces them to learn English syntax, HTML tags, CSS rules, JS frameworks, bundlers, and SEO plugins separately before building their first real website.</p>
+          <p>AXOM LANG was built with three core goals:</p>
+          <ul>
+            <li><strong>Lower the learning barrier:</strong> Readable keywords like <code>pakdo</code> (declare), <code>badaLikho</code> (heading), <code>dabao</code> (button), <code>roop</code> (style), and <code>khojPehchaan</code> (SEO) make code immediately intuitive.</li>
+            <li><strong>All-in-one productivity:</strong> No juggling five config files. One command (<code>axom banao .</code>) builds HTML, CSS, JS, sitemap, robots.txt, and route chunks.</li>
+            <li><strong>International compatibility:</strong> Every Hinglish keyword has an English alias and full English tooling docs so anyone worldwide can contribute and collaborate.</li>
+          </ul>
+
+          <div class="callout">
+            <strong>Open Source License:</strong> AXOM LANG and its VS Code extension are released under the MIT License. Contributions, bug reports, and feature ideas are welcome on <a href="https://github.com/Samarjitkashyp/axom-lang/issues" target="_blank" rel="noopener">GitHub Issues</a>.
+          </div>
+        </section>
+
+        <!-- 3. HOW IT WORKS -->
+        <section class="doc-section" id="how-it-works" data-title="How It Works" data-summary="Compiler and runtime architecture diagram from .ax source to output">
+          <div class="eyebrow">Architecture</div>
+          <h1>How AXOM LANG Works</h1>
+          <p class="lead">Every <code>.ax</code> file passes through a clean multi-stage pipeline before becoming a fast website or running as a backend service.</p>
+
+          <h2>Visual Compilation Pipeline</h2>
+          <div class="arch-flow">
+            <div class="arch-node"><strong>1. .ax Source</strong><span>Single file or project</span></div>
+            <span class="arch-arrow">&rarr;</span>
+            <div class="arch-node"><strong>2. Lexer</strong><span>Tokens (Hinglish/EN)</span></div>
+            <span class="arch-arrow">&rarr;</span>
+            <div class="arch-node"><strong>3. Parser</strong><span>Structured AST</span></div>
+            <span class="arch-arrow">&rarr;</span>
+            <div class="arch-node"><strong>4. Semantic</strong><span>Types &amp; scopes</span></div>
+            <span class="arch-arrow">&rarr;</span>
+            <div class="arch-node"><strong>5. Security</strong><span>XSS &amp; path checks</span></div>
+          </div>
+
+          <div class="arch-flow">
+            <div class="arch-node"><strong>Target A: Web Build</strong><span><code>axom build</code> / <code>banao</code></span></div>
+            <span class="arch-arrow">&rarr;</span>
+            <div class="arch-node"><strong>WebTranspiler</strong><span>HTML, CSS, JS, SEO</span></div>
+            <span class="arch-arrow">&rarr;</span>
+            <div class="arch-node"><strong>Optimizer</strong><span>Minify, purge, hash, map</span></div>
+            <span class="arch-arrow">&rarr;</span>
+            <div class="arch-node"><strong>dist/ Bundle</strong><span>Ready to deploy</span></div>
+          </div>
+
+          <div class="arch-flow">
+            <div class="arch-node"><strong>Target B: Runtime</strong><span><code>axom run</code></span></div>
+            <span class="arch-arrow">&rarr;</span>
+            <div class="arch-node"><strong>Interpreter</strong><span>Direct execution</span></div>
+            <span class="arch-arrow">&rarr;</span>
+            <div class="arch-node"><strong>Stdlib &amp; HTTP</strong><span>math, file, server</span></div>
+            <span class="arch-arrow">&rarr;</span>
+            <div class="arch-node"><strong>Terminal / API</strong><span>Live responses</span></div>
+          </div>
+
+          <h2>Zero-Import Project Structure</h2>
+          <p>When you run <code>axom naya my-app</code>, AXOM creates four clean layers that are automatically loaded in order—no manual import boilerplate required:</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Folder</th><th>Purpose</th><th>Load Order</th></tr></thead>
+              <tbody>
+                <tr><td><code>sajawat/</code></td><td>Design tokens (<code>rangKhazana</code>), fonts, and reusable styles (<code>roop</code>)</td><td>1st</td></tr>
+                <tr><td><code>dimag/</code></td><td>Application state, helper functions, and business logic</td><td>2nd</td></tr>
+                <tr><td><code>hisse/</code></td><td>Reusable UI components (<code>hissa</code> / <code>component</code>)</td><td>3rd</td></tr>
+                <tr><td><code>panne/</code></td><td>Website pages (<code>panna</code> / <code>page</code>) — auto-routed by filename</td><td>4th</td></tr>
+                <tr><td><code>tasveerein/</code></td><td>Static images &amp; assets copied straight into <code>dist/</code></td><td>Copied on build</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 4. QUICK START -->
+        <section class="doc-section" id="quickstart" data-title="Quick Start" data-summary="Install AXOM LANG via pip and run your first project">
+          <div class="eyebrow">Getting Started</div>
+          <h1>Quick Start</h1>
+          <p class="lead">Install AXOM LANG in under a minute and launch your first live-reloading project.</p>
+
+          <h2>1. Requirements</h2>
+          <ul>
+            <li><strong>Python 3.10+</strong> (tested on Python 3.12 and 3.13)</li>
+            <li>Optional: <strong>Node.js 18+</strong> for JS syntax checking and VS Code extension development</li>
+          </ul>
+
+          <h2>2. Install from PyPI</h2>
+          <div class="code-block">
+            <div class="code-header"><span>Terminal</span><button class="copy-btn" type="button">Copy</button></div>
+            <pre>pip install axom-lang
+axom version</pre>
+          </div>
+          <p>Expected output: <code>AXOM LANG v1.2.0</code></p>
+
+          <h2>3. Create &amp; Run a Project</h2>
+          <div class="code-block">
+            <div class="code-header"><span>Terminal</span><button class="copy-btn" type="button">Copy</button></div>
+            <pre># Create a new zero-import project
+axom naya my-site
+cd my-site
+
+# Start live-reload dev server at http://127.0.0.1:3000
+axom chalao .</pre>
+          </div>
+
+          <h2>4. Check &amp; Build for Production</h2>
+          <div class="code-block">
+            <div class="code-header"><span>Terminal</span><button class="copy-btn" type="button">Copy</button></div>
+            <pre># Run semantic, accessibility, SEO, and security checks
+axom jaanch .
+
+# Build optimized production bundle
+axom banao . --minify --hash --ssr --sourcemap --split
+
+# Preview built dist/ folder at http://127.0.0.1:4173
+axom dekho --out dist --port 4173</pre>
+          </div>
+        </section>
+
+        <!-- 5. FIRST WEBSITE TUTORIAL -->
+        <section class="doc-section" id="first-website" data-title="Build Your First Website" data-summary="Complete copy-paste tutorial to build a multi-page interactive website with styling and SEO">
+          <div class="eyebrow">Tutorial</div>
+          <h1>Build Your First Website</h1>
+          <p class="lead">Create a complete, styled, reactive, multi-page website with SEO metadata in a single file: <code>portfolio.ax</code>.</p>
+
+          <h2>Step 1: Write <code>portfolio.ax</code></h2>
+          <div class="code-block">
+            <div class="code-header"><span>portfolio.ax</span><button class="copy-btn" type="button">Copy</button></div>
+            <pre>rangKhazana {
+    primary = "#2563eb"
+    surface = "#ffffff"
+    ink = "#0f172a"
+}
+
+roop Card {
+    pichhe = "var(--surface)"
+    andarJagah = "24px"
+    golai = "14px"
+    chhaya = "0 10px 25px rgba(15, 23, 42, 0.08)"
+    baharUpar = "16px"
+}
+
+pakdo likes: ank = 0
+pakdo visitor: shabd = "Friend"
+
+rasta "/" => Home
+rasta "/about" => About
+
+hissa GreetingCard(headingText) {
+    dabba {
+        lagao = Card
+        badaLikho(headingText, 2)
+        likho("Welcome, " + visitor + "! Total Likes: " + likes)
+        likhneKa(visitor, "Enter your name")
+        dabao("Like This Site") {
+            dabanePar {
+                likes = likes + 1
+            }
+        }
+    }
+}
+
+panna Home {
+    sheershak = "My AXOM Portfolio"
+    khojPehchaan {
+        bhasha = "en"
+        vivaran = "Personal portfolio built with AXOM LANG"
+        shabd = "axom, portfolio, web"
+        pata = "https://example.com"
+    }
+    vishay {
+        sir {
+            rastaBar {
+                kadi("Home", "/")
+                kadi("About", "/about")
+            }
+        }
+        mukhya {
+            badaLikho("Hello from AXOM LANG")
+            GreetingCard("Interactive Counter")
+        }
+        pair {
+            likho("Built with AXOM LANG")
+        }
+    }
+}
+
+panna About {
+    sheershak = "About Me"
+    vishay {
+        badaLikho("About Page")
+        likho("This page lazy-loads as its own JS chunk when using --split!")
+        kadi("Back Home", "/")
+    }
+}</pre>
+          </div>
+
+          <h2>Step 2: Build &amp; Open in Browser</h2>
+          <div class="code-block">
+            <div class="code-header"><span>Terminal</span><button class="copy-btn" type="button">Copy</button></div>
+            <pre>axom build portfolio.ax --minify --hash --ssr --split
+axom preview --out dist --port 4173</pre>
+          </div>
+          <p>Open <strong>http://127.0.0.1:4173</strong> in your browser. Click <em>Like This Site</em>, type your name, and click <em>About</em> to watch lazy route loading in action!</p>
+        </section>
+
+        <!-- 6. LANGUAGE -->
+        <section class="doc-section" id="language" data-title="Language & Types" data-summary="Variables, static types, generics, control flow, functions, classes, and error handling">
+          <div class="eyebrow">Core Language</div>
+          <h1>Language &amp; Optional Static Types</h1>
+          <p class="lead">Use AXOM dynamically for quick prototypes, or add optional type annotations checked at compile time and runtime.</p>
+
+          <h2>Variables &amp; Types</h2>
+          <div class="code-block">
+            <div class="code-header"><span>AXOM</span><button class="copy-btn" type="button">Copy</button></div>
+            <pre>pakdo name = "Samarjit"              // dynamic string
+pakdo age: ank = 25                  // number (alias: number, int, float)
+pakdo city: shabd = "Guwahati"       // text (alias: text, string, str)
+pakdo active: tark = sahi            // boolean (sahi = true, galat = false)
+pakdo scores: suchi&lt;ank&gt; = [90, 95]  // generic list
+pakdo user: naksha&lt;shabd, shabd&gt; = { "role": "dev" }
+pakdo empty = khali                  // null</pre>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Canonical Type</th><th>Accepted Aliases</th><th>Example</th></tr></thead>
+              <tbody>
+                <tr><td><code>number</code></td><td><code>ank</code>, <code>number</code>, <code>int</code>, <code>float</code></td><td><code>42</code>, <code>3.14</code></td></tr>
+                <tr><td><code>text</code></td><td><code>shabd</code>, <code>text</code>, <code>string</code>, <code>str</code></td><td><code>"Hello"</code></td></tr>
+                <tr><td><code>boolean</code></td><td><code>tark</code>, <code>boolean</code>, <code>bool</code></td><td><code>sahi</code>, <code>galat</code></td></tr>
+                <tr><td><code>list</code></td><td><code>suchi</code>, <code>list</code> (supports <code>suchi&lt;T&gt;</code>)</td><td><code>[1, 2, 3]</code></td></tr>
+                <tr><td><code>map</code></td><td><code>naksha</code>, <code>map</code> (supports <code>naksha&lt;K,V&gt;</code>)</td><td><code>{ "a": 1 }</code></td></tr>
+                <tr><td><code>void</code></td><td><code>khaali</code>, <code>void</code></td><td>no return value</td></tr>
+                <tr><td><code>any</code></td><td><code>kuchbhi</code>, <code>any</code></td><td>any value</td></tr>
+                <tr><td><code>null</code></td><td><code>null</code>, <code>none</code></td><td><code>khali</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h2>Conditions, Loops &amp; Functions</h2>
+          <div class="code-block">
+            <div class="code-header"><span>AXOM</span><button class="copy-btn" type="button">Copy</button></div>
+            <pre>agar age &gt;= 18 and active {
+    dikhao("Adult &amp; active")
+} warna {
+    dikhao("Not eligible")
+}
+
+har score mein scores {
+    dikhao("Score: " + score)
+}
+
+kaam add(a: number, b: number): number {
+    bhejo a + b
+}
+
+dikhao(add(10, 20))</pre>
+          </div>
+
+          <h2>Classes &amp; Error Handling</h2>
+          <div class="code-block">
+            <div class="code-header"><span>AXOM</span><button class="copy-btn" type="button">Copy</button></div>
+            <pre>dhancha Person {
+    kaam init(name) {
+        yeh.name = name
+    }
+    kaam greet() {
+        bhejo "Hello " + yeh.name
+    }
+}
+
+pakdo p = naya Person("Axom")
+dikhao(p.greet())
+
+koshish {
+    pakdo parsed = jsonKholo("{bad")
+} pakdo_error err {
+    dikhao("Handled error: " + err)
+}</pre>
+          </div>
+
+          <h2>Built-in Functions &amp; List Methods</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Category</th><th>Hinglish / English</th></tr></thead>
+              <tbody>
+                <tr><td>String &amp; List</td><td><code>lambai</code>/<code>length</code>, <code>bada</code>/<code>upper</code>, <code>chhota</code>/<code>lower</code>, <code>kaato</code>/<code>trim</code>, <code>todDo</code>/<code>split</code>, <code>badlo</code>/<code>replace</code>, <code>kyaHai</code>/<code>contains</code>, <code>khojo</code></td></tr>
+                <tr><td>Conversion &amp; JSON</td><td><code>numberBanao</code>/<code>toNumber</code>, <code>textBanao</code>/<code>toText</code>, <code>jsonKholo</code>/<code>jsonParse</code>, <code>jsonBanao</code>/<code>jsonStringify</code></td></tr>
+                <tr><td>Storage &amp; Math</td><td><code>yaadRakho</code>/<code>saveData</code>, <code>yaadLao</code>/<code>loadData</code>, <code>bhoolJao</code>/<code>deleteData</code>, <code>goloKaro</code>/<code>round</code>, <code>ankChuno</code>/<code>random</code></td></tr>
+                <tr><td>List Methods</td><td><code>.daalo()</code>/<code>.add()</code>, <code>.hatao()</code>/<code>.remove()</code>, <code>.saaf()</code>/<code>.clear()</code>, <code>.shamil()</code>/<code>.includes()</code>, <code>.jodoText()</code>/<code>.join()</code>, <code>.ulta()</code>/<code>.reverse()</code>, <code>.sajaao()</code>/<code>.sort()</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 7. MODULES -->
+        <section class="doc-section" id="modules" data-title="Modules & Packages" data-summary="Namespaced imports, named exports, scope isolation, and axom package manager">
+          <div class="eyebrow">Core Language</div>
+          <h1>Modules &amp; Packages</h1>
+          <p class="lead">Keep large applications organized with isolated module scopes, explicit exports, and lockfile-backed packages.</p>
+
+          <h2>Named Exports &amp; Aliased Imports</h2>
+          <div class="code-block">
+            <div class="code-header"><span>math.ax</span><button class="copy-btn" type="button">Copy</button></div>
+            <pre>pakdo internalSecret = 99
+pakdo PI = 3.14159
+
+kaam jodo(a, b) {
+    bhejo a + b
+}
+
+export jodo
+bhejoBahar PI</pre>
+          </div>
+
+          <div class="code-block">
+            <div class="code-header"><span>main.ax</span><button class="copy-btn" type="button">Copy</button></div>
+            <pre>lao math as ganit
+lao "./extra.ax" naamSe ex
+
+dikhao(ganit.jodo(ganit.PI, 2))
+// ganit.internalSecret is private and cannot be accessed outside math.ax</pre>
+          </div>
+
+          <h2>Package Manager (<code>axom package</code> / <code>samaan</code>)</h2>
+          <div class="code-block">
+            <div class="code-header"><span>Terminal</span><button class="copy-btn" type="button">Copy</button></div>
+            <pre>axom package init
+axom package install samay_kit@1.0.0
+axom package list
+axom package remove samay_kit</pre>
+          </div>
+          <p>Packages are tracked in <code>axom.json</code> and locked with SHA-256 integrity hashes in <code>axom-lock.json</code> inside <code>axom_modules/</code>.</p>
+        </section>
+
+        <!-- 8. FRONTEND -->
+        <section class="doc-section" id="frontend" data-title="Pages, Components & Routing" data-summary="Components, reactive state, slots, mount/unmount lifecycle, routing, keyed lists, and SSR hydration">
+          <div class="eyebrow">Web &amp; Frontend</div>
+          <h1>Pages, Components &amp; Routing</h1>
+          <p class="lead">Build reactive multi-page applications with isolated component state, slots, lifecycle cleanup, and SSR hydration.</p>
+
+          <h2>Components, State, Slots &amp; Lifecycle</h2>
+          <div class="code-block">
+            <div class="code-header"><span>AXOM</span><button class="copy-btn" type="button">Copy</button></div>
+            <pre>hissa CounterCard(title = "Counter") {
+    stithi count = 0
+
+    mount {
+        dikhao("Component mounted!")
+    }
+    bandHonePar {
+        dikhao("Component unmounted — cleanup runs automatically")
+    }
+
+    dabba {
+        badaLikho(title, 2)
+        likho("Count: " + count)
+        dabao("+1") {
+            dabanePar {
+                count = count + 1
+            }
+        }
+        andar() // slot for nested child elements
+    }
+}</pre>
+          </div>
+
+          <h2>Dynamic Routing &amp; Route Guards</h2>
+          <div class="code-block">
+            <div class="code-header"><span>AXOM</span><button class="copy-btn" type="button">Copy</button></div>
+            <pre>rasta "/" => Home
+rasta "/users/:id" => UserProfile
+rasta "/admin" => Admin raksha isLoggedIn
+rasta "*" => NotFound</pre>
+          </div>
+          <ul>
+            <li>Read URL params via <code>raastaParam("id")</code> and query strings via <code>queryParam("tab")</code>.</li>
+            <li>Navigate programmatically with <code>jaao("/about")</code>.</li>
+            <li><strong>Automatic Scroll Restoration:</strong> Going back/forward restores the saved scroll position per route.</li>
+            <li><strong>Keyed List Reconciliation:</strong> <code>har it mein items { ... }</code> uses <code>data-axom-key</code> directly on single-child elements (valid HTML inside <code>&lt;ul&gt;</code>/<code>&lt;table&gt;</code>!).</li>
+            <li><strong>SSR Hydration Mismatch Detection:</strong> <code>--ssr</code> builds compare server DOM against client output and log any mismatched IDs in <code>window.__AXOM_HYDRATION_MISMATCHES__</code>.</li>
+          </ul>
+        </section>
+
+        <!-- 9. STYLING -->
+        <section class="doc-section" id="styling" data-title="Styling & CSS System" data-summary="Hinglish and English CSS properties, design tokens, dark mode, hover/focus, and responsive breakpoints">
+          <div class="eyebrow">Web &amp; Frontend</div>
+          <h1>Styling &amp; CSS System</h1>
+          <p class="lead">Write CSS in clean Hinglish or English with built-in design tokens, dark mode, hover states, and responsive breakpoints.</p>
+
+          <div class="code-block">
+            <div class="code-header"><span>AXOM</span><button class="copy-btn" type="button">Copy</button></div>
+            <pre>rangKhazana {
+    primary = "#2563eb"
+    radius = "12px"
+}
+
+roop HeroBtn {
+    pichheRang = "var(--primary)"
+    rang = "#ffffff"
+    andarJagah = "12px 24px"
+    golai = "var(--radius)"
+    badlaav = "all 0.2s ease"
+
+    uparAanePar {
+        ghoomna = "scale(1.04)"
+    }
+    chhotaScreen {
+        chaudai = "100%"
+    }
+}</pre>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Hinglish Property</th><th>CSS Equivalent</th><th>Hinglish Property</th><th>CSS Equivalent</th></tr></thead>
+              <tbody>
+                <tr><td><code>pichheRang</code></td><td><code>background-color</code></td><td><code>rang</code></td><td><code>color</code></td></tr>
+                <tr><td><code>andarJagah</code></td><td><code>padding</code></td><td><code>baharJagah</code></td><td><code>margin</code></td></tr>
+                <tr><td><code>golai</code></td><td><code>border-radius</code></td><td><code>kinara</code></td><td><code>border</code></td></tr>
+                <tr><td><code>chhaya</code></td><td><code>box-shadow</code></td><td><code>chaudai</code> / <code>unchai</code></td><td><code>width</code> / <code>height</code></td></tr>
+                <tr><td><code>dikhaawat</code></td><td><code>display</code></td><td><code>faasla</code></td><td><code>gap</code></td></tr>
+                <tr><td><code>chhupna</code></td><td><code>opacity</code></td><td><code>badlaav</code></td><td><code>transition</code></td></tr>
+                <tr><td><code>ghoomna</code></td><td><code>transform</code></td><td><code>chalchitra</code></td><td><code>animation</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p><strong>Pseudo-states &amp; At-rules:</strong> <code>uparAanePar</code>/<code>hover</code>, <code>dhyanPar</code>/<code>focus</code>, <code>dabteWaqt</code>/<code>active</code>, <code>bandPar</code>/<code>disabled</code>, <code>raat</code>/<code>dark</code>, <code>pehle</code>/<code>before</code>, <code>baad</code>/<code>after</code>, <code>chhotaScreen</code>/<code>mobile</code>, <code>beechScreen</code>/<code>tablet</code>, <code>badaScreen</code>/<code>desktop</code>.</p>
+        </section>
+
+        <!-- 10. SEO -->
+        <section class="doc-section" id="seo" data-title="SEO & Accessibility" data-summary="Built-in meta tags, OpenGraph, Twitter Cards, JSON-LD, sitemap.xml, robots.txt, and WCAG audits">
+          <div class="eyebrow">Web &amp; Frontend</div>
+          <h1>SEO &amp; Accessibility</h1>
+          <p class="lead">Generate search-engine-ready metadata, OpenGraph, Twitter Cards, JSON-LD, <code>sitemap.xml</code>, and <code>robots.txt</code> automatically.</p>
+
+          <div class="code-block">
+            <div class="code-header"><span>AXOM</span><button class="copy-btn" type="button">Copy</button></div>
+            <pre>khojPehchaan {
+    bhasha = "en"
+    vivaran = "Learn AXOM LANG with examples"
+    shabd = "axom, hinglish, programming"
+    tasveer = "https://example.com/banner.png"
+    pata = "https://example.com"
+    lekhak = "Samarjit Kashyap"
+    prakar = "website"
+    dikhao = sahi
+    schema = "WebSite"
+}</pre>
+          </div>
+          <p>Run <code>axom jaanch .</code> to audit missing image <code>alt</code> text, WCAG color contrast, heading hierarchy, missing SEO blocks, and security issues before deploying.</p>
+        </section>
+
+        <!-- 11. BACKEND & STDLIB -->
+        <section class="doc-section" id="backend" data-title="Backend HTTP & Stdlib" data-summary="HTTP server routes, custom status codes/headers/CORS, and standard library modules">
+          <div class="eyebrow">Backend &amp; Ecosystem</div>
+          <h1>Backend HTTP Server &amp; Standard Library</h1>
+          <p class="lead">Run REST APIs and scripts with <code>axom run</code>—including custom HTTP status codes, headers, and CORS support.</p>
+
+          <h2>HTTP Server Example</h2>
+          <div class="code-block">
+            <div class="code-header"><span>api.ax</span><button class="copy-btn" type="button">Copy</button></div>
+            <pre>server "/api/users/:id" {
+    get(req) {
+        bhejo json({
+            "id": req.params.id,
+            "role": req.query.role
+        })
+    }
+    post(req) {
+        bhejo json({ "created": sahi, "name": req.body.name }, 201, { "X-App": "AXOM" })
+    }
+}
+
+// serverStart(port, background=galat, cors=galat)
+serverStart(8080, galat, sahi)</pre>
+          </div>
+          <p>Hinglish aliases: <code>seva</code> = <code>server</code>, <code>laao</code> = <code>get</code>, <code>bhejoData</code> = <code>post</code>, <code>badlo</code> = <code>put</code>, <code>hatao</code> = <code>delete</code>, <code>jawaab</code> = <code>response</code>, <code>sevaChalaao</code> = <code>serverStart</code>.</p>
+
+          <h2>Standard Library Modules</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Module (EN / Hinglish)</th><th>Functions &amp; Constants</th></tr></thead>
+              <tbody>
+                <tr><td><code>math</code> / <code>ganit</code></td><td><code>PI</code>, <code>E</code>, <code>sqrt</code>, <code>pow</code>, <code>abs</code>, <code>min</code>, <code>max</code>, <code>floor</code>, <code>ceil</code></td></tr>
+                <tr><td><code>file</code> / <code>fayal</code></td><td><code>read</code>/<code>padho</code>, <code>write</code>/<code>likho</code>, <code>exists</code>/<code>haiKya</code>, <code>delete</code>/<code>hatao</code></td></tr>
+                <tr><td><code>date</code> / <code>samay</code></td><td><code>now</code>/<code>abhi</code>, <code>timestamp</code>, <code>formatDate</code></td></tr>
+                <tr><td><code>crypto</code> / <code>gupt</code></td><td><code>sha256</code>, <code>uuid</code>, <code>base64Encode</code>, <code>base64Decode</code></td></tr>
+                <tr><td><code>env</code> / <code>mahaul</code></td><td><code>get(key, default)</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 12. CLI -->
+        <section class="doc-section" id="cli" data-title="CLI Reference" data-summary="Complete table of every AXOM CLI command, alias, and option flag">
+          <div class="eyebrow">Backend &amp; Ecosystem</div>
+          <h1>CLI Reference</h1>
+          <p class="lead">Every command works with <code>axom</code> (after <code>pip install axom-lang</code>) or <code>python -m axom</code>.</p>
+
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Command</th><th>Alias</th><th>Options / Flags</th><th>Description</th></tr></thead>
+              <tbody>
+                <tr><td><code>axom run &lt;target&gt;</code></td><td>—</td><td><code>--allow-fs &lt;dir&gt;</code></td><td>Execute script or backend server (optional filesystem sandbox)</td></tr>
+                <tr><td><code>axom build &lt;target&gt;</code></td><td><code>banao</code></td><td><code>--out</code>, <code>--single-file</code>, <code>--minify</code>, <code>--hash</code>, <code>--ssr</code>, <code>--sourcemap</code>, <code>--split</code></td><td>Compile website to production HTML/CSS/JS bundle</td></tr>
+                <tr><td><code>axom preview</code></td><td><code>dekho</code></td><td><code>--out</code> (<code>dist</code>), <code>--port</code> (<code>4173</code>)</td><td>Serve built <code>dist/</code> folder locally</td></tr>
+                <tr><td><code>axom dev [target]</code></td><td><code>chalao</code></td><td><code>--out</code> (<code>dist</code>), <code>--port</code> (<code>3000</code>)</td><td>Start live-reload dev server</td></tr>
+                <tr><td><code>axom new &lt;name&gt;</code></td><td><code>naya</code></td><td>—</td><td>Scaffold zero-import project</td></tr>
+                <tr><td><code>axom check [target]</code></td><td><code>jaanch</code></td><td>—</td><td>Run semantic, A11y, SEO &amp; security checks</td></tr>
+                <tr><td><code>axom package &lt;action&gt;</code></td><td><code>samaan</code></td><td><code>init|install|remove|list</code>, <code>--dir</code></td><td>Manage packages &amp; <code>axom-lock.json</code></td></tr>
+                <tr><td><code>axom format [target]</code></td><td><code>sajaao</code></td><td><code>--check</code></td><td>Format <code>.ax</code> files or verify in CI</td></tr>
+                <tr><td><code>axom repl</code></td><td>—</td><td>—</td><td>Start interactive terminal REPL</td></tr>
+                <tr><td><code>axom lsp</code></td><td>—</td><td>—</td><td>Start stdio JSON-RPC Language Server</td></tr>
+                <tr><td><code>axom version</code></td><td>—</td><td>—</td><td>Print installed AXOM LANG version</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 13. VS CODE -->
+        <section class="doc-section" id="vscode" data-title="VS Code Extension & LSP" data-summary="Official VS Code Marketplace extension features, color swatches, snippets, and LSP settings">
+          <div class="eyebrow">Developer Experience</div>
+          <h1>VS Code Extension &amp; LSP</h1>
+          <p class="lead">Install the official <strong>AXOM LANG</strong> extension (<code>axom-lang.axom-lang</code>) from the VS Code Marketplace for a Tailwind-grade editing experience.</p>
+
+          <ul>
+            <li><strong>Context-Aware Autocomplete:</strong> Exact completions after <code>ganit.</code>, <code>fayal.</code>, <code>samay.</code>, <code>gupt.</code>, <code>mahaul.</code>, static types after <code>:</code>, plus all HTML/UI/CSS/SEO keywords.</li>
+            <li><strong>Inline Color Swatches:</strong> Clickable hex color pickers for <code>#rgb</code>, <code>#rrggbb</code>, and <code>#rrggbbaa</code> tokens.</li>
+            <li><strong>English Hover Docs:</strong> Shows Hinglish &harr; English aliases, CSS/HTML equivalents, and function signatures.</li>
+            <li><strong>27 Code Snippets:</strong> Fast templates for <code>panna</code>, <code>hissa</code>, <code>seva</code>, <code>roop</code>, <code>khojPehchaan</code>, <code>kaamTyped</code>, <code>khidki</code>, <code>tabBox</code>, and more.</li>
+            <li><strong>Live Diagnostics &amp; Formatting:</strong> Real-time syntax, semantic type, and security warnings plus <code>Shift+Alt+F</code> formatting.</li>
+            <li><strong>Toolbar Buttons:</strong> One-click Run, Build, Check, and Format commands for <code>.ax</code> files.</li>
+          </ul>
+          <p><strong>Settings:</strong> <code>axom.lsp.enabled</code> (default <code>true</code>) and <code>axom.lsp.pythonPath</code> (default <code>"python"</code>).</p>
+          <p><a class="btn-primary" href="https://marketplace.visualstudio.com/items?itemName=axom-lang.axom-lang" target="_blank" rel="noopener">Open VS Code Marketplace</a></p>
+        </section>
+
+        <!-- 14. SECURITY & TESTING -->
+        <section class="doc-section" id="security-testing" data-title="Security & Testing" data-summary="Built-in security checks, filesystem sandbox, unit tests, and Playwright E2E browser tests">
+          <div class="eyebrow">Quality &amp; Safety</div>
+          <h1>Security &amp; Testing</h1>
+          <p class="lead">Built-in protections and automated testing across Windows and Linux.</p>
+
+          <h2>Security Protections</h2>
+          <ul>
+            <li><strong><code>safe_path_join</code>:</strong> Normalizes backslashes and blocks null bytes, absolute paths, and <code>../</code> traversal escapes across both Windows and Linux.</li>
+            <li><strong><code>sanitize_ssr_json</code>:</strong> Escapes <code>&lt;</code>, <code>&gt;</code>, <code>&amp;</code>, <code>\u2028</code>, and <code>\u2029</code> inside SSR state scripts to prevent XSS.</li>
+            <li><strong><code>check_project_security</code>:</strong> Audits risky imports, inline handlers, and unsafe URIs during <code>axom jaanch</code> and LSP diagnostics.</li>
+            <li><strong><code>--allow-fs &lt;dir&gt;</code> Sandbox:</strong> Confines <code>file</code>/<code>fayal</code> stdlib access to a specific directory when running scripts.</li>
+          </ul>
+
+          <h2>Running Tests</h2>
+          <div class="code-block">
+            <div class="code-header"><span>Terminal</span><button class="copy-btn" type="button">Copy</button></div>
+            <pre># Run unit &amp; integration tests (91 tests)
+python -m unittest discover -s tests -v
+
+# Run Playwright real-browser E2E test
+pip install playwright
+playwright install chromium
+python -m unittest tests.e2e.test_browser_e2e -v</pre>
+          </div>
+        </section>
+
+        <!-- 15. FAQ -->
+        <section class="doc-section" id="faq" data-title="FAQ & Roadmap" data-summary="Common questions and upcoming roadmap items">
+          <div class="eyebrow">Help</div>
+          <h1>FAQ &amp; Roadmap</h1>
+
+          <h3>Can I write AXOM LANG purely in English?</h3>
+          <p>Yes! Almost every UI, CSS, SEO, stdlib, type, and backend keyword has an English alias alongside its Hinglish name.</p>
+
+          <h3>Do I need Node.js or React to build websites?</h3>
+          <p>No. Only Python 3.10+ is required to compile <code>.ax</code> files into clean HTML, CSS, and vanilla JavaScript.</p>
+
+          <h3>How do I get the custom <code>.ax</code> icon in VS Code Explorer?</h3>
+          <p>Editor tabs display the icon automatically via <code>languages[].icon</code>. To apply it in the left Explorer sidebar, run <code>Ctrl+Shift+P</code> &rarr; <strong>Preferences: File Icon Theme</strong> &rarr; <strong>AXOM File Icons</strong>.</p>
+
+          <h3>What is next on the Roadmap?</h3>
+          <ul>
+            <li>Gradual modular split of <code>parser.py</code> and <code>transpiler.py</code></li>
+            <li>Remote Git/HTTP package fetching for <code>axom package install</code></li>
+            <li>Expanded Playwright cross-browser E2E matrix (Firefox &amp; WebKit)</li>
+            <li>Community template gallery &amp; starter themes</li>
+          </ul>
+        </section>
+
+        <nav class="pager" id="pager"></nav>
+
+        <footer class="docs-footer">
+          AXOM LANG v1.2.0 &bull; Created by Samarjit Kashyap &bull; MIT License &bull;
+          <a href="https://github.com/Samarjitkashyp/axom-lang" target="_blank" rel="noopener">GitHub</a> &bull;
+          <a href="https://pypi.org/project/axom-lang/" target="_blank" rel="noopener">PyPI</a> &bull;
+          <a href="https://marketplace.visualstudio.com/items?itemName=axom-lang.axom-lang" target="_blank" rel="noopener">VS Code Marketplace</a>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
