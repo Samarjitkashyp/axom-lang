@@ -52,8 +52,9 @@ def safe_path_join(root: str | Path, target: str | Path) -> Path:
     ):
         raise ValueError(f"Absolute path is not allowed: {target_str!r}")
 
+    normalized = target_str.replace("\\", "/")
     root_resolved = Path(root).resolve()
-    candidate = (root_resolved / target_str).resolve()
+    candidate = (root_resolved / normalized).resolve()
     try:
         candidate.relative_to(root_resolved)
     except ValueError as exc:
