@@ -1,4 +1,4 @@
-# AXOM LANG v1.0.0 — Backend HTTP Server & Stdlib Reference
+# AXOM LANG v1.2.0 — Backend HTTP Server & Stdlib Reference
 
 Is guide mein AXOM LANG ka built-in HTTP backend server (`axom/stdlib/http_server.py`, `axom/parser.py`, `axom/interpreter.py`) aur **saare stdlib modules** (`axom/stdlib/builtins_std.py`) 100% source-verified documented hain.
 
@@ -63,6 +63,7 @@ sevaChalaao(8080)
 ## 2. `req` Object Properties
 
 Har route handler ko ek `req` dict pass hota hai (`axom/stdlib/http_server.py`):
+Request body ki maximum accepted size 8 MiB hai; isse badi request `413` return karti hai. Invalid `Content-Length` par `400` return hota hai.
 
 | Field | Type | Description |
 |---|---|---|

@@ -238,7 +238,35 @@ def to_css_prop(key: str) -> str:
 
 
 def _sanitize_css_value(val: str) -> str:
-    return val.replace(";", "").replace("{", "").replace("}", "").strip()
+    text = str(val).strip()
+    quote = None
+    escaped = False
+    for ch in text:
+        if quote is not None:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == quote:
+                quote = None
+            elif ch in "\r\n":
+                raise ValueError("CSS string values cannot contain raw newlines.")
+            continue
+        if ch in ("'", '"'):
+            quote = ch
+        elif ch in ";{}":
+            raise ValueError(f"CSS value contains a declaration delimiter: {ch!r}")
+        elif ch == "\x00":
+            raise ValueError("CSS value contains a null byte.")
+    if quote is not None:
+        raise ValueError("CSS value contains an unterminated quoted string.")
+    if re.search(
+        r"url\s*\(\s*(['\"]?)\s*(?:(?:javascript|vbscript)\s*:|data\s*:\s*text/html\s*:)",
+        text,
+        re.IGNORECASE,
+    ):
+        raise ValueError("CSS value contains an unsafe URL scheme.")
+    return text
 
 
 def build_css_rule(selector: str, styles: List[Tuple[str, Any]]) -> str:

@@ -4,7 +4,7 @@ import hashlib
 import json
 import re
 from typing import Any, Dict, List, Optional, Set, Tuple
-from axom.ast_nodes import HeadingNode, ImageNode, Literal, PageNode, Program, StyleDecl
+from axom.ast_nodes import ButtonNode, HeadingNode, ImageNode, InputNode, LabelNode, LinkNode, Literal, PageNode, Program, SelectNode, StyleDecl, TextareaNode
 
 
 def content_hash(text: str) -> str:
@@ -481,9 +481,44 @@ def lint_accessibility_and_seo(program: Program) -> List[str]:
         if getattr(page, "styles", None):
             _check_style_contrast(page.styles, f"Page '{page.name}'", warnings)
         h1_count = 0
-        for node in _walk_ui_nodes(page.body):
+        page_nodes = list(_walk_ui_nodes(page.body))
+        labelled_ids = set()
+        explicit_ids: Set[str] = set()
+        for node in page_nodes:
+            attrs = getattr(node, "attrs", {}) or {}
+            raw_id = attrs.get("id")
+            node_id = raw_id.value if isinstance(raw_id, Literal) else raw_id
+            if isinstance(node_id, str) and node_id:
+                if node_id in explicit_ids:
+                    warnings.append(f"[A11y] Line {getattr(node, 'line', 0)}: duplicate id '{node_id}'.")
+                explicit_ids.add(node_id)
+            if isinstance(node, LabelNode):
+                target = (getattr(node, "attrs", {}) or {}).get("for")
+                if isinstance(target, Literal):
+                    target = target.value
+                if isinstance(target, str):
+                    labelled_ids.add(target)
+        for node in page_nodes:
             if isinstance(node, ImageNode) and node.alt is None:
                 warnings.append(f"[A11y] Line {node.line}: 'tasveer' mein 'alt' text add karein.")
+            if isinstance(node, (ButtonNode, LinkNode)) and isinstance(node.label, Literal):
+                attrs = getattr(node, "attrs", {}) or {}
+                aria = attrs.get("aria-label")
+                aria = aria.value if isinstance(aria, Literal) else aria
+                if not str(node.label.value or "").strip() and not (isinstance(aria, str) and aria.strip()):
+                    warnings.append(
+                        f"[A11y] Line {getattr(node, 'line', 0)}: button/link ko accessible naam (text ya aria-label) dein."
+                    )
+            if isinstance(node, (InputNode, TextareaNode, SelectNode)):
+                attrs = getattr(node, "attrs", {}) or {}
+                has_aria_name = any(str(k).lower() in {"aria-label", "aria-labelledby"} for k in attrs)
+                el_id = attrs.get("id")
+                if isinstance(el_id, Literal):
+                    el_id = el_id.value
+                if not has_aria_name and not (isinstance(el_id, str) and el_id in labelled_ids):
+                    warnings.append(
+                        f"[A11y] Line {getattr(node, 'line', 0)}: form control ko visible label ya aria-label dein."
+                    )
             if isinstance(node, HeadingNode) and getattr(node, "level", 1) == 1:
                 h1_count += 1
             if getattr(node, "styles", None):

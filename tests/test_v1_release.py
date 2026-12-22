@@ -1,4 +1,4 @@
-"""v1.0.0 release metadata, security, backend resilience, and perf tests."""
+"""v1.2.0 release metadata, security, backend resilience, and perf tests."""
 
 from __future__ import annotations
 
@@ -39,10 +39,10 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
 class TestV1ReleaseMetadata(unittest.TestCase):
-    def test_package_version_is_1_0_0(self) -> None:
+    def test_package_version_is_1_2_0(self) -> None:
         self.assertEqual(axom.__version__, "1.2.0")
 
-    def test_pyproject_version_is_1_0_0(self) -> None:
+    def test_pyproject_version_is_1_2_0(self) -> None:
         pyproject_path = REPO_ROOT / "pyproject.toml"
         with pyproject_path.open("rb") as fh:
             data = tomllib.load(fh)

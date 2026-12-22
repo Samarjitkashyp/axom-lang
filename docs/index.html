@@ -52,6 +52,7 @@
       <div class="nav-group">
         <div class="nav-group-title">Web &amp; Frontend</div>
         <a class="side-link" href="#frontend">Pages, Components &amp; Routing</a>
+        <a class="side-link" href="#component-library">Ready-made UI Components</a>
         <a class="side-link" href="#styling">Styling &amp; CSS System</a>
         <a class="side-link" href="#seo">SEO &amp; Accessibility</a>
       </div>
@@ -449,11 +450,11 @@ dikhao(ganit.jodo(ganit.PI, 2))
           <div class="code-block">
             <div class="code-header"><span>Terminal</span><button class="copy-btn" type="button">Copy</button></div>
             <pre>axom package init
-axom package install samay_kit@1.0.0
+axom package install .\local-samay
 axom package list
 axom package remove samay_kit</pre>
           </div>
-          <p>Packages are tracked in <code>axom.json</code> and locked with SHA-256 integrity hashes in <code>axom-lock.json</code> inside <code>axom_modules/</code>.</p>
+          <p>Install a local <code>.ax</code> file or package directory. Registry downloads are not supported yet. Dependencies are tracked in <code>axom.json</code> with SHA-256 integrity metadata in <code>axom-lock.json</code>.</p>
         </section>
 
         <!-- 8. FRONTEND -->
@@ -518,6 +519,190 @@ rasta "*" => NotFound</pre>
                 <tr><td>Attributes</td><td><code>id</code>/<code>pehchan</code>, <code>class</code>/<code>shreni</code>, <code>target</code>/<code>kahanKhule</code>, <code>level</code></td></tr>
               </tbody>
             </table>
+          </div>
+        </section>
+
+        <!-- READY-MADE COMPONENT LIBRARY -->
+        <section class="doc-section" id="component-library" data-title="Ready-made UI Components" data-summary="Copy-ready AXOM header, hero, cards, feature grid, call to action, and footer components">
+          <div class="eyebrow">Web &amp; Frontend</div>
+          <h1>Ready-made UI Components</h1>
+          <p class="lead">Bootstrap-style building blocks, written as native AXOM components. Copy the complete starter, edit the text and colors, then reuse each component across your pages.</p>
+
+          <div class="callout tip">
+            <strong>Quick use:</strong> Save this file as <code>app.ax</code>, run <code>axom build app.ax</code>, then open <code>dist/index.html</code>. To split it into your project, put component definitions in <code>hisse/components.ax</code> and use them from a page in <code>panne/</code>.
+            <a class="component-download" href="examples/ui_components.ax" download>Download the complete .ax example</a>
+          </div>
+
+          <h2>What is included?</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Component</th><th>Use</th><th>Parameters</th></tr></thead>
+              <tbody>
+                <tr><td><code>SiteHeader</code></td><td>Brand and navigation link in a semantic page header</td><td>brand, nav label, nav URL</td></tr>
+                <tr><td><code>HeroSection</code></td><td>Responsive intro, description, and primary action</td><td>heading, description, action label, action URL</td></tr>
+                <tr><td><code>FeatureCard</code></td><td>Reusable feature or service card with a badge</td><td>heading, description, badge</td></tr>
+                <tr><td><code>FeatureGrid</code></td><td>Responsive grid containing three feature cards</td><td>None</td></tr>
+                <tr><td><code>ActionSection</code></td><td>High contrast call to action section</td><td>heading, description, action label, action URL</td></tr>
+                <tr><td><code>SiteFooter</code></td><td>Semantic footer with brand and short note</td><td>brand, note</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h2>Preview</h2>
+          <div class="component-preview">
+            <div class="component-preview-header"><strong>AXOM Studio</strong><span>Explore</span></div>
+            <div class="component-preview-hero">
+              <span class="component-preview-kicker">Reusable UI</span>
+              <h3>Build a better first impression</h3>
+              <p>A hero section with clear copy and one focused action.</p>
+              <span class="component-preview-button">Explore features</span>
+            </div>
+            <div class="component-preview-cards">
+              <article><span>LANG</span><h3>Easy to read</h3><p>Write UI with Hinglish or English keywords.</p></article>
+              <article><span>UI</span><h3>Reusable</h3><p>Build a component once and use it across pages.</p></article>
+              <article><span>BUILD</span><h3>Ready to ship</h3><p>Build clean HTML, CSS, and JavaScript with AXOM.</p></article>
+            </div>
+            <div class="component-preview-cta"><h3>Ready to make it yours?</h3><p>Change the text, colors, and links for your project.</p><span class="component-preview-button">Start building</span></div>
+            <div class="component-preview-footer">AXOM LANG - Reusable UI, written in Hinglish</div>
+          </div>
+
+          <h2>Complete working AXOM example</h2>
+          <p>All six components below are used on one page. The same file is checked and built with the AXOM compiler.</p>
+          <div class="code-block">
+            <div class="code-header"><span>ui_components.ax</span><button class="copy-btn" type="button">Copy</button></div>
+            <pre>hissa SiteHeader(brand = "AXOM", navLabel = "Docs", navHref = "#docs") {
+    style {
+        width = "100%"
+        pichhe = "#0f172a"
+        rang = "#f8fafc"
+        andarJagah = "14px 5vw"
+        golai = "14px"
+    }
+    sir {
+        style {
+            display = "flex"
+            justifyContent = "space-between"
+            alignItems = "center"
+            gap = "20px"
+        }
+        badaLikho(brand, 3)
+        kadi(navLabel, navHref)
+    }
+}
+
+hissa HeroSection(headingText, bodyText, actionLabel = "Get started", actionHref = "#features") {
+    style {
+        display = "block"
+        pichhe = "linear-gradient(135deg, #eff6ff, #f8fafc)"
+        andarJagah = "clamp(28px, 7vw, 72px)"
+        golai = "20px"
+    }
+    bhaag {
+        style {
+            zyadaChaudai = "760px"
+            baharJagah = "0 auto"
+            seedha = "center"
+        }
+        badaLikho(headingText, 1)
+        likho(bodyText)
+        kadi(actionLabel, actionHref)
+    }
+}
+
+hissa FeatureCard(headingText, bodyText, badge = "AXOM") {
+    style {
+        display = "block"
+        pichhe = "#ffffff"
+        rang = "#0f172a"
+        andarJagah = "22px"
+        golai = "14px"
+        kinara = "1px solid #dbeafe"
+        chhaya = "0 8px 24px rgba(15, 23, 42, 0.08)"
+    }
+    lekh {
+        billa(badge)
+        badaLikho(headingText, 3)
+        likho(bodyText)
+    }
+}
+
+hissa FeatureGrid() {
+    style {
+        display = "grid"
+        gridTemplateColumns = "repeat(auto-fit, minmax(220px, 1fr))"
+        faasla = "18px"
+    }
+    FeatureCard("Easy to read", "Write UI with Hinglish or English keywords.", "LANG")
+    FeatureCard("Reusable", "Build a component once and use it across pages.", "UI")
+    FeatureCard("Ready to ship", "Build clean HTML, CSS, and JavaScript with AXOM.", "BUILD")
+}
+
+hissa ActionSection(headingText, bodyText, actionLabel = "Try AXOM", actionHref = "#top") {
+    style {
+        display = "block"
+        pichhe = "#1d4ed8"
+        rang = "#ffffff"
+        andarJagah = "30px"
+        golai = "16px"
+        seedha = "center"
+    }
+    bhaag {
+        badaLikho(headingText, 2)
+        likho(bodyText)
+        kadi(actionLabel, actionHref)
+    }
+}
+
+hissa SiteFooter(brand = "AXOM LANG", note = "Made for builders") {
+    style {
+        display = "block"
+        pichhe = "#0f172a"
+        rang = "#cbd5e1"
+        andarJagah = "20px"
+        golai = "12px"
+        seedha = "center"
+    }
+    pair {
+        likho(brand + " - " + note)
+    }
+}
+
+panna ComponentGallery {
+    sheershak = "AXOM Component Gallery"
+    khojPehchaan {
+        bhasha = "en"
+        vivaran = "Reusable header, hero, feature card, feature grid, call to action, and footer components built with AXOM."
+    }
+    vishay {
+        SiteHeader("AXOM Studio", "Explore", "#features")
+        HeroSection(
+            "Build a better first impression",
+            "A reusable hero section with clear copy and one focused action.",
+            "Explore features",
+            "#features"
+        )
+        bhaag {
+            id = "features"
+            style {
+                andarUpar = "48px"
+                andarNeeche = "48px"
+            }
+            badaLikho("A small component library", 2)
+            FeatureGrid()
+        }
+        ActionSection(
+            "Ready to make it yours?",
+            "Change the text, colors, and links to fit your project.",
+            "Start building",
+            "https://github.com/Samarjitkashyp/axom-lang"
+        )
+        SiteFooter("AXOM LANG", "Reusable UI, written in Hinglish")
+    }
+}</pre>
+          </div>
+
+          <div class="callout">
+            <strong>Customize it:</strong> Change component parameters where you call them, then edit their <code>style</code> blocks for color, spacing, borders, and responsive layout. You can keep all definitions together or move them into your project's <code>hisse/</code> layer.
           </div>
         </section>
 

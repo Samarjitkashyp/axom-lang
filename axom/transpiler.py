@@ -152,6 +152,7 @@ class WebTranspiler:
         self._star_bindings: List[Tuple[str, str]] = []
         self._draft_bindings: List[Tuple[str, str]] = []
         self._extra_js_events: List[str] = []
+        self._component_state_decls: List[str] = []
         self._active_scope_id: str = "_global"
         self._named_styles: Dict[str, StyleDecl] = {}
         self._animations: Dict[str, AnimateDecl] = {}
@@ -348,20 +349,33 @@ class WebTranspiler:
             cur_js_line += len(emitted_lines)
             js_lines.append(emitted)
 
+        js_lines.extend(self._component_state_decls)
+
         # Reactive DOM bindings & UI loops (fine-grained dirty-check cache)
         js_lines.append("\nconst _axomPrev = {};")
         js_lines.append("function _axomRender() {")
         declared_el_vars = set()
         for el_id, attr, expr in self._bindings:
-            js_expr = self._emit_js_expr(expr)
             var = f"_el_{self._safe_js_ident(el_id)}"
+            js_expr = self._emit_js_expr(expr)
+            is_attribute = attr.startswith("@")
+            attr_name = attr[1:] if is_attribute else attr
+            if attr_name in {"href", "src", "action", "formAction"}:
+                fallback = "#" if attr_name in {"href", "action", "formAction"} else ""
+                js_expr = f"_axomSafeUrl({js_expr}, {json.dumps(fallback)})"
+            if attr.startswith("@"):
+                value_expr = f"String(({js_expr}) ?? '')"
+                setter = f"{var}.setAttribute({json.dumps(attr_name)}, {value_expr})"
+            else:
+                value_expr = js_expr
+                setter = f"{var}.{attr} = {js_expr}"
             cache_key = json.dumps(f"{el_id}:{attr}")
             if var not in declared_el_vars:
                 js_lines.append(f"  const {var} = document.getElementById({json.dumps(el_id)});")
                 declared_el_vars.add(var)
             js_lines.append(
-                f"  if ({var} && _axomPrev[{cache_key}] !== ({js_expr})) {{ "
-                f"{var}.{attr} = {js_expr}; _axomPrev[{cache_key}] = {var}.{attr}; }}"
+                f"  if ({var} && _axomPrev[{cache_key}] !== ({value_expr})) {{ "
+                f"{setter}; _axomPrev[{cache_key}] = {value_expr}; }}"
             )
 
         for el_id, var_name, sync_value in self._input_bindings:
@@ -720,17 +734,20 @@ class WebTranspiler:
             if getattr(p, "on_load", None):
                 on_load_stmts.extend(p.on_load)
         if on_load_stmts:
-            js_lines.append("\n// onLoad lifecycle")
-            for s in on_load_stmts:
-                emitted = self._emit_js_stmt(s, indent=0)
-                src_line = getattr(s, "line", 0)
-                if src_line and emitted:
-                    base_idx = len("\n".join(js_lines).splitlines())
-                    for off, ln in enumerate(emitted.splitlines()):
-                        js_line_map[base_idx + off] = src_line
-                        js_col_map[base_idx + off] = (len(ln) - len(ln.lstrip()), 0)
-                js_lines.append(emitted)
-            js_lines.append("_axomRender();")
+            if routes:
+                js_lines.append("\n// Page-specific onLoad lifecycle")
+                for route in routes:
+                    page = pages_by_name[route.page_name]
+                    if not getattr(page, "on_load", None):
+                        continue
+                    fn_name = f"_axomOnLoad_{self._safe_js_ident(page.name)}"
+                    body = "\n".join(self._emit_js_stmt(s, indent=2) for s in page.on_load)
+                    js_lines.append(f"function {fn_name}() {{\n{body}\n}}")
+            else:
+                js_lines.append("\n// onLoad lifecycle")
+                for s in on_load_stmts:
+                    js_lines.append(self._emit_js_stmt(s, indent=0))
+                js_lines.append("_axomRender();")
 
         if routes:
             route_list = [
@@ -738,6 +755,8 @@ class WebTranspiler:
                     "path": r.path,
                     "id": f"axom-page-{r.page_name}",
                     "title": pages_by_name[r.page_name].title or r.page_name,
+                    "onLoad": (f"_axomOnLoad_{self._safe_js_ident(r.page_name)}"
+                               if getattr(pages_by_name[r.page_name], "on_load", None) else None),
                 }
                 for r in routes
             ]
@@ -750,6 +769,7 @@ class WebTranspiler:
             js_lines.append(f"\nconst _axomRoutes = {json.dumps(route_list)};")
             js_lines.append(f"const _axomGuards = {guards_js};")
             js_lines.append("let _axomRouteParams = {};")
+            js_lines.append("let _axomCurrentPageId = null;")
             js_lines.append("const _axomScrollPos = {};")
             js_lines.append("let _axomCurrentRoute = location.pathname + location.search;")
             js_lines.append(
@@ -782,7 +802,9 @@ class WebTranspiler:
                 f"  const target = matched.route;\n"
                 f"  document.querySelectorAll('.axom-page').forEach((el) => {{ if (el.style.display !== 'none' && el.id !== target.id) _axomUnmountWidgets(el); el.style.display = 'none'; }});\n"
                 f"  const active = document.getElementById(target.id);\n"
-                f"  if (active) {{ active.style.display = 'block'; _axomMountWidgets(active); if (typeof _axomLoadChunk === 'function') _axomLoadChunk(target.id, active); }}\n"
+                f"  _axomCurrentPageId = target.id;\n"
+                f"  const _axomAfterPageMount = () => {{ if (active) {{ active.style.display = 'block'; _axomMountWidgets(active); }} _axomBindEvents(); if (target.onLoad && typeof window[target.onLoad] === 'function') window[target.onLoad](); _axomRender(); }};\n"
+                f"  if (active && typeof _axomLoadChunk === 'function') _axomLoadChunk(target.id, active).then(_axomAfterPageMount).catch(() => {{}}); else _axomAfterPageMount();\n"
                 f"  document.title = target.title;\n"
                 f"  if (push && (location.pathname + location.search) !== path) history.pushState({{}}, '', path);\n"
                 f"  _axomCurrentRoute = path;\n"
@@ -799,8 +821,7 @@ class WebTranspiler:
                 f"    _axomNavigate(href, true);\n"
                 f"  }}\n"
                 f"}});\n"
-                f"window.addEventListener('popstate', () => _axomNavigate(location.pathname + location.search, false));\n"
-                f"_axomNavigate(location.pathname + location.search, false);"
+                f"window.addEventListener('popstate', () => _axomNavigate(location.pathname + location.search, false));"
             )
 
         if dev_mode:
@@ -820,14 +841,17 @@ class WebTranspiler:
         if split_routes and routes:
             for sec_id, h_lines in split_page_handlers.items():
                 chunks[f"chunk-{sec_id}.js"] = "\n".join(h_lines) + "\n"
-            js_lines.append("const _axomLoadedChunks = {};")
+            js_lines.append("const _axomLoadedChunks = {}; const _axomChunkPromises = {};")
             js_lines.append(
                 "window.__AXOM_MOUNT_PAGE = function(pageId, htmlStr) { const el = document.getElementById(pageId); "
                 "if (el && !el.dataset.axomMounted) { el.innerHTML = htmlStr; el.dataset.axomMounted = '1'; _axomBindEvents(); _axomMountWidgets(el); _axomRender(); } };\n"
-                "function _axomLoadChunk(pageId, el) { if (_axomLoadedChunks[pageId] || (el && el.innerHTML.trim())) return; "
+                "function _axomLoadChunk(pageId, el) { if (el && el.innerHTML.trim()) return Promise.resolve(); "
+                "if (_axomChunkPromises[pageId]) return _axomChunkPromises[pageId]; "
                 "_axomLoadedChunks[pageId] = true; const s = document.createElement('script'); s.src = 'chunk-' + pageId + '.js'; "
-                "s.onerror = () => { _axomLoadedChunks[pageId] = false; _axomToast('Page load karne mein samasya aayi', 'galti'); }; "
-                "document.head.appendChild(s); }"
+                "const done = new Promise((resolve, reject) => { s.onload = resolve; s.onerror = () => { "
+                "_axomLoadedChunks[pageId] = false; delete _axomChunkPromises[pageId]; "
+                "_axomToast('Page load karne mein samasya aayi', 'galti'); reject(new Error('Route chunk load failed')); }; }); "
+                "_axomChunkPromises[pageId] = done; document.head.appendChild(s); return done; }"
             )
 
         if ssr:
@@ -847,6 +871,9 @@ class WebTranspiler:
                 "if (el && _ssrSnap[id] !== '' && el.textContent !== _ssrSnap[id]) { "
                 "window.__AXOM_HYDRATION_MISMATCHES__.push(id); console.warn('[AXOM Hydration] Mismatch on #' + id); } }); } } catch (_) {}"
             )
+
+        if routes:
+            js_lines.append("_axomNavigate(location.pathname + location.search, false);")
 
         css_output = "\n\n".join(self._css_rules) + "\n"
         js_output = "\n".join(js_lines) + "\n"
@@ -950,14 +977,28 @@ class WebTranspiler:
                 for s_name, s_init in comp.states:
                     scoped_name = f"{prefix}{s_name}"
                     init_sub = self._substitute_expr(s_init, env_map)
-                    self._extra_js_events.insert(0, f"let {scoped_name} = {self._emit_js_expr(init_sub)};")
+                    self._component_state_decls.append(f"let {scoped_name} = {self._emit_js_expr(init_sub)};")
                     env_map[s_name] = Identifier(name=scoped_name, line=comp.line)
-            if getattr(comp, "on_mount", None):
-                mount_js = "\n".join(self._emit_js_stmt(self._substitute_stmt(m_stmt, env_map), indent=2) for m_stmt in comp.on_mount)
-                self._extra_js_events.append(f"_axomRuntime.safeRun('mount:{comp.name}', () => {{\n{mount_js}\n}});")
-            if getattr(comp, "on_unmount", None):
-                unmount_js = "\n".join(self._emit_js_stmt(self._substitute_stmt(u_stmt, env_map), indent=2) for u_stmt in comp.on_unmount)
-                self._extra_js_events.append(f"_axomRuntime.registerCleanup({json.dumps(self._active_scope_id)}, () => _axomRuntime.safeRun('unmount:{comp.name}', () => {{\n{unmount_js}\n}}));")
+            if getattr(comp, "on_mount", None) or getattr(comp, "on_unmount", None):
+                self._comp_instance_counter += 1
+                lifecycle_id = f"_c{self._comp_instance_counter}_mounted"
+                self._component_state_decls.append(f"let {lifecycle_id} = false;")
+                root_id = self._active_scope_id
+                mount_js = "\n".join(
+                    self._emit_js_stmt(self._substitute_stmt(m_stmt, env_map), indent=2)
+                    for m_stmt in getattr(comp, "on_mount", [])
+                )
+                unmount_js = "\n".join(
+                    self._emit_js_stmt(self._substitute_stmt(u_stmt, env_map), indent=2)
+                    for u_stmt in getattr(comp, "on_unmount", [])
+                )
+                root_js = f"document.getElementById({json.dumps(root_id)})" if root_id != "_global" else "document"
+                self._extra_js_events.append(
+                    f"{{ const _root = {root_js}; if (_root && (_root === document || _root.style.display !== 'none') && !{lifecycle_id}) {{ "
+                    f"{lifecycle_id} = true; _axomRuntime.safeRun('mount:{comp.name}', () => {{\n{mount_js}\n}}); "
+                    f"_axomRuntime.registerCleanup({json.dumps(root_id)}, () => {{ {lifecycle_id} = false; "
+                    f"_axomRuntime.safeRun('unmount:{comp.name}', () => {{\n{unmount_js}\n}}); }}); }} }}"
+                )
             expanded = [self._substitute_ui(child, env_map, slot_children=node.children) for child in comp.body]
             rendered = "\n".join(self._render_ui_node(c, indent, in_form=in_form) for c in expanded)
             if getattr(comp, "styles", None):
@@ -1623,7 +1664,7 @@ class WebTranspiler:
             return [
                 f'      const {var_name} = document.createElement("a");',
                 f"      {var_name}.textContent = {self._emit_js_expr(child.label)};",
-                f"      {var_name}.href = {self._emit_js_expr(child.href)};",
+                f"      {var_name}.href = _axomSafeUrl({self._emit_js_expr(child.href)}, '#');",
                 f"      {parent_var}.appendChild({var_name});",
             ]
         if isinstance(child, BoxNode):
@@ -1887,7 +1928,13 @@ class WebTranspiler:
             for key, raw_val in attrs.items():
                 if key in ("id", "class", "target"):
                     continue
-                val = raw_val.value if isinstance(raw_val, Literal) else str(raw_val)
+                if isinstance(raw_val, Literal):
+                    val = raw_val.value
+                elif isinstance(raw_val, str):
+                    val = raw_val
+                else:
+                    self._bindings.append((el_id, f"@{key}", raw_val))
+                    val = ""
                 parts.append(f'{html.escape(str(key))}="{html.escape(str(val))}"')
         return " ".join(parts)
 

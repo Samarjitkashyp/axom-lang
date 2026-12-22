@@ -101,3 +101,146 @@
 .tok-com { color: #64748b; font-style: italic; }
 .tok-type { color: #c4b5fd; }
 .tok-fn { color: #67e8f9; }
+
+.component-download {
+  display: inline-block;
+  margin-left: 0.5rem;
+  font-weight: 700;
+}
+
+.component-preview {
+  overflow: hidden;
+  margin: 1rem 0 2rem;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface-alt);
+  padding: 1rem;
+}
+
+.component-preview-header,
+.component-preview-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.9rem 1.1rem;
+  border-radius: 10px;
+  background: #0f172a;
+  color: #f8fafc;
+}
+
+.component-preview-header span {
+  color: #93c5fd;
+  font-size: 0.85rem;
+}
+
+.component-preview-hero {
+  margin-top: 0.8rem;
+  padding: clamp(1.4rem, 5vw, 3rem);
+  border: 1px solid #dbeafe;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #eff6ff, #ffffff);
+  color: #0f172a;
+  text-align: center;
+}
+
+.component-preview-kicker,
+.component-preview-cards article span {
+  display: inline-block;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: #dbeafe;
+  color: #1d4ed8;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.component-preview-hero h3,
+.component-preview-cta h3 {
+  margin: 0.75rem 0 0.35rem;
+  font-size: clamp(1.2rem, 3vw, 1.75rem);
+}
+
+.component-preview-hero p,
+.component-preview-cards p,
+.component-preview-cta p {
+  margin: 0.35rem 0 0.8rem;
+  color: #475569;
+}
+
+.component-preview-button {
+  display: inline-block;
+  margin-top: 0.35rem;
+  padding: 0.55rem 0.85rem;
+  border-radius: 8px;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.component-preview-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 0.8rem 0;
+}
+
+.component-preview-cards article {
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.component-preview-cards h3 {
+  margin: 0.5rem 0 0.25rem;
+  font-size: 1rem;
+}
+
+.component-preview-cards p {
+  margin-bottom: 0;
+  font-size: 0.85rem;
+}
+
+.component-preview-cta {
+  margin-bottom: 0.8rem;
+  padding: 1.25rem;
+  border-radius: 12px;
+  background: #1d4ed8;
+  color: #ffffff;
+  text-align: center;
+}
+
+.component-preview-cta p {
+  color: #dbeafe;
+}
+
+.component-preview-cta .component-preview-button {
+  background: #ffffff;
+  color: #1d4ed8;
+}
+
+.component-preview-footer {
+  justify-content: center;
+  color: #cbd5e1;
+  font-size: 0.82rem;
+  text-align: center;
+}
+
+@media (max-width: 700px) {
+  .component-preview-cards {
+    grid-template-columns: 1fr;
+  }
+  .component-preview-header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+  .component-download {
+    display: block;
+    margin: 0.4rem 0 0;
+  }
+}

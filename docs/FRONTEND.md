@@ -1,4 +1,4 @@
-# AXOM LANG v1.0.0 — Frontend & SSR Guide
+# AXOM LANG v1.2.0 — Frontend & SSR Guide
 
 AXOM LANG mein aap pure Hinglish ya English syntax se complete modern web apps (SPA, CSS tokens, routing, SEO, interactive widgets, keyed lists, aur SSR hydration) bana sakte hain.
 
@@ -219,9 +219,9 @@ Jab `har item mein list` UI mein render hota hai, to AXOM DOM reconciliation ke 
 
 ---
 
-## 9. SSR Hydration & Mismatch Detection (`--ssr`)
+## 9. Initial HTML Preview, State Snapshot & Hydration (`--ssr`)
 
-`axom build <target> --ssr` flag dene par:
+`axom build <target> --ssr` flag dene par build-time initial state snapshot aur HTML preview banti hai; yeh request-time server rendering nahi hai:
 
 1. Build-time initial state JSON safely escape (`<` → `\u003c`, `>` → `\u003e`, `&` → `\u0026`) karke embed hota hai:
    ```html

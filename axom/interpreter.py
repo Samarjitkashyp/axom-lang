@@ -138,7 +138,9 @@ class Interpreter:
         self.storage: Dict[str, Any] = {}
         self.server_routes: List[Any] = []
         self._active_server = None
+        self._timers: List[Any] = []
         self.output_fn = output_fn
+        self.fs_root = fs_root
         from axom.stdlib import build_stdlib_modules
         for mod_name, mod_ns in build_stdlib_modules(fs_root=fs_root).items():
             self.globals.define(mod_name, mod_ns)
@@ -243,7 +245,8 @@ class Interpreter:
             return
 
         if type(stmt).__name__ == "ModuleDecl":
-            mod_interp = Interpreter(output_fn=self.output_fn)
+            fs_root = getattr(self, "fs_root", None)
+            mod_interp = Interpreter(output_fn=self.output_fn, fs_root=fs_root)
             for ms in stmt.statements:
                 mod_interp._exec(ms, mod_interp.globals)
             exports_map: Dict[str, Any] = {}
@@ -292,9 +295,17 @@ class Interpreter:
 
         if isinstance(stmt, TimerStmt):
             if stmt.kind == "timeout":
-                child_env = Environment(parent=env)
-                for s in stmt.body:
-                    self._exec(s, child_env)
+                import threading
+                delay = max(0.0, float(self._eval(stmt.delay_ms, env)) / 1000.0)
+                captured = Environment(parent=env)
+                timer = threading.Timer(delay, lambda: self._exec_timer_body(stmt.body, captured))
+                timer.daemon = True
+                self._timers.append(timer)
+                timer.start()
+            elif stmt.kind == "interval":
+                import threading
+                delay = max(0.001, float(self._eval(stmt.delay_ms, env)) / 1000.0)
+                self._start_interval(stmt.body, env, delay)
             return
 
         if isinstance(stmt, TryCatchStmt):
@@ -325,7 +336,10 @@ class Interpreter:
                     req = _py_urllib_req.Request(url_val, method="GET")
                 with _py_urllib_req.urlopen(req, timeout=10) as resp:
                     raw = resp.read().decode("utf-8")
-                    parsed = _py_json.loads(raw)
+                    try:
+                        parsed = _py_json.loads(raw)
+                    except _py_json.JSONDecodeError:
+                        parsed = raw
             except Exception as err:
                 raise AxomRuntimeError(f"Fetch error: {err}", stmt.line)
             cb_env = Environment(parent=env)
@@ -339,6 +353,45 @@ class Interpreter:
             return
 
         raise AxomRuntimeError(f"Unsupported statement: {type(stmt).__name__}")
+
+    def _exec_timer_body(self, body: List[Any], env: Environment) -> None:
+        try:
+            for stmt in body:
+                self._exec(stmt, env)
+        except AxomRuntimeError as err:
+            self.output_fn(str(err))
+
+    def _start_interval(self, body: List[Any], parent: Environment, delay: float) -> None:
+        import threading
+        stopped = threading.Event()
+        self._timers.append(stopped)
+
+        def tick() -> None:
+            if stopped.is_set():
+                return
+            self._exec_timer_body(body, Environment(parent=parent))
+            if stopped.is_set():
+                return
+            timer = threading.Timer(delay, tick)
+            timer.daemon = True
+            self._timers.append(timer)
+            timer.start()
+
+        timer = threading.Timer(delay, tick)
+        timer.daemon = True
+        self._timers.append(timer)
+        timer.start()
+
+    def stop_timers(self) -> None:
+        """Stop all pending terminal timers and recurring intervals."""
+        import threading
+
+        for timer in self._timers:
+            if isinstance(timer, threading.Event):
+                timer.set()
+            else:
+                timer.cancel()
+        self._timers.clear()
 
     def _eval(self, expr: Any, env: Environment) -> Any:
         if isinstance(expr, Literal):
@@ -453,9 +506,13 @@ class Interpreter:
                     except (IndexError, TypeError) as err:
                         raise AxomRuntimeError(f"list.remove error: {err}", expr.line)
                 if method_name == "clear":
+                    if args:
+                        raise AxomRuntimeError("list.clear() expects no arguments.", expr.line)
                     target.clear()
                     return None
                 if method_name == "includes":
+                    if len(args) != 1:
+                        raise AxomRuntimeError("list.includes(x) / list.shamil(x) expects 1 argument.", expr.line)
                     return args[0] in target
                 if method_name == "join":
                     sep = str(args[0]) if args else ","
@@ -464,7 +521,10 @@ class Interpreter:
                     target.reverse()
                     return target
                 if method_name == "sort":
-                    target.sort()
+                    try:
+                        target.sort()
+                    except TypeError as err:
+                        raise AxomRuntimeError(f"list.sort error: {err}", expr.line)
                     return target
             raise AxomRuntimeError(f"Unknown method '.{expr.method}()' on {type(target).__name__}.", expr.line)
 
@@ -514,32 +574,37 @@ class Interpreter:
             left = self._eval(expr.left, env)
             right = self._eval(expr.right, env)
 
-            if expr.op == "+":
-                if isinstance(left, str) or isinstance(right, str):
-                    return format_value(left) + format_value(right)
-                return left + right
-            if expr.op == "-":
-                return left - right
-            if expr.op == "*":
-                return left * right
-            if expr.op == "/":
-                if right == 0:
-                    raise AxomRuntimeError("Division by zero is not allowed.", expr.line)
-                return left / right
-            if expr.op == "%":
-                return left % right
-            if expr.op == "==":
-                return left == right
-            if expr.op == "!=":
-                return left != right
-            if expr.op == ">":
-                return left > right
-            if expr.op == ">=":
-                return left >= right
-            if expr.op == "<":
-                return left < right
-            if expr.op == "<=":
-                return left <= right
+            try:
+                if expr.op == "+":
+                    if isinstance(left, str) or isinstance(right, str):
+                        return format_value(left) + format_value(right)
+                    return left + right
+                if expr.op == "-":
+                    return left - right
+                if expr.op == "*":
+                    return left * right
+                if expr.op == "/":
+                    if right == 0:
+                        raise AxomRuntimeError("Division by zero is not allowed.", expr.line)
+                    return left / right
+                if expr.op == "%":
+                    return left % right
+                if expr.op == "==":
+                    return left == right
+                if expr.op == "!=":
+                    return left != right
+                if expr.op == ">":
+                    return left > right
+                if expr.op == ">=":
+                    return left >= right
+                if expr.op == "<":
+                    return left < right
+                if expr.op == "<=":
+                    return left <= right
+            except AxomRuntimeError:
+                raise
+            except (TypeError, ValueError, OverflowError, ZeroDivisionError) as err:
+                raise AxomRuntimeError(f"Invalid operands for '{expr.op}': {err}", expr.line) from err
             raise AxomRuntimeError(f"Unknown operator '{expr.op}'", expr.line)
 
         if isinstance(expr, CallExpr):

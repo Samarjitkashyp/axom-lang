@@ -12,6 +12,7 @@ Full-featured language support for **AXOM LANG (`.ax`)**, the modern bilingual H
   - Document formatting and quick feedback
 - **27+ Rich Code Snippets**: Productive templates for pages, components, lifecycle hooks, backend HTTP routes, design tokens, SEO configs, forms, tables, modals, tabs, accordions, QR codes, countdowns, typed functions, and more.
 - **Integrated CLI Commands**: Run, build, start the dev server, check, format, and restart the Language Server right from the Command Palette or editor title bar.
+- **Safe Process Launching**: CLI arguments are passed directly to Python without shell command interpolation. Long-running commands can be stopped with **AXOM: Stop Active Process**.
 - **Graceful Fallback**: Even if `vscode-languageclient` is not yet installed, syntax highlighting, snippets, and all CLI commands continue to work smoothly with clear logging in the **AXOM LANG** Output Channel.
 
 ## Commands
@@ -24,6 +25,7 @@ Full-featured language support for **AXOM LANG (`.ax`)**, the modern bilingual H
 | `AXOM: Check File` (`axom.check`) | Validate syntax and types via `python -m axom check` |
 | `AXOM: Format Document` (`axom.format`) | Format the active `.ax` file via `python -m axom format` |
 | `AXOM: Restart Language Server` (`axom.restartLsp`) | Restart the AXOM Language Server |
+| `AXOM: Stop Active Process` (`axom.stop`) | Stop active AXOM CLI processes such as `dev` or a backend server |
 
 Editor title buttons for **Run**, **Check**, and **Format** appear automatically when editing `.ax` files.
 
@@ -86,7 +88,7 @@ npm install vscode-languageclient
 ### Copy locally (Windows PowerShell)
 
 ```powershell
-Copy-Item -Recurse -Force "E:\axom_lang\vscode-axom" "$env:USERPROFILE\.vscode\extensions\axom-lang-1.3.0"
+Copy-Item -Recurse -Force "E:\axom_lang\vscode-axom" "$env:USERPROFILE\.vscode\extensions\axom-lang-1.3.2"
 ```
 
 ### Package as `.vsix`
@@ -94,5 +96,5 @@ Copy-Item -Recurse -Force "E:\axom_lang\vscode-axom" "$env:USERPROFILE\.vscode\e
 ```bash
 cd vscode-axom
 npx @vscode/vsce package
-code --install-extension axom-lang-1.3.0.vsix
+code --install-extension axom-lang-1.3.2.vsix
 ```

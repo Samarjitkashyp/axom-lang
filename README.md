@@ -1,12 +1,12 @@
-# AXOM LANG v1.0.0
+# AXOM LANG v1.2.0
 
-**AXOM LANG** ek modern, full-stack **Hinglish (Roman Hindi + English)** programming language hai. Isse aap terminal scripts, interactive web frontends (SPA + SSR + routing + SEO + CSS), aur backend HTTP REST APIs ek hi unified syntax mein bana sakte hain.
+**AXOM LANG** ek modern, full-stack **Hinglish (Roman Hindi + English)** programming language hai. Isse aap terminal scripts, interactive web frontends (SPA + route-aware state hydration + routing + SEO + CSS), aur backend HTTP REST APIs ek hi unified syntax mein bana sakte hain.
 
 > Zero-import project architecture (`sajawat/`, `dimag/`, `hisse/`, `panne/`), optional static typing with generics, built-in stdlib (`math`/`ganit`, `file`/`fayal`, `date`/`samay`, `crypto`/`gupt`, `env`/`mahaul`), aur production-ready CLI bundler ke saath!
 
 ---
 
-## Features (v1.0.0)
+## Features (v1.2.0)
 
 - **Bilingual Hinglish + English Syntax:** `pakdo`, `agar`/`warna`, `kaam`, `bhejo`, `dikhao`, `har ... mein`, `koshish`/`pakdo_error`, aur English/Hinglish UI keywords dono support hote hain.
 - **Zero-Import Architecture:** `sajawat/` (tokens & styles), `dimag/` (state & logic), `hisse/` (reusable components), aur `panne/` (pages with auto-routes) automatic load ho jaate hain.
@@ -24,7 +24,7 @@
 
 ```powershell
 python axom.py version
-# Output: AXOM LANG v1.0.0
+# Output: AXOM LANG v1.2.0
 ```
 
 ### 2. Naya project banayein (`new` / `naya`)
@@ -78,7 +78,7 @@ Har command ka Hinglish alias (jahan available ho) bracket mein diya gaya hai. D
 | `axom dev [target] [flags]` | `chalao` | Live-reload dev server chalata hai (`--out`, `--port`) |
 | `axom new <name>` | `naya` | Naya zero-import AXOM project scaffold karta hai |
 | `axom check [target]` | `jaanch` | Semantic analysis, accessibility, aur SEO checks bina `dist/` likhe chalata hai |
-| `axom package <action> [pkg]` | `samaan` | Package manage karta hai: `init`, `install`, `remove`, `list` (`--dir`) |
+| `axom package <action> [pkg]` | `samaan` | Local package manage karta hai: `init`, `install`, `remove`, `list` (`--dir`); registry download supported nahi |
 | `axom format [target] [--check]` | `sajaao` | `.ax` files ko format karta hai ya `--check` se verify karta hai |
 | `axom repl` | — | Interactive AXOM LANG terminal REPL start karta hai |
 | `axom lsp` | — | AXOM Language Server (stdio JSON-RPC) start karta hai |

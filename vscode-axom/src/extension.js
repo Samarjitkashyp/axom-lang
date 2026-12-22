@@ -1,12 +1,12 @@
 "use strict";
 
 const path = require("path");
-const { execFile } = require("child_process");
+const { execFile, spawn } = require("child_process");
 
 let client = null;
 let outputChannel = null;
 let statusBarItem = null;
-let terminal = null;
+const activeProcesses = new Set();
 
 function getVscode() {
   return require("vscode");
@@ -44,20 +44,6 @@ function updateStatusBar(text, tooltip) {
   statusBarItem.show();
 }
 
-function quoteArg(arg) {
-  if (process.platform === "win32") {
-    return `"${String(arg).replace(/"/g, '\\"')}"`;
-  }
-  return `'${String(arg).replace(/'/g, "'\\''")}'`;
-}
-
-function getOrCreateTerminal(vscode) {
-  if (!terminal || terminal.exitStatus !== undefined) {
-    terminal = vscode.window.createTerminal("AXOM LANG");
-  }
-  return terminal;
-}
-
 function getActiveAxomFile(vscode) {
   const editor = vscode.window.activeTextEditor;
   if (!editor || editor.document.languageId !== "axom") {
@@ -67,14 +53,44 @@ function getActiveAxomFile(vscode) {
   return editor;
 }
 
-function runInTerminal(vscode, subcommand, extraArgs) {
+function runCliProcess(vscode, subcommand, extraArgs) {
   const { pythonPath } = getConfig(vscode);
   const args = ["-m", "axom", subcommand, ...(extraArgs || [])];
-  const cmd = [quoteArg(pythonPath), ...args.map(quoteArg)].join(" ");
-  const term = getOrCreateTerminal(vscode);
-  term.show(true);
-  term.sendText(cmd);
-  log(`Executed in terminal: ${cmd}`);
+  const filePath = extraArgs && extraArgs.find((arg) => path.isAbsolute(arg) && /\.ax$/i.test(arg));
+  const workspaceFolder = filePath
+    ? vscode.workspace.getWorkspaceFolder(vscode.Uri.file(filePath))
+    : vscode.workspace.workspaceFolders && vscode.workspace.workspaceFolders[0];
+  const cwd = workspaceFolder
+    ? workspaceFolder.uri.fsPath
+    : filePath
+      ? path.dirname(filePath)
+      : process.cwd();
+  outputChannel.show(true);
+  log(`Running: python -m axom ${subcommand}`);
+  const child = spawn(pythonPath, args, { cwd, windowsHide: true, shell: false });
+  activeProcesses.add(child);
+  child.stdout.on("data", (chunk) => outputChannel.append(chunk.toString()));
+  child.stderr.on("data", (chunk) => outputChannel.append(chunk.toString()));
+  child.on("error", (err) => {
+    activeProcesses.delete(child);
+    log(`Could not start AXOM command: ${err.message}`);
+    vscode.window.showErrorMessage(`AXOM command start nahi hua: ${err.message}`);
+  });
+  child.on("exit", (code, signal) => {
+    activeProcesses.delete(child);
+    log(`AXOM ${subcommand} finished (code ${code === null ? "n/a" : code}${signal ? `, ${signal}` : ""}).`);
+  });
+}
+
+function stopProcesses() {
+  for (const child of activeProcesses) {
+    try {
+      child.kill();
+    } catch (_) {
+      // Process may already have exited.
+    }
+  }
+  activeProcesses.clear();
 }
 
 async function formatActiveDocument(vscode) {
@@ -90,6 +106,7 @@ async function formatActiveDocument(vscode) {
   }
 
   const filePath = doc.uri.fsPath;
+  const formattedVersion = doc.version;
   execFile(
     pythonPath,
     ["-m", "axom", "format", filePath],
@@ -100,12 +117,26 @@ async function formatActiveDocument(vscode) {
         if (stderr) {
           log(stderr.trim());
         }
-        // Fallback to integrated terminal so the user can see output directly
-        runInTerminal(vscode, "format", [filePath]);
+        // Fall back to a direct process launch so the user can inspect output.
+        runCliProcess(vscode, "format", [filePath]);
         return;
       }
       if (stdout && stdout.trim()) {
         log(stdout.trim());
+      }
+      try {
+        if (doc.version === formattedVersion) {
+          const formattedText = (await vscode.workspace.fs.readFile(doc.uri)).toString();
+          const fullRange = new vscode.Range(
+            doc.positionAt(0),
+            doc.positionAt(doc.getText().length)
+          );
+          if (formattedText !== doc.getText()) {
+            await editor.edit((edit) => edit.replace(fullRange, formattedText));
+          }
+        }
+      } catch (refreshErr) {
+        log(`Could not refresh formatted document: ${refreshErr.message}`);
       }
       updateStatusBar("$(check) AXOM", "AXOM LANG: Document formatted");
       vscode.window.setStatusBarMessage("AXOM: Document formatted", 2500);
@@ -196,7 +227,7 @@ function registerCommands(vscode, context) {
       if (editor.document.isDirty) {
         await editor.document.save();
       }
-      runInTerminal(vscode, "run", [editor.document.uri.fsPath]);
+      runCliProcess(vscode, "run", [editor.document.uri.fsPath]);
     }),
 
     vscode.commands.registerCommand("axom.build", async () => {
@@ -205,9 +236,9 @@ function registerCommands(vscode, context) {
         if (editor.document.isDirty) {
           await editor.document.save();
         }
-        runInTerminal(vscode, "build", [editor.document.uri.fsPath]);
+        runCliProcess(vscode, "build", [editor.document.uri.fsPath]);
       } else {
-        runInTerminal(vscode, "build", []);
+        runCliProcess(vscode, "build", []);
       }
     }),
 
@@ -217,9 +248,9 @@ function registerCommands(vscode, context) {
         if (editor.document.isDirty) {
           await editor.document.save();
         }
-        runInTerminal(vscode, "dev", [editor.document.uri.fsPath]);
+        runCliProcess(vscode, "dev", [editor.document.uri.fsPath]);
       } else {
-        runInTerminal(vscode, "dev", []);
+        runCliProcess(vscode, "dev", []);
       }
     }),
 
@@ -231,7 +262,7 @@ function registerCommands(vscode, context) {
       if (editor.document.isDirty) {
         await editor.document.save();
       }
-      runInTerminal(vscode, "check", [editor.document.uri.fsPath]);
+      runCliProcess(vscode, "check", [editor.document.uri.fsPath]);
     }),
 
     vscode.commands.registerCommand("axom.format", async () => {
@@ -242,6 +273,11 @@ function registerCommands(vscode, context) {
       log("Restarting AXOM Language Server...");
       await startLanguageClient(vscode, context);
       vscode.window.showInformationMessage("AXOM Language Server restart requested.");
+    }),
+
+    vscode.commands.registerCommand("axom.stop", () => {
+      stopProcesses();
+      vscode.window.setStatusBarMessage("AXOM: active process stopped", 2500);
     })
   );
 }
@@ -259,13 +295,7 @@ function activate(context) {
   statusBarItem.command = "axom.restartLsp";
   context.subscriptions.push(outputChannel, statusBarItem);
 
-  context.subscriptions.push(
-    vscode.window.onDidCloseTerminal((closed) => {
-      if (closed === terminal) {
-        terminal = null;
-      }
-    })
-  );
+  context.subscriptions.push({ dispose: stopProcesses });
 
   log("AXOM LANG extension activated.");
   updateStatusBar("AXOM", "AXOM LANG (click to restart Language Server)");
@@ -275,6 +305,7 @@ function activate(context) {
 }
 
 function deactivate() {
+  stopProcesses();
   return stopLanguageClient();
 }
 

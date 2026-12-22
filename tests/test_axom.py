@@ -1079,7 +1079,7 @@ class TestAxomLang(unittest.TestCase):
         self.assertIn('await fetch("https://example.com/data.json")', bundle.js)
         self.assertIn("method: 'POST'", bundle.js)
         self.assertIn("JSON.stringify(({\"ok\": true}))", bundle.js)
-        self.assertIn("const res = await _res.json();", bundle.js)
+        self.assertIn("try { res = await _res.clone().json(); } catch (_) { res = await _res.text(); }", bundle.js)
 
     def test_js_complete_classes_oop_and_helpers_interpreter(self):
         code = """
@@ -2308,7 +2308,7 @@ class TestAxomLang(unittest.TestCase):
         bundle = WebTranspiler().transpile(program)
         self.assertIn("const _axomRuntime =", bundle.js)
         self.assertIn("_axomRuntime.safeRun('mount:SensorPanel'", bundle.js)
-        self.assertIn('_axomRuntime.registerCleanup("axom-page-Home", () => _axomRuntime.safeRun(\'unmount:SensorPanel\'', bundle.js)
+        self.assertIn('_axomRuntime.registerCleanup("axom-page-Home", () => { _c2_mounted = false; _axomRuntime.safeRun(\'unmount:SensorPanel\'', bundle.js)
         self.assertIn("_axomRuntime.cleanupScope(_scopeId);", bundle.js)
         self.assertIn("_axomRuntime.setInterval(_scopeId, tick, 1000)", bundle.js)
 
@@ -2404,10 +2404,16 @@ class TestAxomLang(unittest.TestCase):
             self.assertEqual(cli_main(["package", "init", "--dir", str(proj)]), 0)
             self.assertTrue((proj / "axom.json").is_file())
             self.assertTrue((proj / "axom-lock.json").is_file())
-            self.assertEqual(cli_main(["package", "install", "samay-kit@1.2.0", "--dir", str(proj)]), 0)
-            self.assertTrue((proj / "axom_modules" / "samay-kit" / "index.ax").is_file())
+            self.assertEqual(cli_main(["package", "install", "samay-kit@1.2.0", "--dir", str(proj)]), 1)
+            local_pkg = proj / "local_samay"
+            local_pkg.mkdir()
+            (local_pkg / "index.ax").write_text(
+                'pakdo version = "2.0.0"\nbhejoBahar version\n', encoding="utf-8"
+            )
+            self.assertEqual(cli_main(["package", "install", str(local_pkg), "--dir", str(proj)]), 0)
+            self.assertTrue((proj / "axom_modules" / "local_samay" / "index.ax").is_file())
             lock_data = json.loads((proj / "axom-lock.json").read_text(encoding="utf-8"))
-            self.assertEqual(lock_data["packages"]["samay-kit"]["version"], "1.2.0")
+            self.assertEqual(lock_data["packages"]["local_samay"]["version"], "1.0.0")
 
             # Two modules with same internal helper name (no collision!) + explicit exports
             (proj / "math.ax").write_text(
@@ -2432,25 +2438,29 @@ class TestAxomLang(unittest.TestCase):
             main_ax.write_text(
                 'lao math as ganit\n'
                 'lao "./extra.ax" naamSe ex\n'
-                'lao "samay-kit" as samay\n'
+                'lao "local_samay" as samay\n'
                 'dikhao(ganit.jodo(ganit.PI, ex.doubleIt(5)))\n'
                 'dikhao(samay.version)\n',
                 encoding="utf-8",
             )
 
-            # Actually samay-kit is bare or in axom_modules: test bare resolution too
+            # Local packages are available via bare module resolution too.
             main_ax.write_text(
                 'lao math as ganit\n'
                 'lao "./extra.ax" naamSe ex\n'
-                'lao samay-kit as samay\n'
+                'lao local_samay as samay\n'
                 'dikhao(ganit.jodo(ganit.PI, ex.doubleIt(5)))\n',
                 encoding="utf-8",
             )
 
-            # Note: hyphen in samay-kit isn't an IDENT; use underscore package name for bare import
-            self.assertEqual(cli_main(["package", "remove", "samay-kit", "--dir", str(proj)]), 0)
-            self.assertFalse((proj / "axom_modules" / "samay-kit").exists())
-            self.assertEqual(cli_main(["package", "install", "samay_kit@2.0.0", "--dir", str(proj)]), 0)
+            self.assertEqual(cli_main(["package", "remove", "local_samay", "--dir", str(proj)]), 0)
+            self.assertFalse((proj / "axom_modules" / "local_samay").exists())
+            next_pkg = proj / "samay_kit"
+            next_pkg.mkdir()
+            (next_pkg / "index.ax").write_text(
+                'pakdo version = "2.0.0"\nbhejoBahar version\n', encoding="utf-8"
+            )
+            self.assertEqual(cli_main(["package", "install", str(next_pkg), "--dir", str(proj)]), 0)
             main_ax.write_text(
                 'lao math as ganit\n'
                 'lao "./extra.ax" naamSe ex\n'

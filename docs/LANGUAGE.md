@@ -1,4 +1,4 @@
-# AXOM LANG v1.0.0 — Language Guide
+# AXOM LANG v1.2.0 — Language Guide
 
 Yeh guide AXOM LANG ke core language features cover karti hai — saare keywords direct `axom/lexer.py` aur type aliases `axom/semantic/types.py` se verified hain.
 

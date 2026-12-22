@@ -79,6 +79,12 @@
         "title": "AXOM: Restart Language Server",
         "icon": "$(refresh)",
         "category": "AXOM"
+      },
+      {
+        "command": "axom.stop",
+        "title": "AXOM: Stop Active Process",
+        "icon": "$(debug-stop)",
+        "category": "AXOM"
       }
     ],
     "menus": {

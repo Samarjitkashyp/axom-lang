@@ -1,0 +1,132 @@
+hissa SiteHeader(brand = "AXOM", navLabel = "Docs", navHref = "#docs") {
+    style {
+        width = "100%"
+        pichhe = "#0f172a"
+        rang = "#f8fafc"
+        andarJagah = "14px 5vw"
+        golai = "14px"
+    }
+    sir {
+        style {
+            display = "flex"
+            justifyContent = "space-between"
+            alignItems = "center"
+            gap = "20px"
+        }
+        badaLikho(brand, 3)
+        kadi(navLabel, navHref)
+    }
+}
+
+hissa HeroSection(headingText, bodyText, actionLabel = "Get started", actionHref = "#features") {
+    style {
+        display = "block"
+        pichhe = "linear-gradient(135deg, #eff6ff, #f8fafc)"
+        andarJagah = "clamp(28px, 7vw, 72px)"
+        golai = "20px"
+    }
+    bhaag {
+        style {
+            zyadaChaudai = "760px"
+            baharJagah = "0 auto"
+            seedha = "center"
+        }
+        badaLikho(headingText, 1)
+        likho(bodyText)
+        kadi(actionLabel, actionHref)
+    }
+}
+
+hissa FeatureCard(headingText, bodyText, badge = "AXOM") {
+    style {
+        display = "block"
+        pichhe = "#ffffff"
+        rang = "#0f172a"
+        andarJagah = "22px"
+        golai = "14px"
+        kinara = "1px solid #dbeafe"
+        chhaya = "0 8px 24px rgba(15, 23, 42, 0.08)"
+    }
+    lekh {
+        billa(badge)
+        badaLikho(headingText, 3)
+        likho(bodyText)
+    }
+}
+
+hissa FeatureGrid() {
+    style {
+        display = "grid"
+        gridTemplateColumns = "repeat(auto-fit, minmax(220px, 1fr))"
+        faasla = "18px"
+    }
+    FeatureCard("Easy to read", "Write UI with Hinglish or English keywords.", "LANG")
+    FeatureCard("Reusable", "Build a component once and use it across pages.", "UI")
+    FeatureCard("Ready to ship", "Build clean HTML, CSS, and JavaScript with AXOM.", "BUILD")
+}
+
+hissa ActionSection(headingText, bodyText, actionLabel = "Try AXOM", actionHref = "#top") {
+    style {
+        display = "block"
+        pichhe = "#1d4ed8"
+        rang = "#ffffff"
+        andarJagah = "30px"
+        golai = "16px"
+        seedha = "center"
+    }
+    bhaag {
+        badaLikho(headingText, 2)
+        likho(bodyText)
+        kadi(actionLabel, actionHref)
+    }
+}
+
+hissa SiteFooter(brand = "AXOM LANG", note = "Made for builders") {
+    style {
+        display = "block"
+        pichhe = "#0f172a"
+        rang = "#cbd5e1"
+        andarJagah = "20px"
+        golai = "12px"
+        seedha = "center"
+    }
+    pair {
+        likho(brand + " - " + note)
+    }
+}
+
+panna ComponentGallery {
+    sheershak = "AXOM Component Gallery"
+    khojPehchaan {
+        bhasha = "en"
+        vivaran = "Reusable header, hero, feature card, feature grid, call to action, and footer components built with AXOM."
+    }
+    vishay {
+        SiteHeader("AXOM Studio", "Explore", "#features")
+        HeroSection(
+            "Build a better first impression",
+            "A reusable hero section with clear copy and one focused action.",
+            "Explore features",
+            "#features"
+        )
+        bhaag {
+            id = "features"
+            style {
+                andarUpar = "48px"
+                andarNeeche = "48px"
+            }
+            badaLikho("A small component library", 2)
+            FeatureGrid()
+        }
+        ActionSection(
+            "Ready to make it yours?",
+            "Change the text, colors, and links to fit your project.",
+            "Start building",
+            "https://github.com/Samarjitkashyp/axom-lang"
+        )
+        SiteFooter("AXOM LANG", "Reusable UI, written in Hinglish")
+    }
+}
+
+
+

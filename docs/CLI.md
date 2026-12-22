@@ -1,4 +1,4 @@
-# AXOM LANG v1.0.0 — CLI Reference
+# AXOM LANG v1.2.0 — CLI Reference
 
 Is guide mein `axom/cli.py` se verified **har ek CLI command, Hinglish alias, argument, aur flag** detail mein samjhaya gaya hai.
 
@@ -40,7 +40,7 @@ axom run ./mera_project
 
 ## 2. `build` (alias: `banao`)
 
-Ek `.ax` file ya project folder ko HTML/CSS/JS production bundle mein compile karta hai. Build atomic staging directory (`.<out>.__axom_stage`) ke through hoti hai taaki partial/corrupted `dist/` kabhi na bane. Static asset folders (`tasveerein`, `images`, `assets`, `public`) automatically copy ho jaate hain.
+Ek `.ax` file ya project folder ko HTML/CSS/JS production bundle mein compile karta hai. Build pehle alag staging directory mein tayyar hoti hai; replacement fail ho to purana output restore karne ki koshish hoti hai. Static asset folders (`tasveerein`, `images`, `assets`, `public`) automatically copy ho jaate hain.
 
 ```powershell
 axom build examples\seo_demo.ax
@@ -137,7 +137,7 @@ axom jaanch examples\seo_demo.ax
 
 ## 7. `package` (alias: `samaan`)
 
-AXOM packages aur `axom_modules/` ko manage karta hai.
+Local AXOM packages aur `axom_modules/` ko manage karta hai. Registry download abhi supported nahi hai; registry-style package spec dene par command error deta hai.
 
 ```powershell
 axom package init --dir .
@@ -149,9 +149,9 @@ axom samaan remove my_local_pkg --dir .
 | Action / Flag | Kya Karta Hai |
 |---|---|
 | `init` | Project directory mein package manifest (`axom.json`) ready karta hai. |
-| `install <pkg>` | Local path ya package name ko `axom_modules/<name>` mein install karta hai. (`pkg` required) |
+| `install <pkg>` | Local `.ax` file ya directory ko `axom_modules/<name>` mein install karta hai. Registry package name supported nahi hai. (`pkg` required) |
 | `remove <pkg>` | Dependency se package hataata hai. (`pkg` required) |
-| `list` | Installed packages ko unke `name`, `spec`, aur `integrity` ke saath list karta hai. |
+| `list` | Installed packages ko unke `name`, `spec`, aur poore local package contents ke `integrity` hash ke saath list karta hai. |
 | `--dir <path>` | Project directory (default: `.`). |
 
 ---
@@ -199,5 +199,5 @@ AXOM LANG ka current version print karta hai.
 
 ```powershell
 axom version
-# AXOM LANG v1.0.0
+# AXOM LANG v1.2.0
 ```

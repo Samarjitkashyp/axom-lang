@@ -3,10 +3,12 @@
 import argparse
 import functools
 import http.server
+import os
 import shutil
 import sys
 import threading
 import time
+import uuid
 from pathlib import Path
 from typing import Dict, List, Optional
 from axom import __version__
@@ -46,12 +48,25 @@ def _build_target(
     split_routes: bool = False,
 ) -> List[Path]:
     program, watched_files = load_program(target_path)
+    resolved_out = out_dir.resolve()
+    for source_file in watched_files:
+        resolved_source = source_file.resolve()
+        if resolved_out == resolved_source or resolved_out in resolved_source.parents:
+            raise ValueError(
+                f"Build output directory '{resolved_out}' contains AXOM source file '{resolved_source}'. Choose an output directory outside the source tree."
+            )
     from axom.semantic import analyze_program
     sem = analyze_program(program)
     if not sem.ok:
         for err in sem.errors:
             print(f"[Semantic] {err.format()}", file=sys.stderr)
         raise ValueError(sem.errors[0].format())
+    from axom.security import check_project_security
+    security_errors = [f for f in check_project_security(program) if f.severity == "error"]
+    if security_errors:
+        for finding in security_errors:
+            print(f"[Security:{finding.severity}] {finding.message}", file=sys.stderr)
+        raise ValueError(security_errors[0].message)
     bundle = WebTranspiler().transpile(
         program,
         dev_mode=dev_mode,
@@ -63,28 +78,37 @@ def _build_target(
         split_routes=split_routes,
     )
     out_dir.parent.mkdir(parents=True, exist_ok=True)
-    stage_dir = out_dir.parent / f".{out_dir.name}.__axom_stage"
-    if stage_dir.exists():
-        import shutil
-        shutil.rmtree(stage_dir, ignore_errors=True)
+    stage_dir = out_dir.parent / f".{out_dir.name}.__axom_stage_{uuid.uuid4().hex}"
     stage_dir.mkdir(parents=True, exist_ok=True)
-    (stage_dir / "index.html").write_text(bundle.html, encoding="utf-8")
-    if not single_file:
-        (stage_dir / bundle.css_filename).write_text(bundle.css, encoding="utf-8")
-        (stage_dir / bundle.js_filename).write_text(bundle.js, encoding="utf-8")
-        if bundle.sourcemap_json:
-            (stage_dir / f"{bundle.js_filename}.map").write_text(bundle.sourcemap_json, encoding="utf-8")
-        for chunk_name, chunk_js in bundle.chunks.items():
-            (stage_dir / chunk_name).write_text(chunk_js, encoding="utf-8")
-        if bundle.sitemap_xml:
-            (stage_dir / "sitemap.xml").write_text(bundle.sitemap_xml, encoding="utf-8")
-        if bundle.robots_txt:
-            (stage_dir / "robots.txt").write_text(bundle.robots_txt, encoding="utf-8")
-    copied_assets = _copy_static_assets(target_path, stage_dir)
-    if out_dir.exists():
-        import shutil
-        shutil.rmtree(out_dir)
-    stage_dir.rename(out_dir)
+    backup_dir = out_dir.parent / f".{out_dir.name}.__axom_backup_{uuid.uuid4().hex}"
+    try:
+        (stage_dir / "index.html").write_text(bundle.html, encoding="utf-8")
+        if not single_file:
+            (stage_dir / bundle.css_filename).write_text(bundle.css, encoding="utf-8")
+            (stage_dir / bundle.js_filename).write_text(bundle.js, encoding="utf-8")
+            if bundle.sourcemap_json:
+                (stage_dir / f"{bundle.js_filename}.map").write_text(bundle.sourcemap_json, encoding="utf-8")
+            for chunk_name, chunk_js in bundle.chunks.items():
+                (stage_dir / chunk_name).write_text(chunk_js, encoding="utf-8")
+            if bundle.sitemap_xml:
+                (stage_dir / "sitemap.xml").write_text(bundle.sitemap_xml, encoding="utf-8")
+            if bundle.robots_txt:
+                (stage_dir / "robots.txt").write_text(bundle.robots_txt, encoding="utf-8")
+        copied_assets = _copy_static_assets(target_path, stage_dir)
+        if out_dir.exists():
+            os.replace(out_dir, backup_dir)
+        try:
+            os.replace(stage_dir, out_dir)
+        except OSError:
+            if backup_dir.exists() and not out_dir.exists():
+                os.replace(backup_dir, out_dir)
+            raise
+        if backup_dir.exists():
+            shutil.rmtree(backup_dir, ignore_errors=True)
+    except Exception:
+        if stage_dir.exists():
+            shutil.rmtree(stage_dir, ignore_errors=True)
+        raise
     if not dev_mode:
         print(f"AXOM build successful -> {out_dir}")
         print(f"  - {out_dir / 'index.html'}")
@@ -181,12 +205,16 @@ def cmd_check(target_path: Path) -> int:
         WebTranspiler().transpile(program)
         warnings.extend(lint_accessibility_and_seo(program))
     from axom.security import check_project_security
+    security_errors = []
     for finding in check_project_security(program):
-        warnings.append(f"[Security:{finding.severity}] {finding.message}")
+        message = f"[Security:{finding.severity}] {finding.message}"
+        warnings.append(message)
+        if finding.severity == "error":
+            security_errors.append(message)
     for warn in warnings:
         print(warn)
-    if not sem.ok:
-        print(f"AXOM jaanch asafal: {len(sem.errors)} semantic error(s), {len(warnings)} warning(s) mile.")
+    if not sem.ok or security_errors:
+        print(f"AXOM jaanch asafal: {len(sem.errors)} semantic error(s), {len(security_errors)} security error(s), {len(warnings) - len(security_errors)} warning(s) mile.")
         return 1
     if warnings:
         print(f"AXOM jaanch poora hua: {len(watched_files)} file(s) valid hain, {len(warnings)} warning(s) mile.")
@@ -253,6 +281,12 @@ def cmd_dev(file_path: Path, out_dir: Path, port: int = 3000) -> int:
     handler = functools.partial(DevHandler, directory=str(out_dir))
     server = http.server.ThreadingHTTPServer(("127.0.0.1", port), handler)
 
+    def scan_files() -> List[Path]:
+        if target.is_dir():
+            return sorted({p.resolve() for p in target.rglob("*.ax")} | {p.resolve() for p in watched_files})
+        return sorted({p.resolve() for p in watched_files} | {target.resolve()})
+
+    watched_files = scan_files()
     last_mtimes = _snapshot_mtimes(watched_files)
     stop_event = threading.Event()
 
@@ -261,16 +295,23 @@ def cmd_dev(file_path: Path, out_dir: Path, port: int = 3000) -> int:
         while not stop_event.is_set():
             time.sleep(0.5)
             try:
-                changed = None
-                for p in watched_files:
-                    if p.exists() and p.stat().st_mtime != last_mtimes.get(p):
-                        changed = p
-                        break
+                current_files = scan_files()
+                current_mtimes = _snapshot_mtimes(current_files)
+                changed = next(
+                    (p for p in set(current_files) | set(last_mtimes)
+                     if current_mtimes.get(p) != last_mtimes.get(p)),
+                    None,
+                )
                 if changed is not None:
-                    watched_files = _build_target(target, out_dir, dev_mode=True)
-                    last_mtimes = _snapshot_mtimes(watched_files)
-                    build_version[0] = str(time.time())
-                    print(f"[axom dev] Rebuilt ({changed.name}) -> browser reloading")
+                    last_mtimes = current_mtimes
+                    try:
+                        watched_files = _build_target(target, out_dir, dev_mode=True)
+                        watched_files = scan_files()
+                        last_mtimes = _snapshot_mtimes(watched_files)
+                        build_version[0] = str(time.time())
+                        print(f"[axom dev] Rebuilt ({changed.name}) -> browser reloading")
+                    except (FileNotFoundError, LexerError, ParseError, TranspileError, ValueError) as err:
+                        print(f"[axom dev] Error: {err}", file=sys.stderr)
             except (FileNotFoundError, LexerError, ParseError, TranspileError) as err:
                 print(f"[axom dev] Error: {err}", file=sys.stderr)
             except OSError:

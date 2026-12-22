@@ -29,6 +29,7 @@ except ImportError:
 APP_SOURCE = """
 pakdo count = 0
 pakdo naam = "Axom"
+pakdo linkTarget = "javascript:alert(42)"
 
 rasta "/" => Home
 rasta "/about" => About
@@ -45,6 +46,8 @@ panna Home {
                 count = count + 1
             }
         }
+        kadi("Dynamic URL", linkTarget)
+        LifeCycle()
         kadi("Go About", "/about")
     }
 }
@@ -53,8 +56,15 @@ panna About {
     sheershak = "E2E About"
     vishay {
         badaLikho("About Loaded")
+        LifeCycle()
         kadi("Back Home", "/")
     }
+}
+
+hissa LifeCycle() {
+    mount { dikhao("component-mounted") }
+    unmount { dikhao("component-unmounted") }
+    likho("Lifecycle component")
 }
 """
 
@@ -101,16 +111,22 @@ class TestBrowserE2E(unittest.TestCase):
                     browser = p.chromium.launch()
                     page = browser.new_page()
                     console_errors = []
+                    lifecycle_logs = []
                     page.on(
                         "console",
-                        lambda msg: console_errors.append(msg.text)
-                        if msg.type == "error"
-                        else None,
+                        lambda msg: (
+                            console_errors.append(msg.text)
+                            if msg.type == "error"
+                            else lifecycle_logs.append(msg.text)
+                            if "component-" in msg.text
+                            else None
+                        ),
                     )
 
                     page.goto(f"http://127.0.0.1:{port}/", wait_until="networkidle")
                     self.assertIn("E2E App", page.content())
                     self.assertIn("Count: 0", page.text_content("body") or "")
+                    self.assertEqual(page.get_by_role("link", name="Dynamic URL").get_attribute("href"), "#")
 
                     # Verify SSR hydration had zero mismatches
                     mismatches = page.evaluate(
@@ -133,6 +149,11 @@ class TestBrowserE2E(unittest.TestCase):
                     page.get_by_role("link", name="Go About").click()
                     page.wait_for_selector("text=About Loaded", timeout=3000)
                     self.assertIn("About Loaded", page.text_content("body") or "")
+                    self.assertIn("Lifecycle component", page.text_content("body") or "")
+                    page.get_by_role("link", name="Back Home").click()
+                    page.wait_for_selector("text=E2E App", timeout=3000)
+                    self.assertEqual(lifecycle_logs.count("component-mounted"), 3)
+                    self.assertEqual(lifecycle_logs.count("component-unmounted"), 2)
 
                     self.assertEqual(console_errors, [])
                     browser.close()

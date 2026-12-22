@@ -90,7 +90,8 @@ def emit_js_stmt(stmt: Any, indent: int = 0, error_cls: Type[Exception] = ValueE
         js_fn = "setTimeout" if stmt.kind == "timeout" else "setInterval"
         delay = emit_js_expr(stmt.delay_ms, error_cls=error_cls)
         body = "\n".join(emit_js_stmt(s, indent + 2, error_cls=error_cls) for s in stmt.body)
-        return f"{pad}{js_fn}(() => {{\n{body}\n{pad}  _axomRender();\n{pad}}}, {delay});"
+        scope = "(typeof _axomCurrentPageId === 'string' ? _axomCurrentPageId : '_global')"
+        return f"{pad}_axomRuntime.{js_fn}({scope}, () => {{\n{body}\n{pad}  _axomRender();\n{pad}}}, {delay});"
     if isinstance(stmt, TryCatchStmt):
         try_s = "\n".join(emit_js_stmt(s, indent + 2, error_cls=error_cls) for s in stmt.try_body)
         catch_s = "\n".join(emit_js_stmt(s, indent + 2, error_cls=error_cls) for s in stmt.catch_body)
@@ -123,7 +124,8 @@ def emit_js_stmt(stmt: Any, indent: int = 0, error_cls: Type[Exception] = ValueE
             f"{pad}(async () => {{\n"
             f"{pad}  try {{\n"
             f"{pad}    const _res = {fetch_call};\n"
-            f"{pad}    const {stmt.result_var} = await _res.json();\n"
+            f"{pad}    let {stmt.result_var};\n"
+            f"{pad}    try {{ {stmt.result_var} = await _res.clone().json(); }} catch (_) {{ {stmt.result_var} = await _res.text(); }}\n"
             f"{cb_s}\n"
             f"{pad}    _axomRender();\n"
             f"{pad}  }} catch (_fetchErr) {{ console.error(_fetchErr); }}\n"
