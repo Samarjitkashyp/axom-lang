@@ -40,13 +40,13 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 class TestV1ReleaseMetadata(unittest.TestCase):
     def test_package_version_is_1_2_0(self) -> None:
-        self.assertEqual(axom.__version__, "1.2.0")
+        self.assertEqual(axom.__version__, "1.2.1")
 
     def test_pyproject_version_is_1_2_0(self) -> None:
         pyproject_path = REPO_ROOT / "pyproject.toml"
         with pyproject_path.open("rb") as fh:
             data = tomllib.load(fh)
-        self.assertEqual(data["project"]["version"], "1.2.0")
+        self.assertEqual(data["project"]["version"], "1.2.1")
 
 
 class TestSecurityPathJoin(unittest.TestCase):
@@ -293,7 +293,7 @@ class TestV110HandlerSourceMapsAndModuleEntry(unittest.TestCase):
     def test_python_m_axom_version_and_vscode_extension(self) -> None:
         import subprocess
         res = subprocess.run(["python", "-m", "axom", "version"], cwd=str(REPO_ROOT), capture_output=True, text=True, check=True)
-        self.assertEqual(res.stdout.strip(), "AXOM LANG v1.2.0")
+        self.assertEqual(res.stdout.strip(), "AXOM LANG v1.2.1")
         pkg = json.loads((REPO_ROOT / "vscode-axom" / "package.json").read_text(encoding="utf-8"))
         self.assertEqual(pkg["main"], "./src/extension.js")
         self.assertTrue((REPO_ROOT / "vscode-axom" / "src" / "extension.js").is_file())
